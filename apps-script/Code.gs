@@ -138,8 +138,35 @@ function saveReport(token,d){
   if(!inspectorName)throw new Error('کد بازرس متصل به حساب در اطلاعات پایه وجود ندارد؛ اطلاعات پایه یا تنظیم حساب کاربری را بررسی کنید.');
 
 const defs={};let oldDefs={};if(old){try{oldDefs=JSON.parse(old[18]||'{}')}catch(e){}}Object.keys(oldDefs).forEach(k=>defs[k]=Math.max(0,Number(oldDefs[k])||0));(base.defects||[]).forEach(x=>{defs[x.title]=Math.max(0,Number((d.defects||{})[x.title])||0);});Object.keys(d.defects||{}).forEach(k=>{if(!(base.defects||[]).some(x=>x.title===k)&&!Object.prototype.hasOwnProperty.call(oldDefs,k))throw new Error('نوع عیب «'+k+'» در اطلاعات پایه فعال نیست.');defs[k]=Math.max(0,Number(d.defects[k])||0);});const total=Object.values(defs).reduce((a,b)=>a+b,0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};const row=[id,old?old[1]:user.username,code,inspectorName,String(d.date),jalaliToIso_(d.date),String(d.shift||''),String(d.line||''),String(d.customer||''),String(d.product||''),String(ops['کلینج اول']||''),String(ops['کلینج دوم']||''),String(ops['ناخنی']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''),inspected,JSON.stringify(defs),total,pct,old?old[21]:new Date(),new Date(),''];if(at)sh.getRange(at,1,1,RH.length).setValues([row]);else sh.appendRow(row);syncRegisterView_();return{id,total,percentage:pct};}
-function deleteReport(token,id){const user=session_(token),sh=SpreadsheetApp.getActive().getSheetByName(CFG.REPORTS),ar=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){const r=v[i];if(user.role!=='admin'&&r[1]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');r[23]=new Date();ar.appendRow(r);sh.deleteRow(i+1);syncRegisterView_();return true;}throw new Error('گزارش پیدا نشد.');}
-function restoreReport(token,id){if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند بازیابی کند.');const ss=SpreadsheetApp.getActive(),ar=ss.getSheetByName(CFG.ARCHIVE),sh=ss.getSheetByName(CFG.REPORTS),v=ar.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){const r=v[i].slice(0,RH.length);r[23]='';sh.appendRow(r);ar.deleteRow(i+1);syncRegisterView_();return true;}throw new Error('گزارش بایگانی پیدا نشد.');}
+function deleteReport(token,id){
+  const user=session_(token),ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.REPORTS),ar=ss.getSheetByName(CFG.ARCHIVE);
+  if(!sh||!ar)throw new Error('برگه ثبت یا بایگانی پیدا نشد.');
+  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
+  try{
+    const v=sh.getDataRange().getValues(),arch=ar.getDataRange().getValues();let at=-1;
+    for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){at=i;break;}
+    if(at<0)throw new Error('گزارش پیدا نشد.');
+    const r=v[at];if(user.role!=='admin'&&r[1]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');
+    const alreadyArchived=arch.slice(1).some(x=>String(x[0])===String(id));
+    if(!alreadyArchived){r[23]=new Date();ar.appendRow(r);}
+    sh.deleteRow(at+1);syncRegisterView_();return true;
+  }finally{lock.releaseLock();}
+}
+function restoreReport(token,id){
+  if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند بازیابی کند.');
+  const ss=SpreadsheetApp.getActive(),ar=ss.getSheetByName(CFG.ARCHIVE),sh=ss.getSheetByName(CFG.REPORTS);
+  if(!ar||!sh)throw new Error('برگه ثبت یا بایگانی پیدا نشد.');
+  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
+  try{
+    const archived=ar.getDataRange().getValues(),live=sh.getDataRange().getValues();let archiveRow=-1;
+    for(let i=1;i<archived.length;i++)if(String(archived[i][0])===String(id)){archiveRow=i;break;}
+    if(archiveRow<0)throw new Error('گزارش بایگانی پیدا نشد.');
+    const alreadyRestored=live.some((r,i)=>i>0&&String(r[0])===String(id));
+    if(!alreadyRestored){const r=archived[archiveRow].slice(0,RH.length);r[23]='';sh.appendRow(r);}
+    // اگر اجرای قبلی پس از انتقال و پیش از حذف بایگانی متوقف شده باشد، این بار عملیات کامل می‌شود.
+    ar.deleteRow(archiveRow+1);syncRegisterView_();return true;
+  }finally{lock.releaseLock();}
+}
 function permanentlyDeleteReport(token,id){if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی کند.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){sh.deleteRow(i+1);return true;}throw new Error('رکورد پیدا نشد.');}
 function addBaseItem(token,group,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');title=String(title||'').trim();if(!title)throw new Error('عنوان را وارد کنید.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols)throw new Error('گروه اطلاعات پایه نامعتبر است.');const last=Math.max(sh.getLastRow(),3);let row=3;for(;row<=last;row++){const empty=cols.every(c=>sh.getRange(row,c).getValue()===''||sh.getRange(row,c).getValue()===null);if(empty)break;}if(group==='بازرس'||group==='اپراتور'){if(!String(code||'').trim())throw new Error('کد الزامی است.');sh.getRange(row,cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cols[0]).setValue(title);return true;}
 
