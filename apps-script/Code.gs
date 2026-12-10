@@ -12,6 +12,25 @@ function doGet(e){
     .setTitle('سامانه گزارش بازرسان ویژه')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
+
+// API مستقیم JSON؛ هم‌الگوی سامانه ثبت ضایعات (بدون iframe و google.script.run)
+function doPost(e){
+  let output;
+  try{
+    const raw=e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const request=JSON.parse(raw);
+    const action=String(request.action||'');
+    const args=Array.isArray(request.args)?request.args:[];
+    const data=bridgeCall(action,args);
+    output={ok:true,data:data};
+  }catch(error){
+    output={ok:false,error:String(error && error.message ? error.message : error)};
+  }
+  return ContentService
+    .createTextOutput(JSON.stringify(output))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
 function bridgeCall(action,args){
   const allowed={
     listLoginUsers:listLoginUsers,
