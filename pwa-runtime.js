@@ -30,6 +30,10 @@ function ensureBridge(){
    if(event.source!==frame.contentWindow) return;
    const m=event.data||{};
    if(event.origin===PARENT_ORIGIN || event.origin==='null') return;
+   // Accept only the Apps Script HTML-service origin after its documented redirect.
+   let bridgeHost='';
+   try{bridgeHost=new URL(event.origin).hostname;}catch(e){return;}
+   if(bridgeHost!=='script.google.com' && !bridgeHost.endsWith('.script.googleusercontent.com')) return;
    if(m.type==='SIR_READY'&&m.nonce===nonce){bridgeOrigin=event.origin;settled=true;clearTimeout(timer);window.removeEventListener('message',onMessage);resolve(frame);}
   }
   const nonce=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
