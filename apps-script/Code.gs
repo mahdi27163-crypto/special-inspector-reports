@@ -2,7 +2,38 @@
 const CFG={REPORTS:'مرجع ثبت',VIEW:'ثبت',USERS:'کاربران',ARCHIVE:'بایگانی',BASE:'اطلاعات پایه',SESSION_SECONDS:21600};
 const RH=['شناسه گزارش','کاربر ثبت‌کننده','کد بازرس','نام بازرس','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','کلینج اول - کد','کلینج دوم - کد','ناخنی - کد','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تعداد بازرسی‌شده','عیوب (JSON)','جمع کل عیوب','درصد عیوب','زمان ثبت','آخرین ویرایش','زمان حذف'];
 const UH=['نام کاربری','نام نمایشی','نقش','نمک رمز','هش رمز','فعال','کد بازرس'];
-function doGet(){return HtmlService.createHtmlOutputFromFile('index').setTitle('سامانه گزارش بازرسان ویژه').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);}
+function doGet(e){
+  if(e && e.parameter && e.parameter.bridge === '1'){
+    return HtmlService.createHtmlOutputFromFile('bridge')
+      .setTitle('ارتباط امن سامانه گزارش بازرسان ویژه')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('سامانه گزارش بازرسان ویژه')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+function bridgeCall(action,args){
+  const allowed={
+    listLoginUsers:listLoginUsers,
+    login:login,
+    getAppDataV2_20261207:getAppDataV2_20261207,
+    saveReport:saveReport,
+    deleteReport:deleteReport,
+    restoreReport:restoreReport,
+    permanentlyDeleteReport:permanentlyDeleteReport,
+    addBaseItem:addBaseItem,
+    editBaseItem:editBaseItem,
+    deleteBaseItem:deleteBaseItem,
+    listUsers:listUsers,
+    createInspectorUser:createInspectorUser,
+    setUserActive:setUserActive,
+    resetUserPassword:resetUserPassword
+  };
+  action=String(action||'');
+  if(!Object.prototype.hasOwnProperty.call(allowed,action)) throw new Error('عملیات درخواستی مجاز نیست.');
+  if(!Array.isArray(args)) args=[];
+  return allowed[action].apply(null,args);
+}
 function setupProject_(){const ss=SpreadsheetApp.getActive();ensureSupport_(ss,CFG.REPORTS,RH);ensureSupport_(ss,CFG.USERS,UH);ensureSupport_(ss,CFG.ARCHIVE,RH);[CFG.REPORTS,CFG.USERS,CFG.ARCHIVE].forEach(n=>{const s=ss.getSheetByName(n);s.setFrozenRows(1);s.setRightToLeft(true);s.getRange(1,1,1,s.getLastColumn()).setFontWeight('bold').setWrap(true);});if(!ss.getSheetByName(CFG.BASE))throw new Error('برگه اطلاعات پایه پیدا نشد. ابتدا فایل اکسل اصلی را وارد کنید.');return 'ساختار سامانه آماده است.';}
 function syncRegisterView_(){
   const ss=SpreadsheetApp.getActive(),source=ss.getSheetByName(CFG.REPORTS),base=readBase_();
