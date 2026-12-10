@@ -167,7 +167,17 @@ function restoreReport(token,id){
     ar.deleteRow(archiveRow+1);syncRegisterView_();return true;
   }finally{lock.releaseLock();}
 }
-function permanentlyDeleteReport(token,id){if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی کند.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){sh.deleteRow(i+1);return true;}throw new Error('رکورد پیدا نشد.');}
+function permanentlyDeleteReport(token,id){
+  if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی کند.');
+  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE);if(!sh)throw new Error('برگه بایگانی پیدا نشد.');
+  const key=String(id||'').trim();if(!key)throw new Error('شناسه گزارش ارسال نشده است.');
+  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
+  try{
+    const v=sh.getDataRange().getValues();
+    for(let i=1;i<v.length;i++)if(String(v[i][0])===key){sh.deleteRow(i+1);return true;}
+    throw new Error('رکورد پیدا نشد یا قبلاً حذف دائمی شده است.');
+  }finally{lock.releaseLock();}
+}
 function addBaseItem(token,group,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');title=String(title||'').trim();if(!title)throw new Error('عنوان را وارد کنید.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols)throw new Error('گروه اطلاعات پایه نامعتبر است.');const last=Math.max(sh.getLastRow(),3);let row=3;for(;row<=last;row++){const empty=cols.every(c=>sh.getRange(row,c).getValue()===''||sh.getRange(row,c).getValue()===null);if(empty)break;}if(group==='بازرس'||group==='اپراتور'){if(!String(code||'').trim())throw new Error('کد الزامی است.');sh.getRange(row,cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cols[0]).setValue(title);return true;}
 
 function editBaseItem(token,group,rowNumber,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];if(!cfg||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');if(cfg.cols.length===2){code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cfg.cols[0]).setValue(title);return true;}
