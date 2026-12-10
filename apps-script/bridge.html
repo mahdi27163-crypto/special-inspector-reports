@@ -3,34 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>ارتباط سامانه</title>
+  <title>ارتباط امن سامانه گزارش بازرسان ویژه</title>
 </head>
 <body>
 <script>
-(function(){
+(function () {
   'use strict';
-  var ALLOWED_PARENT='https://mahdi27163-crypto.github.io';
-  var parentOrigin='';
-  function send(message){
-    if(parentOrigin) window.parent.postMessage(message,parentOrigin);
+  var ALLOWED_PARENT = 'https://mahdi27163-crypto.github.io';
+  var parentOrigin = ALLOWED_PARENT;
+  var pending = Object.create(null);
+
+  // Apps Script HTML Service runs the page inside its own sandbox frame.
+  // The GitHub Pages application is the top-level window, not window.parent.
+  function send(message) {
+    try {
+      window.top.postMessage(message, parentOrigin);
+    } catch (e) {
+      window.parent.postMessage(message, parentOrigin);
+    }
   }
-  window.addEventListener('message',function(event){
-    if(event.source!==window.parent || event.origin!==ALLOWED_PARENT) return;
-    var m=event.data||{};
-    if(m.type==='SIR_PING'){
-      parentOrigin=event.origin;
-      send({type:'SIR_READY',nonce:m.nonce});
+
+  window.addEventListener('message', function (event) {
+    if (event.origin !== ALLOWED_PARENT) return;
+    if (event.source !== window.top && event.source !== window.parent) return;
+
+    var m = event.data || {};
+    if (m.type === 'SIR_PING') {
+      send({ type: 'SIR_READY', nonce: m.nonce });
       return;
     }
-    if(m.type!=='SIR_CALL' || !parentOrigin || !m.id) return;
+
+    if (m.type !== 'SIR_CALL' || !m.id || !m.action) return;
+
     google.script.run
-      .withSuccessHandler(function(data){
-        send({type:'SIR_RESULT',id:m.id,ok:true,data:data});
+      .withSuccessHandler(function (data) {
+        send({ type: 'SIR_RESULT', id: m.id, ok: true, data: data });
       })
-      .withFailureHandler(function(err){
-        send({type:'SIR_RESULT',id:m.id,ok:false,error:(err&&err.message)||String(err)});
+      .withFailureHandler(function (err) {
+        send({
+          type: 'SIR_RESULT',
+          id: m.id,
+          ok: false,
+          error: (err && err.message) || String(err)
+        });
       })
-      .bridgeCall(m.action,Array.isArray(m.args)?m.args:[]);
+      .bridgeCall(m.action, Array.isArray(m.args) ? m.args : []);
   });
 })();
 </script>
