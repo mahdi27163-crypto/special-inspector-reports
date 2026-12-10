@@ -5,6 +5,75 @@ const DB_NAME='special-inspector-reports',DB_VERSION=1;
 const STORES={meta:'meta',credentials:'credentials',queue:'queue'};
 let dbPromise=null,sessionToken='',installPrompt=null,activeSnapshotUser='';
 const API_URL=(window.APP_CONFIG&&window.APP_CONFIG.GAS_API_URL)||'';
+
+// IndexedDB helpers: all stores use explicit keys.
+function openDB(){
+ if(dbPromise)return dbPromise;
+ dbPromise=new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DB_NAME,DB_VERSION);
+  request.onupgradeneeded=()=>{
+   const db=request.result;
+   Object.values(STORES).forEach(name=>{if(!db.objectStoreNames.contains(name))db.createObjectStore(name);});
+  };
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>{dbPromise=null;reject(request.error||new Error('باز کردن حافظه محلی ناموفق بود.'));};
+  request.onblocked=()=>{dbPromise=null;reject(new Error('حافظه محلی برنامه در برگه دیگری در حال به‌روزرسانی است.'));};
+ });
+ return dbPromise;
+}
+function recordKey(value,key){
+ const k=key!==undefined&&key!==null?key:(value&& (value.id||value.username));
+ if(k===undefined||k===null||k==='')throw new Error('کلید ذخیره‌سازی محلی مشخص نیست.');
+ return k;
+}
+async function put(store,value,key){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(store,'readwrite');
+  const req=tx.objectStore(store).put(value,recordKey(value,key));
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error('ذخیره اطلاعات محلی ناموفق بود.'));
+  tx.onabort=()=>reject(tx.error||new Error('تراکنش ذخیره‌سازی محلی لغو شد.'));
+ });
+}
+async function get(store,key){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction(store,'readonly').objectStore(store).get(key);
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error('خواندن اطلاعات محلی ناموفق بود.'));
+ });
+}
+async function all(store){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction(store,'readonly').objectStore(store).getAll();
+  req.onsuccess=()=>resolve(req.result||[]);
+  req.onerror=()=>reject(req.error||new Error('خواندن فهرست محلی ناموفق بود.'));
+ });
+}
+async function del(store,key){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(store,'readwrite');
+  const req=tx.objectStore(store).delete(key);
+  req.onsuccess=()=>resolve(true);
+  req.onerror=()=>reject(req.error||new Error('حذف اطلاعات محلی ناموفق بود.'));
+  tx.onabort=()=>reject(tx.error||new Error('تراکنش حذف محلی لغو شد.'));
+ });
+}
+function uuid(){
+ if(crypto.randomUUID)return crypto.randomUUID();
+ return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
+  const r=crypto.getRandomValues(new Uint8Array(1))[0]&15;
+  return (c==='x'?r:(r&3|8)).toString(16);
+ });
+}
+async function derive(password,salt){
+ const bytes=new TextEncoder().encode(String(salt)+'|'+String(password));
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
 async function remoteCall(fn,...args){
  if(!API_URL)throw new TypeError('نشانی API سرویس تنظیم نشده است.');
  let response;
