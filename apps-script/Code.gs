@@ -1,0 +1,155 @@
+/** سامانه گزارش بازرسان ویژه - نسخه بازطراحی جامع */
+const CFG={REPORTS:'مرجع ثبت',VIEW:'ثبت',USERS:'کاربران',ARCHIVE:'بایگانی',BASE:'اطلاعات پایه',SESSION_SECONDS:21600};
+const RH=['شناسه گزارش','کاربر ثبت‌کننده','کد بازرس','نام بازرس','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','کلینج اول - کد','کلینج دوم - کد','ناخنی - کد','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تعداد بازرسی‌شده','عیوب (JSON)','جمع کل عیوب','درصد عیوب','زمان ثبت','آخرین ویرایش','زمان حذف'];
+const UH=['نام کاربری','نام نمایشی','نقش','نمک رمز','هش رمز','فعال','کد بازرس'];
+function doGet(){return HtmlService.createHtmlOutputFromFile('index').setTitle('سامانه گزارش بازرسان ویژه').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);}
+function setupProject_(){const ss=SpreadsheetApp.getActive();ensureSupport_(ss,CFG.REPORTS,RH);ensureSupport_(ss,CFG.USERS,UH);ensureSupport_(ss,CFG.ARCHIVE,RH);[CFG.REPORTS,CFG.USERS,CFG.ARCHIVE].forEach(n=>{const s=ss.getSheetByName(n);s.setFrozenRows(1);s.setRightToLeft(true);s.getRange(1,1,1,s.getLastColumn()).setFontWeight('bold').setWrap(true);});if(!ss.getSheetByName(CFG.BASE))throw new Error('برگه اطلاعات پایه پیدا نشد. ابتدا فایل اکسل اصلی را وارد کنید.');return 'ساختار سامانه آماده است.';}
+function syncRegisterView_(){
+  const ss=SpreadsheetApp.getActive(),source=ss.getSheetByName(CFG.REPORTS),base=readBase_();
+  if(!source)throw new Error('برگه مرجع ثبت پیدا نشد.');
+  let view=ss.getSheetByName(CFG.VIEW);if(!view)view=ss.insertSheet(CFG.VIEW);
+  const operatorStages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];
+  const mainHeaders=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'];
+  const tailHeaders=['جمع کل عیوب','درصد عیوب'];
+  const raw=source.getDataRange().getValues(),activeDefects=(base.defects||[]).map(x=>x.title),allDefects=activeDefects.slice();
+  raw.slice(1).forEach(r=>{if(r[0]){let d={};try{d=JSON.parse(r[18]||'{}')}catch(e){}Object.keys(d).forEach(k=>{if(!allDefects.includes(k))allDefects.push(k);});}});
+  const totalColumns=mainHeaders.length+operatorStages.length*2+allDefects.length+tailHeaders.length;
+  const operatorNames={};(base.operators||[]).forEach(x=>operatorNames[String(x.code).trim()]=x.title);
+  const rows=[];let serial=0;
+  raw.slice(1).forEach(r=>{if(!r[0]||r[23])return;serial++;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}
+    const jalaliDate=isoToJalaliString_(r[5],r[4]);
+    const row=[serial,jalaliDate,r[2]||'',r[3]||'',r[6]||'',r[7]||'',r[8]||'',r[9]||'',r[17]||''];
+    for(let i=10;i<=16;i++){const opCode=String(r[i]??'').trim();row.push(opCode,operatorNames[opCode]||'');}
+    allDefects.forEach(k=>row.push(Number(defects[k])||0));row.push(Number(r[19])||0,Number(r[20])||0);rows.push(row);
+  });
+
+  // Ensure the sheet has enough physical dimensions before rebuilding the grouped headers.
+  const requiredRows=Math.max(3,rows.length+3);
+  if(view.getMaxColumns()<totalColumns)view.insertColumnsAfter(view.getMaxColumns(),totalColumns-view.getMaxColumns());
+  if(view.getMaxRows()<requiredRows)view.insertRowsAfter(view.getMaxRows(),requiredRows-view.getMaxRows());
+  // Temporarily remove frozen rows before changing merged header ranges.
+  // Google Sheets rejects merges that cross the current frozen/non-frozen boundary.
+  view.setFrozenRows(0);
+  SpreadsheetApp.flush();
+  // Remove any previous merged layout before rebuilding the three header rows.
+  const oldRange=view.getDataRange();if(oldRange.getNumRows()&&oldRange.getNumColumns())oldRange.breakApart();
+  view.clearContents();
+  const putMerged=(row,col,rowSpan,colSpan,value)=>{const rg=view.getRange(row,col,rowSpan,colSpan);if(rowSpan>1||colSpan>1)rg.merge();rg.setValue(value);};
+  mainHeaders.forEach((h,i)=>putMerged(1,i+1,3,1,h));
+  let col=mainHeaders.length+1;
+  // Single-operator stages: stage title across two header rows, then Code / Name.
+  operatorStages.slice(0,3).forEach(stage=>{putMerged(1,col,2,2,stage);view.getRange(3,col,1,2).setValues([['کد','نام']]);col+=2;});
+  // Two operators under the dry/leak test group, matching the supplied reference image.
+  putMerged(1,col,1,4,'اپراتور تست نشتی (خشک/اتک)');
+  putMerged(2,col,1,2,'اپراتور ۱');putMerged(2,col+2,1,2,'اپراتور ۲');
+  view.getRange(3,col,1,4).setValues([['کد','نام','کد','نام']]);col+=4;
+  // Two operators under the water-immersion leak test group.
+  putMerged(1,col,1,4,'اپراتور تست نشتی (غوطه‌وری در آب)');
+  putMerged(2,col,1,2,'اپراتور ۱');putMerged(2,col+2,1,2,'اپراتور ۲');
+  view.getRange(3,col,1,4).setValues([['کد','نام','کد','نام']]);col+=4;
+  if(allDefects.length){putMerged(1,col,1,allDefects.length,'اطلاعات عیوب');allDefects.forEach((name,i)=>putMerged(2,col+i,2,1,name));col+=allDefects.length;}
+  tailHeaders.forEach(h=>{putMerged(1,col,3,1,h);col++;});
+  if(col-1!==totalColumns)throw new Error('تعداد ستون‌های سربرگ با داده‌ها برابر نیست.');
+  if(rows.length)view.getRange(4,1,rows.length,totalColumns).setValues(rows);
+  // All merged header blocks now sit entirely inside the first three rows.
+  view.setFrozenRows(3);view.setRightToLeft(true);
+  const usedRows=Math.max(3,rows.length+3),all=view.getRange(1,1,usedRows,totalColumns);
+  all.setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true).setBorder(true,true,true,true,true,true);
+  view.getRange(1,1,3,totalColumns).setFontWeight('bold').setBackground('#eaf1f8');
+  view.setRowHeight(1,34);view.setRowHeight(2,30);view.setRowHeight(3,27);
+  if(rows.length)view.getRange(4,2,rows.length,1).setNumberFormat('@');
+  return {rows:rows.length,columns:totalColumns,headerRows:3};
+}
+function isoToJalaliString_(iso,fallback){
+  // ISO معتبر، مبنای تبدیل میلادی به شمسی است.
+  const s=(iso instanceof Date)?'':String(iso||'').trim();
+  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m){
+    const d=new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3])));
+    const f=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'});
+    const p={};f.formatToParts(d).forEach(x=>{if(x.type==='year'||x.type==='month'||x.type==='day')p[x.type]=x.value;});
+    return String(p.year)+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0');
+  }
+  // اگر شیت تاریخ شمسیِ ذخیره‌شده را به Date تبدیل کرده باشد، اجزای همان تاریخ را نگه می‌داریم.
+  if(fallback instanceof Date && !isNaN(fallback.getTime()))
+    return Utilities.formatDate(fallback,Session.getScriptTimeZone(),'yyyy/MM/dd');
+  const f=String(fallback||'').trim();
+  const fm=f.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+  return fm?fm[1]+'/'+String(fm[2]).padStart(2,'0')+'/'+String(fm[3]).padStart(2,'0'):f;
+}
+function ensureSupport_(ss,name,headers){let sh=ss.getSheetByName(name);if(!sh)sh=ss.insertSheet(name);if(sh.getLastRow()===0){sh.getRange(1,1,1,headers.length).setValues([headers]);return sh;}const old=sh.getRange(1,1,1,Math.max(1,sh.getLastColumn())).getDisplayValues()[0];if(old[0]!==headers[0]){if(sh.getLastRow()>1)throw new Error('ساختار برگه '+name+' متفاوت است؛ برای جلوگیری از حذف داده، مهاجرت خودکار متوقف شد.');sh.clear();sh.getRange(1,1,1,headers.length).setValues([headers]);}return sh;}
+function createOrResetUser_(username,password,displayName,role,inspectorCode){if(!username||!password||String(password).length<8)throw new Error('رمز باید حداقل ۸ نویسه باشد.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('ابتدا setupProject را اجرا کنید.');const u=String(username).trim(),v=sh.getDataRange().getValues();let at=0;for(let i=1;i<v.length;i++)if(String(v[i][0])===u){at=i+1;break;}const old=at?v[at-1]:null,salt=Utilities.getUuid(),hash=hash_(password,salt),row=[u,displayName||u,role||'inspector',salt,hash,true,String(inspectorCode||'')];if(at)sh.getRange(at,1,1,row.length).setValues([row]);else sh.appendRow(row);return 'کاربر ذخیره شد: '+u;}
+function listLoginUsers(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];return sh.getDataRange().getDisplayValues().slice(1).filter(r=>r[0]&&String(r[5]).toLowerCase()!=='false').map(r=>({username:r[0],displayName:r[1]||r[0]}));}
+function login(username,password){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('برگه کاربران پیدا نشد.');const v=sh.getDataRange().getValues();let u=null;for(let i=1;i<v.length;i++)if(String(v[i][0]).trim()===String(username).trim()){u=v[i];break;}const active=u&&([true,1].includes(u[5])||['true','1','بله','فعال','yes'].includes(String(u[5]??'').trim().toLowerCase()));if(!u||!active||hash_(password,u[3])!==String(u[4]).trim())throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:u[2],inspectorCode:String(u[6]||'')};CacheService.getScriptCache().put('sess_'+token,JSON.stringify(obj),CFG.SESSION_SECONDS);return{token,displayName:obj.displayName,role:obj.role};}
+// Endpoint اختصاصی نسخه ۲؛ برای جلوگیری از تداخل احتمالی با تابع هم‌نام در فایل‌های قدیمی پروژه
+function getAppDataV2_20261207(token){
+  const user=session_(token);
+  const ss=SpreadsheetApp.getActive();
+  if(!ss)throw new Error('به فایل Google Sheets متصل نشد؛ پروژه را از داخل همان فایل شیت باز کنید.');
+  const base=readBase_();
+  const reports=readReports_(ss.getSheetByName(CFG.REPORTS),user,false);
+  const archived=user.role==='admin'?readReports_(ss.getSheetByName(CFG.ARCHIVE),user,true):[];
+  const safeReports=reports.map(clientSafeReport_);
+  const safeArchived=archived.map(clientSafeReport_);
+  return {
+    apiVersion:'2.20261207',
+    user:{username:String(user.username),displayName:String(user.displayName||user.username),role:String(user.role||'inspector'),inspectorCode:String(user.inspectorCode||'')},
+    base:base||{shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]},
+    reports:safeReports,
+    archived:safeArchived,
+    stats:stats_(safeReports)
+  };
+}
+function clientSafeReport_(r){
+  const out={};
+  Object.keys(r||{}).forEach(k=>{
+    const v=r[k];
+    if(v instanceof Date) out[k]=Utilities.formatDate(v,Session.getScriptTimeZone(),'yyyy-MM-dd\'T\'HH:mm:ss');
+    else if(v===null||['string','number','boolean'].includes(typeof v)) out[k]=v;
+    else if(Array.isArray(v)) out[k]=v;
+    else if(v&&typeof v==='object'){
+      const nested={};
+      Object.keys(v).forEach(n=>{
+        const x=v[n];
+        nested[n]=(x instanceof Date)?Utilities.formatDate(x,Session.getScriptTimeZone(),'yyyy-MM-dd\'T\'HH:mm:ss'):(x===null||['string','number','boolean'].includes(typeof x)?x:String(x));
+      });
+      out[k]=nested;
+    } else out[k]=String(v??'');
+  });
+  return out;
+}
+function saveReport(token,d){
+  const user=session_(token),sh=SpreadsheetApp.getActive().getSheetByName(CFG.REPORTS);
+  if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');
+  if(!d||!/^[0-9]{4}\/[0-9]{2}\/[0-9]{2}$/.test(String(d.date||'')))throw new Error('تاریخ شمسی معتبر را از تقویم انتخاب کنید.');
+  const requestedId=String(d.id||'').trim(),v=sh.getDataRange().getValues();let at=0,old=null;
+  if(requestedId){for(let i=1;i<v.length;i++)if(String(v[i][0])===requestedId){at=i+1;old=v[i];break;}}
+  // مدیر مجاز به ایجاد گزارش جدید نیست؛ فقط می‌تواند گزارش موجود را ویرایش کند.
+  if(user.role==='admin'&&!old)throw new Error('مدیر سامانه اجازه ثبت گزارش جدید ندارد؛ فقط می‌تواند سوابق موجود را مشاهده یا ویرایش کند.');
+  const id=old?String(old[0]):String(Utilities.getUuid());
+  if(old){if(old[1]!==user.username&&user.role!=='admin')throw new Error('اجازه ویرایش این گزارش را ندارید.');if(old[23])throw new Error('این گزارش در بایگانی است.');}
+  const code=old?String(old[2]||''):String(user.inspectorCode||'');
+  if(!code)throw new Error('برای این حساب کاربری کد بازرس تعریف نشده است. از بخش مدیریت کاربران، حساب را به یک بازرس در اطلاعات پایه متصل کنید.');
+  const base=readBase_(),ins=(base.inspectors||[]).find(x=>String(x.code)===code);
+  if(!ins)throw new Error('کد بازرس متصل به حساب در اطلاعات پایه وجود ندارد؛ اطلاعات پایه یا تنظیم حساب کاربری را بررسی کنید.');
+
+const defs={};let oldDefs={};if(old){try{oldDefs=JSON.parse(old[18]||'{}')}catch(e){}}Object.keys(oldDefs).forEach(k=>defs[k]=Math.max(0,Number(oldDefs[k])||0));(base.defects||[]).forEach(x=>{defs[x.title]=Math.max(0,Number((d.defects||{})[x.title])||0);});Object.keys(d.defects||{}).forEach(k=>{if(!(base.defects||[]).some(x=>x.title===k)&&!Object.prototype.hasOwnProperty.call(oldDefs,k))throw new Error('نوع عیب «'+k+'» در اطلاعات پایه فعال نیست.');defs[k]=Math.max(0,Number(d.defects[k])||0);});const total=Object.values(defs).reduce((a,b)=>a+b,0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};const row=[id,old?old[1]:user.username,code,ins.title,String(d.date),jalaliToIso_(d.date),String(d.shift||''),String(d.line||''),String(d.customer||''),String(d.product||''),String(ops['کلینج اول']||''),String(ops['کلینج دوم']||''),String(ops['ناخنی']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''),inspected,JSON.stringify(defs),total,pct,old?old[21]:new Date(),new Date(),''];if(at)sh.getRange(at,1,1,RH.length).setValues([row]);else sh.appendRow(row);syncRegisterView_();return{id,total,percentage:pct};}
+function deleteReport(token,id){const user=session_(token),sh=SpreadsheetApp.getActive().getSheetByName(CFG.REPORTS),ar=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){const r=v[i];if(user.role!=='admin'&&r[1]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');r[23]=new Date();ar.appendRow(r);sh.deleteRow(i+1);syncRegisterView_();return true;}throw new Error('گزارش پیدا نشد.');}
+function restoreReport(token,id){if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند بازیابی کند.');const ss=SpreadsheetApp.getActive(),ar=ss.getSheetByName(CFG.ARCHIVE),sh=ss.getSheetByName(CFG.REPORTS),v=ar.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){const r=v[i].slice(0,RH.length);r[23]='';sh.appendRow(r);ar.deleteRow(i+1);syncRegisterView_();return true;}throw new Error('گزارش بایگانی پیدا نشد.');}
+function permanentlyDeleteReport(token,id){if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی کند.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){sh.deleteRow(i+1);return true;}throw new Error('رکورد پیدا نشد.');}
+function addBaseItem(token,group,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');title=String(title||'').trim();if(!title)throw new Error('عنوان را وارد کنید.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols)throw new Error('گروه اطلاعات پایه نامعتبر است.');const last=Math.max(sh.getLastRow(),3);let row=3;for(;row<=last;row++){const empty=cols.every(c=>sh.getRange(row,c).getValue()===''||sh.getRange(row,c).getValue()===null);if(empty)break;}if(group==='بازرس'||group==='اپراتور'){if(!String(code||'').trim())throw new Error('کد الزامی است.');sh.getRange(row,cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cols[0]).setValue(title);return true;}
+
+function editBaseItem(token,group,rowNumber,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];if(!cfg||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');if(cfg.cols.length===2){code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cfg.cols[0]).setValue(title);return true;}
+function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
+function setBaseItemActive(token,group,codeOrTitle,active){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),cfg={شیفت:{col:1},بازرس:{col:2,name:3},اپراتور:{col:4,name:5},عیب:{col:6},مشتری:{col:7},محصول:{col:8}}[group];if(!cfg)throw new Error('گروه نامعتبر است.');for(let r=3;r<=sh.getLastRow();r++){const key=String(sh.getRange(r,cfg.col).getDisplayValue()),name=String(sh.getRange(r,cfg.name||cfg.col).getDisplayValue());if(key===String(codeOrTitle)||name===String(codeOrTitle)){if(active===false)sh.getRange(r,cfg.col,1,cfg.name?2:1).clearContent();return true;}}throw new Error('مورد پیدا نشد.');}
+function createInspectorUser(token,username,password,name,code){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const b=readBase_();if(!(b.inspectors||[]).some(x=>String(x.code)===String(code)))throw new Error('کد بازرس در اطلاعات پایه موجود نیست.');return createOrResetUser_(username,password,name,'inspector',code);}
+function listUsers(token){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);return sh.getDataRange().getDisplayValues().slice(1).filter(r=>r[0]).map(r=>({username:r[0],displayName:r[1],role:r[2],active:String(r[5]).toLowerCase()!=='false',inspectorCode:r[6]}));}
+function setUserActive(token,username,active){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(username)){sh.getRange(i+1,6).setValue(!!active);return true;}throw new Error('کاربر پیدا نشد.');}
+function resetUserPassword(token,username,password){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');if(String(password||'').length<8)throw new Error('رمز باید حداقل ۸ نویسه باشد.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(username)){const salt=Utilities.getUuid();sh.getRange(i+1,4,1,2).setValues([[salt,hash_(password,salt)]]);return true;}throw new Error('کاربر پیدا نشد.');}
+function readBase_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه وجود ندارد.');const v=sh.getDataRange().getDisplayValues(),out={shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]};for(let r=2;r<v.length;r++){const x=v[r],row=r+1;if(x[0])out.shifts.push({title:x[0],row});if(x[1]&&x[2])out.inspectors.push({code:x[1],title:x[2],row});if(x[3]&&x[4])out.operators.push({code:x[3],title:x[4],row});if(x[5])out.defects.push({title:x[5],row});if(x[6])out.customers.push({title:x[6],row});if(x[7])out.products.push({title:x[7],row});}return out;}
+function readReports_(sh,user,archived){if(!sh||sh.getLastRow()<2)return[];const v=sh.getDataRange().getValues(),out=[];for(let i=1;i<v.length;i++){const r=v[i];if(!r[0])continue;if(!archived&&r[23])continue;if(user.role!=='admin'&&r[1]!==user.username)continue;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}out.push({id:r[0],owner:r[1],inspectorCode:r[2],inspectorName:r[3],date:r[4],dateISO:r[5],shift:r[6],line:r[7],customer:r[8],product:r[9],operators:{'کلینج اول':r[10],'کلینج دوم':r[11],'ناخنی':r[12],'تست نشتی خشک/اتک - اپراتور ۱':r[13],'تست نشتی خشک/اتک - اپراتور ۲':r[14],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[15],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[16]},inspectedCount:r[17],defects,total:r[19],percentage:r[20],createdAt:r[21],deletedAt:r[23]});}return out;}
+function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
+function session_(token){if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');const s=CacheService.getScriptCache().get('sess_'+token);if(!s)throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');let user;try{user=JSON.parse(s);}catch(e){throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}if(!user||!user.username)throw new Error('اطلاعات نشست معتبر نیست؛ لطفاً دوباره وارد شوید.');return user;}
+function hash_(p,s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(s)+'|'+String(p),Utilities.Charset.UTF_8).map(b=>(b+256).toString(16).slice(-2)).join('');}
+function jalaliToIso_(s){const v=String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();const m=v.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)throw new Error('تاریخ شمسی را از تقویم انتخاب کنید.');const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>31)throw new Error('تاریخ شمسی نامعتبر است.');const g=jalaliToGregorian_(jy,jm,jd);return Utilities.formatDate(new Date(Date.UTC(g.gy,g.gm-1,g.gd)),'GMT','yyyy-MM-dd');}
+function jalaliToGregorian_(jy,jm,jd){const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),parts={};fmt.formatToParts(d).forEach(p=>{if(p.type==='year'||p.type==='month'||p.type==='day')parts[p.type]=Number(p.value);});if(parts.year===jy&&parts.month===jm&&parts.day===jd)return{gy:d.getUTCFullYear(),gm:d.getUTCMonth()+1,gd:d.getUTCDate()};}throw new Error('این روز در تقویم شمسی وجود ندارد.');}
