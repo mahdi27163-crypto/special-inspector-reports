@@ -4,67 +4,33 @@
 const DB_NAME='special-inspector-reports',DB_VERSION=1;
 const STORES={meta:'meta',credentials:'credentials',queue:'queue'};
 let dbPromise=null,sessionToken='',installPrompt=null,activeSnapshotUser='';
-const BRIDGE_URL=(window.APP_CONFIG&&window.APP_CONFIG.GAS_BRIDGE_URL)||'';
-const PARENT_ORIGIN=(window.APP_CONFIG&&window.APP_CONFIG.PARENT_ORIGIN)||location.origin;
-let bridgeFrame=null, bridgeReady=null, bridgeOrigin='', bridgeWaiters=new Map(), bridgeSeq=0;
-function openDB(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORES.meta))d.createObjectStore(STORES.meta);if(!d.objectStoreNames.contains(STORES.credentials))d.createObjectStore(STORES.credentials,{keyPath:'username'});if(!d.objectStoreNames.contains(STORES.queue))d.createObjectStore(STORES.queue,{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('ذخیره‌سازی محلی در دسترس نیست.'));});return dbPromise;}
-async function tx(store,mode,work){const d=await openDB();return new Promise((resolve,reject)=>{const t=d.transaction(store,mode),s=t.objectStore(store);let result;try{result=work(s,t);}catch(e){reject(e);return;}t.oncomplete=()=>resolve(result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||new Error('تراکنش محلی ناموفق بود.'));});}
-const get=(store,key)=>tx(store,'readonly',s=>new Promise((resolve,reject)=>{const r=s.get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}));
-const put=(store,value,key)=>tx(store,'readwrite',s=>{s.put(value,key);});
-const all=(store)=>tx(store,'readonly',s=>new Promise((resolve,reject)=>{const r=s.getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);}));
-const del=(store,key)=>tx(store,'readwrite',s=>s.delete(key));
-function uuid(){return crypto.randomUUID?crypto.randomUUID():'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
-function b64(a){return btoa(String.fromCharCode(...new Uint8Array(a)));}
-async function derive(password,salt){const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:180000,hash:'SHA-256'},key,256));}
-function ensureBridge(){
- if(!BRIDGE_URL) return Promise.reject(new TypeError('نشانی ارتباط Apps Script تنظیم نشده است.'));
- if(bridgeReady) return bridgeReady;
- bridgeReady=new Promise((resolve,reject)=>{
-  const frame=document.createElement('iframe');
-  frame.title='ارتباط با سرور';
-  frame.setAttribute('aria-hidden','true');
-  frame.style.cssText='position:absolute;width:1px;height:1px;left:-10px;bottom:-10px;border:0;opacity:0;pointer-events:none';
-  bridgeFrame=frame;
-  let settled=false, timer=setTimeout(()=>{if(!settled){settled=true;bridgeReady=null;reject(new Error('پل ارتباطی Apps Script پاسخ نداد. آدرس Web App و انتشار نسخه جدید را بررسی کنید.'));}},25000);
-  function onMessage(event){
-   if(event.source!==frame.contentWindow) return;
-   const m=event.data||{};
-   if(event.origin===PARENT_ORIGIN || event.origin==='null') return;
-   // Accept only the Apps Script HTML-service origin after its documented redirect.
-   let bridgeHost='';
-   try{bridgeHost=new URL(event.origin).hostname;}catch(e){return;}
-   if(bridgeHost!=='script.google.com' && !bridgeHost.endsWith('-script.googleusercontent.com')) return;
-   if(m.type==='SIR_READY'&&m.nonce===nonce){bridgeOrigin=event.origin;settled=true;clearTimeout(timer);window.removeEventListener('message',onMessage);resolve(frame);}
-  }
-  const nonce=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
-  window.addEventListener('message',onMessage);
-  frame.src=BRIDGE_URL;
-  document.body.appendChild(frame);
-  frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'SIR_PING',nonce},'*'));
-  // Apps Script may perform a redirect after the initial load; retry the handshake.
-  const retry=setInterval(()=>{if(settled){clearInterval(retry);return;}try{frame.contentWindow.postMessage({type:'SIR_PING',nonce},'*');}catch(e){}},700);
-  setTimeout(()=>clearInterval(retry),26000);
- });
- return bridgeReady;
+const API_URL=(window.APP_CONFIG&&window.APP_CONFIG.GAS_API_URL)||'';
+async function remoteCall(fn,...args){
+ if(!API_URL)throw new TypeError('نشانی API سرویس تنظیم نشده است.');
+ let response;
+ try{
+  response=await fetch(API_URL,{
+   method:'POST',
+   redirect:'follow',
+   cache:'no-store',
+   headers:{'Content-Type':'text/plain;charset=utf-8'},
+   body:JSON.stringify({action:fn,args:args})
+  });
+ }catch(error){
+  const e=new Error('ارتباط مستقیم با Apps Script برقرار نشد؛ اتصال اینترنت یا نشانی Web App را بررسی کنید.');
+  e.cause=error;
+  throw e;
+ }
+ let payload;
+ try{payload=await response.json();}
+ catch(error){throw new Error('پاسخ API معتبر نیست؛ نسخه Web App را بررسی کنید.');}
+ if(!response.ok||!payload||payload.ok!==true){
+  const e=new Error(payload&&payload.error?payload.error:'درخواست در Apps Script ناموفق بود.');
+  e.remote=true;
+  throw e;
+ }
+ return payload.data;
 }
-function remoteCall(fn,...args){
- return ensureBridge().then(frame=>new Promise((resolve,reject)=>{
-  const id='rpc-'+(++bridgeSeq)+'-'+Date.now();
-  const timer=setTimeout(()=>{bridgeWaiters.delete(id);reject(new Error('پاسخ سرور دریافت نشد؛ اتصال یا نشست را بررسی کنید.'));},60000);
-  bridgeWaiters.set(id,{resolve,reject,timer});
-  frame.contentWindow.postMessage({type:'SIR_CALL',id,action:fn,args},bridgeOrigin||'*');
- })).catch(e=>{throw e;});
-}
-window.addEventListener('message',event=>{
- const frame=bridgeFrame;
- if(!frame||event.source!==frame.contentWindow||!bridgeOrigin||event.origin!==bridgeOrigin) return;
- const m=event.data||{};
- if(m.type!=='SIR_RESULT'||!m.id) return;
- const w=bridgeWaiters.get(m.id);if(!w)return;
- clearTimeout(w.timer);bridgeWaiters.delete(m.id);
- if(m.ok)w.resolve(m.data);
- else {const e=new Error(m.error||'عملیات در سرور ناموفق بود.');e.remote=true;w.reject(e);}
-});
 async function cacheSnapshot(snapshot){if(snapshot&&snapshot.user)await put(STORES.meta,snapshot,'snapshot');}
 async function getSnapshot(){return get(STORES.meta,'snapshot');}
 async function getQueue(){return (await all(STORES.queue)).sort((a,b)=>a.createdAt-b.createdAt);}
