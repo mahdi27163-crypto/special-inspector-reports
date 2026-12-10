@@ -183,6 +183,32 @@ function addBaseItem(token,group,code,title){if(session_(token).role!=='admin')t
 function editBaseItem(token,group,rowNumber,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];if(!cfg||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');if(cfg.cols.length===2){code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cfg.cols[0]).setValue(title);return true;}
 function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
 function setBaseItemActive(token,group,codeOrTitle,active){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),cfg={شیفت:{col:1},بازرس:{col:2,name:3},اپراتور:{col:4,name:5},عیب:{col:6},مشتری:{col:7},محصول:{col:8}}[group];if(!cfg)throw new Error('گروه نامعتبر است.');for(let r=3;r<=sh.getLastRow();r++){const key=String(sh.getRange(r,cfg.col).getDisplayValue()),name=String(sh.getRange(r,cfg.name||cfg.col).getDisplayValue());if(key===String(codeOrTitle)||name===String(codeOrTitle)){if(active===false)sh.getRange(r,cfg.col,1,cfg.name?2:1).clearContent();return true;}}throw new Error('مورد پیدا نشد.');}
+function initializeFirstAdmin_(){
+  const ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.USERS);
+  if(!sh)throw new Error('ابتدا تابع setupProject_ را روی کپی آزمایشی اجرا کنید.');
+  const ui=SpreadsheetApp.getUi(),lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.');
+  try{
+    let rows=sh.getDataRange().getValues();
+    if(rows.slice(1).some(r=>String(r[2]).trim().toLowerCase()==='admin'&&isUserActive_(r[5])))throw new Error('حساب مدیر فعال از قبل وجود دارد؛ ساخت مدیر اولیه مجاز نیست.');
+    const u=ui.prompt('ساخت مدیر اولیه','نام کاربری مدیر را وارد کنید:',ui.ButtonSet.OK_CANCEL);
+    if(u.getSelectedButton()!==ui.Button.OK)return 'عملیات لغو شد.';
+    const username=String(u.getResponseText()||'').trim();
+    if(!username)throw new Error('نام کاربری نمی‌تواند خالی باشد.');
+    rows=sh.getDataRange().getValues();
+    if(rows.slice(1).some(r=>String(r[0]).trim()===username))throw new Error('این نام کاربری قبلاً وجود دارد؛ برای جلوگیری از تغییر حساب موجود، نام دیگری انتخاب کنید.');
+    const p=ui.prompt('رمز مدیر اولیه','رمز عبور حداقل ۸ نویسه‌ای را وارد کنید:',ui.ButtonSet.OK_CANCEL);
+    if(p.getSelectedButton()!==ui.Button.OK)return 'عملیات لغو شد.';
+    const password=String(p.getResponseText()||'');
+    if(password.length<8)throw new Error('رمز باید حداقل ۸ نویسه باشد.');
+    const n=ui.prompt('نام نمایشی مدیر','نام نمایشی را وارد کنید:',ui.ButtonSet.OK_CANCEL);
+    if(n.getSelectedButton()!==ui.Button.OK)return 'عملیات لغو شد.';
+    const displayName=String(n.getResponseText()||username).trim()||username;
+    const salt=Utilities.getUuid(),hash=hash_(password,salt);
+    sh.appendRow([username,displayName,'admin',salt,hash,true,'']);
+    return 'حساب مدیر اولیه با موفقیت ایجاد شد. رمز خام در شیت ذخیره نشده است.';
+  }finally{lock.releaseLock();}
+}
 function createInspectorUser(token,username,password,name,code){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');username=String(username||'').trim();if(!username)throw new Error('نام کاربری الزامی است.');const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!users)throw new Error('برگه کاربران پیدا نشد.');const existing=users.getDataRange().getDisplayValues().slice(1).some(r=>String(r[0]).trim()===username);if(existing)throw new Error('این نام کاربری قبلاً ثبت شده است.');const b=readBase_();if(!(b.inspectors||[]).some(x=>String(x.code)===String(code)))throw new Error('کد بازرس در اطلاعات پایه موجود نیست.');return createOrResetUser_(username,password,name,'inspector',code);}
 function listUsers(token){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);return sh.getDataRange().getDisplayValues().slice(1).filter(r=>r[0]).map(r=>({username:r[0],displayName:r[1],role:r[2],active:isUserActive_(r[5]),inspectorCode:r[6]}));}
 function setUserActive(token,username,active){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(username)){sh.getRange(i+1,6).setValue(active===true||active===1||['true','1','بله','فعال','yes'].includes(String(active??'').trim().toLowerCase()));return true;}throw new Error('کاربر پیدا نشد.');}
