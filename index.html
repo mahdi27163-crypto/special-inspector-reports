@@ -134,7 +134,7 @@ async function createUser(){const password=val('newPassword');if(!/^\d{4}$/.test
 async function changeAdminPasswordUI(){
  const current=val('adminCurrentPassword'),next=val('adminNewPassword'),confirmNext=val('adminConfirmPassword');
  if(!current){setMsg('adminPasswordMsg','رمز فعلی مدیر را وارد کنید.','error');return;}
- if(!/^\\d{4}$/.test(next)){setMsg('adminPasswordMsg','رمز جدید باید دقیقاً ۴ رقم عددی باشد.','error');return;}
+ if(!/^\d{4}$/.test(next)){setMsg('adminPasswordMsg','رمز جدید باید دقیقاً ۴ رقم عددی باشد.','error');return;}
  if(next!==confirmNext){setMsg('adminPasswordMsg','رمز جدید و تکرار آن یکسان نیستند.','error');return;}
  if(current===next){setMsg('adminPasswordMsg','رمز جدید باید با رمز فعلی متفاوت باشد.','error');return;}
  const b=document.querySelector('#page-management button[onclick="changeAdminPasswordUI()"]');if(b)b.disabled=true;
