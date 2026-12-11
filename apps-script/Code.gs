@@ -232,7 +232,46 @@ function permanentlyDeleteReport(token,id){
     throw new Error('رکورد پیدا نشد یا قبلاً حذف دائمی شده است.');
   }finally{lock.releaseLock();}
 }
-function addBaseItem(token,group,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');ensureBaseHeaders_();title=String(title||'').trim();if(!title)throw new Error('عنوان را وارد کنید.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols)throw new Error('گروه اطلاعات پایه نامعتبر است.');const last=Math.max(sh.getLastRow(),3);let row=3;for(;row<=last;row++){const empty=cols.every(c=>sh.getRange(row,c).getValue()===''||sh.getRange(row,c).getValue()===null);if(empty)break;}if(group==='بازرس'||group==='اپراتور'){if(!String(code||'').trim())throw new Error('کد الزامی است.');sh.getRange(row,cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cols[0]).setValue(title);return true;}
+function addBaseItem(token,group,code,title){
+  if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');
+  ensureBaseHeaders_();
+  title=String(title||'').trim();
+  code=String(code||'').trim();
+  if(!title)throw new Error('عنوان را وارد کنید.');
+  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
+  const map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]};
+  const cols=map[group];
+  if(!cols)throw new Error('گروه اطلاعات پایه نامعتبر است.');
+  if((group==='بازرس'||group==='اپراتور')&&!code)throw new Error('کد الزامی است.');
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال ثبت اطلاعات است؛ دوباره تلاش کنید.');
+  try{
+    const last=sh.getLastRow();
+    if(last>=3){
+      const values=sh.getRange(3,cols[0],last-2,cols.length).getDisplayValues();
+      const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+      for(let i=0;i<values.length;i++){
+        const existingCode=norm(values[i][0]);
+        const existingTitle=norm(values[i][cols.length===2?1:0]);
+        if(group==='بازرس'||group==='اپراتور'){
+          if(existingCode&&existingCode===norm(code))throw new Error('این کد قبلاً در اطلاعات پایه ثبت شده است.');
+          if(existingTitle&&existingTitle===norm(title))throw new Error('این نام قبلاً در اطلاعات پایه ثبت شده است.');
+        }else if(existingTitle&&existingTitle===norm(title)){
+          throw new Error('این مورد قبلاً در اطلاعات پایه ثبت شده است.');
+        }
+      }
+    }
+    const end=Math.max(sh.getLastRow(),3);
+    let row=3;
+    for(;row<=end;row++){
+      const empty=cols.every(c=>sh.getRange(row,c).getValue()===''||sh.getRange(row,c).getValue()===null);
+      if(empty)break;
+    }
+    if(cols.length===2)sh.getRange(row,cols[0],1,2).setValues([[code,title]]);
+    else sh.getRange(row,cols[0]).setValue(title);
+    return true;
+  }finally{lock.releaseLock();}
+}
 
 function editBaseItem(token,group,rowNumber,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];if(!cfg||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');if(cfg.cols.length===2){code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cfg.cols[0]).setValue(title);return true;}
 function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
