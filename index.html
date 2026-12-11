@@ -62,6 +62,21 @@ input[type="number"],input[type="date"],input[inputmode="numeric"],.numeric-inpu
 #pwaStatus.pending{background:#fff8df;color:#8b6500;border-color:#f0df9b}
 #pwaStatus.online{background:#e8f8f2;color:#087e61;border-color:#b9e8d7}
 @media(max-width:720px){.user-tools{flex-wrap:wrap;justify-content:flex-end}.user-tools #pwaStatus{order:3}.user-tools #installPwaBtn{order:4}}
+
+/* FIX: keep sidebar navigation visible in normal application view */
+@media screen {
+  .app .sidebar { display:flex !important; flex-direction:column !important; min-width:0; overflow:visible !important; }
+  .app .sidebar .nav-label { display:block !important; visibility:visible !important; opacity:1 !important; }
+  .app .sidebar nav.nav { display:grid !important; visibility:visible !important; opacity:1 !important; gap:6px !important; overflow:visible !important; flex:none !important; }
+  .app .sidebar nav.nav button:not(.hidden) { display:flex !important; visibility:visible !important; opacity:1 !important; width:100% !important; }
+  .app .sidebar nav.nav button.hidden { display:none !important; }
+}
+@media screen and (max-width:760px) {
+  .app .sidebar { display:block !important; overflow:visible !important; }
+  .app .sidebar .nav-label { display:block !important; }
+  .app .sidebar nav.nav { display:flex !important; flex-direction:row !important; overflow-x:auto !important; overflow-y:hidden !important; gap:5px !important; }
+  .app .sidebar nav.nav button:not(.hidden) { display:flex !important; flex:0 0 auto !important; width:auto !important; }
+}
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="clock-widget" id="sidebarClock" aria-live="off"><div class="clock-day">در حال دریافت روز</div><div class="clock-date">---</div><div class="clock-time">--:--:--</div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
