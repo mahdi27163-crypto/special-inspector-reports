@@ -281,7 +281,7 @@ function editBaseItem(token,group,rowNumber,code,title){
     code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');
     const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.');
     try{
-      const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+      const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
       for(let r=3;r<=sh.getLastRow();r++){
         if(r===row)continue;
         const existing=String(sh.getRange(r,cfg.cols[0]).getDisplayValue());
