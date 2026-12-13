@@ -249,7 +249,7 @@ function addBaseItem(token,group,code,title){
     const last=sh.getLastRow();
     if(last>=3){
       const values=sh.getRange(3,cols[0],last-2,cols.length).getDisplayValues();
-      const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+      const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
       for(let i=0;i<values.length;i++){
         const existingCode=norm(values[i][0]);
         const existingTitle=norm(values[i][cols.length===2?1:0]);
