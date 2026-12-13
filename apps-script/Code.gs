@@ -254,8 +254,7 @@ function addBaseItem(token,group,code,title){
         const existingCode=norm(values[i][0]);
         const existingTitle=norm(values[i][cols.length===2?1:0]);
         if(group==='بازرس'||group==='اپراتور'){
-          if(existingCode&&existingCode===norm(code))throw new Error('این کد قبلاً در اطلاعات پایه ثبت شده است.');
-          if(existingTitle&&existingTitle===norm(title))throw new Error('این نام قبلاً در اطلاعات پایه ثبت شده است.');
+          if(existingCode&&existingCode===norm(code))throw new Error('این کد قبلاً به شخص دیگری اختصاص داده شده است.');
         }else if(existingTitle&&existingTitle===norm(title)){
           throw new Error('این مورد قبلاً در اطلاعات پایه ثبت شده است.');
         }
@@ -273,7 +272,26 @@ function addBaseItem(token,group,code,title){
   }finally{lock.releaseLock();}
 }
 
-function editBaseItem(token,group,rowNumber,code,title){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];if(!cfg||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');if(cfg.cols.length===2){code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);}else sh.getRange(row,cfg.cols[0]).setValue(title);return true;}
+function editBaseItem(token,group,rowNumber,code,title){
+  if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');
+  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];
+  if(!cfg||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');
+  title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');
+  if(cfg.cols.length===2){
+    code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');
+    const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.');
+    try{
+      const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+      for(let r=3;r<=sh.getLastRow();r++){
+        if(r===row)continue;
+        const existing=String(sh.getRange(r,cfg.cols[0]).getDisplayValue());
+        if(norm(existing)&&norm(existing)===norm(code))throw new Error('این کد قبلاً به شخص دیگری اختصاص داده شده است.');
+      }
+      sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);
+    }finally{lock.releaseLock();}
+  }else sh.getRange(row,cfg.cols[0]).setValue(title);
+  return true;
+}
 function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
 function setBaseItemActive(token,group,codeOrTitle,active){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),cfg={شیفت:{col:1},بازرس:{col:2,name:3},اپراتور:{col:4,name:5},عیب:{col:6},مشتری:{col:7},محصول:{col:8}}[group];if(!cfg)throw new Error('گروه نامعتبر است.');for(let r=3;r<=sh.getLastRow();r++){const key=String(sh.getRange(r,cfg.col).getDisplayValue()),name=String(sh.getRange(r,cfg.name||cfg.col).getDisplayValue());if(key===String(codeOrTitle)||name===String(codeOrTitle)){if(active===false)sh.getRange(r,cfg.col,1,cfg.name?2:1).clearContent();return true;}}throw new Error('مورد پیدا نشد.');}
 function initializeFirstAdmin_(){
