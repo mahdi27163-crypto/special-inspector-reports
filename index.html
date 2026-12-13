@@ -156,8 +156,16 @@ function editBaseRecord(group,row){baseNotice=null;baseEditing={group,row:Number
 function cancelBaseEdit(){baseEditing=null;baseNotice=null;renderBase();}
 async function saveBaseRecord(group,row){
  const code=document.getElementById('baseEditCode')?.value||'',title=document.getElementById('baseEditTitle')?.value||'',err=document.getElementById('baseEditError');
- try{await call('editBaseItem',token,group,row,code,title);baseEditing=null;baseNotice={group,row:Number(row),message:'رکورد با موفقیت ویرایش شد.'};setMsg('baseMsg','');await refresh();renderBase();requestAnimationFrame(()=>document.getElementById('baseFieldAlert_'+group)?.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'}));}
- catch(e){if(err){err.textContent='⚠️ '+(e&&e.message?e.message:'ویرایش اطلاعات ناموفق بود.');err.hidden=false;}setMsg('baseMsg',e&&e.message?e.message:'ویرایش اطلاعات ناموفق بود.','error');}
+ try{
+  await call('editBaseItem',token,group,row,code,title);
+  baseEditing=null;baseNotice={group,row:Number(row),message:'رکورد با موفقیت ویرایش شد.'};
+  const footer=document.getElementById('baseMsg');if(footer){footer.textContent='';footer.className='msg';}
+  await refresh();
+  renderBase();
+  const box=document.getElementById('baseFieldAlert_'+group);
+  if(box){box.textContent='✓ رکورد با موفقیت ویرایش شد.';box.className='base-field-alert success';box.hidden=false;box.setAttribute('role','status');box.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});}
+  if(footer){footer.textContent='';footer.className='msg';}
+ }catch(e){if(err){err.textContent='⚠️ '+(e&&e.message?e.message:'ویرایش اطلاعات ناموفق بود.');err.hidden=false;}const footer=document.getElementById('baseMsg');if(footer){footer.textContent='';footer.className='msg';}if(err){err.textContent='⚠️ '+(e&&e.message?e.message:'ویرایش اطلاعات ناموفق بود.');err.hidden=false;}}
 }
 
 async function deleteBaseRecord(group,row){const list=({شیفت:data.base.shifts,بازرس:data.base.inspectors,اپراتور:data.base.operators,عیب:data.base.defects,مشتری:data.base.customers,محصول:data.base.products})[group]||[],item=list.find(x=>Number(x.row)===Number(row));if(!item)return;if(!confirm(`مورد «${item.title}» حذف شود؟`))return;try{await call('deleteBaseItem',token,group,row);setMsg('baseMsg','رکورد حذف شد.');await refresh();}catch(e){setMsg('baseMsg',e.message,'error');}}
