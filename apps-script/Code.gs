@@ -56,7 +56,7 @@ function bridgeCall(action,args){
   return allowed[action].apply(null,args);
 }
 function setupProject_(){const ss=SpreadsheetApp.getActive();ensureSupport_(ss,CFG.REPORTS,RH);ensureSupport_(ss,CFG.USERS,UH);ensureSupport_(ss,CFG.ARCHIVE,RH);[CFG.REPORTS,CFG.USERS,CFG.ARCHIVE].forEach(n=>{const s=ss.getSheetByName(n);s.setFrozenRows(1);s.setRightToLeft(true);s.getRange(1,1,1,s.getLastColumn()).setFontWeight('bold').setWrap(true);});if(!ss.getSheetByName(CFG.BASE))throw new Error('برگه اطلاعات پایه پیدا نشد. ابتدا فایل اکسل اصلی را وارد کنید.');ensureBaseHeaders_();return 'ساختار سامانه آماده است.';}
-function ensureBaseHeaders_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه پیدا نشد.');const headers=['شیفت کاری','کد بازرس','نام بازرس','کد اپراتور','نام اپراتور','نوع عیب','مشتری','محصول'];const r=sh.getRange(1,1,1,headers.length);r.breakApart();r.setValues([headers]).setFontFamily('Calibri').setFontSize(12).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);sh.setFrozenRows(2);sh.setRightToLeft(true);return true;}
+function ensureBaseHeaders_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه پیدا نشد.');const headers=['شیفت کاری','کد بازرس','نام بازرس','کد اپراتور','نام اپراتور','نوع عیب','مشتری','محصول'];const r=sh.getRange(1,1,1,headers.length);r.breakApart();r.setValues([headers]).setFontFamily('Calibri').setFontSize(12).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);sh.setFrozenRows(1);sh.setRightToLeft(true);return true;}
 function syncRegisterView_(){
   const ss=SpreadsheetApp.getActive(),source=ss.getSheetByName(CFG.REPORTS),base=readBase_();
   if(!source)throw new Error('برگه مرجع ثبت پیدا نشد.');
@@ -247,8 +247,8 @@ function addBaseItem(token,group,code,title){
   if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال ثبت اطلاعات است؛ دوباره تلاش کنید.');
   try{
     const last=sh.getLastRow();
-    if(last>=3){
-      const values=sh.getRange(3,cols[0],last-2,cols.length).getDisplayValues();
+    if(last>=2){
+      const values=sh.getRange(2,cols[0],last-1,cols.length).getDisplayValues();
       const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
       for(let i=0;i<values.length;i++){
         const existingCode=norm(values[i][0]);
@@ -260,8 +260,8 @@ function addBaseItem(token,group,code,title){
         }
       }
     }
-    const end=Math.max(sh.getLastRow(),3);
-    let row=3;
+    const end=Math.max(sh.getLastRow(),2);
+    let row=2;
     for(;row<=end;row++){
       const empty=cols.every(c=>sh.getRange(row,c).getValue()===''||sh.getRange(row,c).getValue()===null);
       if(empty)break;
@@ -275,14 +275,14 @@ function addBaseItem(token,group,code,title){
 function editBaseItem(token,group,rowNumber,code,title){
   if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');
   const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];
-  if(!cfg||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');
+  if(!cfg||!Number.isInteger(row)||row<2||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');
   title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');
   if(cfg.cols.length===2){
     code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');
     const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.');
     try{
       const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
-      for(let r=3;r<=sh.getLastRow();r++){
+      for(let r=2;r<=sh.getLastRow();r++){
         if(r===row)continue;
         const existing=String(sh.getRange(r,cfg.cols[0]).getDisplayValue());
         if(norm(existing)&&norm(existing)===norm(code))throw new Error('این کد قبلاً به شخص دیگری اختصاص داده شده است.');
@@ -292,8 +292,8 @@ function editBaseItem(token,group,rowNumber,code,title){
   }else sh.getRange(row,cfg.cols[0]).setValue(title);
   return true;
 }
-function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<3||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
-function setBaseItemActive(token,group,codeOrTitle,active){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),cfg={شیفت:{col:1},بازرس:{col:2,name:3},اپراتور:{col:4,name:5},عیب:{col:6},مشتری:{col:7},محصول:{col:8}}[group];if(!cfg)throw new Error('گروه نامعتبر است.');for(let r=3;r<=sh.getLastRow();r++){const key=String(sh.getRange(r,cfg.col).getDisplayValue()),name=String(sh.getRange(r,cfg.name||cfg.col).getDisplayValue());if(key===String(codeOrTitle)||name===String(codeOrTitle)){if(active===false)sh.getRange(r,cfg.col,1,cfg.name?2:1).clearContent();return true;}}throw new Error('مورد پیدا نشد.');}
+function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<2||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
+function setBaseItemActive(token,group,codeOrTitle,active){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),cfg={شیفت:{col:1},بازرس:{col:2,name:3},اپراتور:{col:4,name:5},عیب:{col:6},مشتری:{col:7},محصول:{col:8}}[group];if(!cfg)throw new Error('گروه نامعتبر است.');for(let r=2;r<=sh.getLastRow();r++){const key=String(sh.getRange(r,cfg.col).getDisplayValue()),name=String(sh.getRange(r,cfg.name||cfg.col).getDisplayValue());if(key===String(codeOrTitle)||name===String(codeOrTitle)){if(active===false)sh.getRange(r,cfg.col,1,cfg.name?2:1).clearContent();return true;}}throw new Error('مورد پیدا نشد.');}
 function initializeFirstAdmin_(){
   const ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.USERS);
   if(!sh)throw new Error('ابتدا تابع setupProject_ را روی کپی آزمایشی اجرا کنید.');
@@ -366,7 +366,7 @@ function editInspectorUser(token,oldUsername,newUsername,displayName,inspectorCo
   }finally{lock.releaseLock();}
 }
 function deleteInspectorUser(token,username){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(username)){if(normalizeRole_(v[i][2])==='admin')throw new Error('حساب مدیر قابل حذف نیست.');sh.deleteRow(i+1);return true;}throw new Error('کاربر پیدا نشد.');}
-function readBase_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه وجود ندارد.');const v=sh.getDataRange().getDisplayValues(),out={shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]};for(let r=2;r<v.length;r++){const x=v[r],row=r+1;if(x[0])out.shifts.push({title:x[0],row});if(x[1]&&x[2])out.inspectors.push({code:x[1],title:x[2],row});if(x[3]&&x[4])out.operators.push({code:x[3],title:x[4],row});if(x[5])out.defects.push({title:x[5],row});if(x[6])out.customers.push({title:x[6],row});if(x[7])out.products.push({title:x[7],row});}return out;}
+function readBase_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه وجود ندارد.');const v=sh.getDataRange().getDisplayValues(),out={shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]};for(let r=1;r<v.length;r++){const x=v[r],row=r+1;if(x[0])out.shifts.push({title:x[0],row});if(x[1]&&x[2])out.inspectors.push({code:x[1],title:x[2],row});if(x[3]&&x[4])out.operators.push({code:x[3],title:x[4],row});if(x[5])out.defects.push({title:x[5],row});if(x[6])out.customers.push({title:x[6],row});if(x[7])out.products.push({title:x[7],row});}return out;}
 function readReports_(sh,user,archived){if(!sh||sh.getLastRow()<2)return[];const v=sh.getDataRange().getValues(),out=[];for(let i=1;i<v.length;i++){const r=v[i];if(!r[0])continue;if(!archived&&r[23])continue;if(user.role!=='admin'&&r[1]!==user.username)continue;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}out.push({id:r[0],owner:r[1],inspectorCode:r[2],inspectorName:r[3],date:r[4],dateISO:r[5],shift:r[6],line:r[7],customer:r[8],product:r[9],operators:{'کلینج اول':r[10],'کلینج دوم':r[11],'ناخنی':r[12],'تست نشتی خشک/اتک - اپراتور ۱':r[13],'تست نشتی خشک/اتک - اپراتور ۲':r[14],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[15],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[16]},inspectedCount:r[17],defects,total:r[19],percentage:r[20],createdAt:r[21],deletedAt:r[23]});}return out;}
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
 function saveSession_(token,user){const props=PropertiesService.getScriptProperties(),now=Date.now(),all=props.getProperties();Object.keys(all).forEach(function(k){if(k.indexOf('sess_')===0){try{const x=JSON.parse(all[k]);if(!x.expiresAt||x.expiresAt<=now)props.deleteProperty(k);}catch(e){props.deleteProperty(k);}}});props.setProperty('sess_'+token,JSON.stringify({user:user,expiresAt:now+CFG.SESSION_SECONDS*1000}));}
