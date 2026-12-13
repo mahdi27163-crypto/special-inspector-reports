@@ -156,7 +156,7 @@ function editBaseRecord(group,row){baseNotice=null;baseEditing={group,row:Number
 function cancelBaseEdit(){baseEditing=null;baseNotice=null;renderBase();}
 async function saveBaseRecord(group,row){
  const code=document.getElementById('baseEditCode')?.value||'',title=document.getElementById('baseEditTitle')?.value||'',err=document.getElementById('baseEditError');
- try{await call('editBaseItem',token,group,row,code,title);baseEditing=null;baseNotice={group,row:Number(row),message:'رکورد با موفقیت ویرایش شد.'};await refresh();}
+ try{await call('editBaseItem',token,group,row,code,title);baseEditing=null;baseNotice={group,row:Number(row),message:'رکورد با موفقیت ویرایش شد.'};setMsg('baseMsg','');await refresh();renderBase();requestAnimationFrame(()=>document.querySelector('.base-inline-success')?.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'}));}
  catch(e){if(err){err.textContent='⚠️ '+(e&&e.message?e.message:'ویرایش اطلاعات ناموفق بود.');err.hidden=false;}setMsg('baseMsg',e&&e.message?e.message:'ویرایش اطلاعات ناموفق بود.','error');}
 }
 
