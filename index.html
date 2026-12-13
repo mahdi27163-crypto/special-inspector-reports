@@ -109,10 +109,10 @@ body,body *{font-family:Calibri,Arial,sans-serif!important;font-size:12pt!import
 /* هم‌اندازه‌سازی قطعی عنوان مراحل با برچسب «شیفت کاری» */
 #reportMainPanel #operators .operator-card .operator-title{
  font-family:Calibri,Tahoma,Arial,sans-serif!important;
- font-size:11px!important;
- font-weight:700!important;
+ font-size:13px!important;
+ font-weight:800!important;
  text-align:center!important;
- line-height:1.9!important;
+ line-height:1.7!important;
 }
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
