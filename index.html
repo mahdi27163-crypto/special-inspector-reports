@@ -91,10 +91,21 @@ body,body *{font-family:Calibri,Arial,sans-serif!important;font-size:12pt!import
 #reportMainPanel.report-form-editing .field input[readonly],#reportMainPanel.report-form-editing .field select:disabled{background:#f1eee5;color:#7a7467;border-style:dashed}
 #reportMainPanel.report-form-editing #formMode{background:#ffedb5;color:#855300;border:1px solid #e6b94c}
 
-/* یکسان‌سازی تایپوگرافی فرم با Calibri Bold */
-body,body *{font-family:Calibri,Arial,sans-serif!important;font-weight:700!important}
-/* عنوان هر مرحله اپراتوری بدون شماره و در مرکز کارت */
-.operator-title{text-align:center!important;width:100%;display:block;margin:0 0 10px!important;font-weight:700!important}
+/* فونت صریح برای عنوان مراحل اپراتوری و متن‌های داخل آن */
+.operator-title,.operator-title *,.operator-title .app-numeric-font{
+ font-family:Calibri,Tahoma,Arial,sans-serif!important;
+ font-size:12px!important;
+ font-weight:700!important;
+ font-style:normal!important;
+}
+/* عنوان هر مرحله اپراتوری بدون شماره و دقیقاً در مرکز کارت */
+.operator-title{
+ text-align:center!important;
+ width:100%!important;
+ display:block!important;
+ margin:0 0 10px!important;
+ line-height:1.9!important;
+}
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="clock-widget" id="sidebarClock" aria-live="off"><div class="clock-day">در حال دریافت روز</div><div class="clock-date">---</div><div class="clock-time">--:--:--</div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
