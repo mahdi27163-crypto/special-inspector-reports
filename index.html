@@ -57,6 +57,13 @@ table tbody tr{height:auto!important}
 /* اعداد در تمام صفحات: Arial Bold، اندازه 12px */
 .app-numeric-font{font-family:Arial,sans-serif!important;font-size:12px!important;font-weight:700!important;font-variant-numeric:lining-nums!important;direction:ltr!important;unicode-bidi:isolate!important;}
 input[type="number"],input[type="date"],input[inputmode="numeric"],.numeric-input{font-family:Arial,sans-serif!important;font-size:12px!important;font-weight:700!important;}
+/* فقط مقادیر واردشده در فرم ثبت گزارش با اندازه خواناتر */
+#reportMainPanel .field input:not([type="hidden"]),
+#reportMainPanel .field select,
+#reportMainPanel .date-display,
+#reportMainPanel .defect-field input,
+#reportMainPanel .operator-fields input{font-size:15px!important}
+
 
 #pwaStatus{white-space:nowrap;font-size:10px;border:1px solid #dce6f1;background:#f3f7fb;color:#36516e;padding:5px 9px;border-radius:20px}
 #pwaStatus.offline{background:#fff5e8;color:#9a5a00;border-color:#f5d5a8}
@@ -113,14 +120,6 @@ body,body *{font-family:Calibri,Arial,sans-serif!important;font-size:12px!import
  box-shadow:0 3px 9px rgba(23,63,112,.08)!important;
 }
 
-/* یکسان‌سازی اندازه و تراز اطلاعات در تمام صفحات و فرم‌ها */
-body,body *{font-size:12px!important}
-.field input,.field select,.date-display,.defect-field input,.operator-fields input,.base-edit-table input{ text-align:center!important; vertical-align:middle!important; }
-.field input,.field select,.date-display,.defect-field input,.operator-fields input,.base-edit-table input{ direction:ltr; }
-.field label,.section-title,.panel-head h2,.panel-head p,.panel h2,.stat-card span,.stat-card small,.base-card h3,.base-item,.notice,.footer-note,.msg{text-align:center!important}
-.table-wrap table th,.table-wrap table td,table th,table td{text-align:center!important;vertical-align:middle!important}
-.app-numeric-font{font-family:'Arial Narrow',Arial,sans-serif!important;font-size:12px!important;font-weight:700!important;font-stretch:condensed!important;font-variant-numeric:lining-nums tabular-nums!important;direction:inherit!important;unicode-bidi:normal!important}
-input[type="number"],input[type="date"],input[inputmode="numeric"],input.numeric,input.numeric-input,.numeric input,.defect-field input{font-family:'Arial Narrow',Arial,sans-serif!important;font-size:12px!important;font-weight:700!important;text-align:center!important;direction:ltr!important}
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="clock-widget" id="sidebarClock" aria-live="off"><div class="clock-day">در حال دریافت روز</div><div class="clock-date">---</div><div class="clock-time">--:--:--</div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
@@ -248,35 +247,14 @@ function logout(){token='';location.reload();}
 const jalaliFmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'}),jalaliMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],jalaliWeek=['ش','ی','د','س','چ','پ','ج'],pickerState={};function jalaliParts(date){const o={};jalaliFmt.formatToParts(date).forEach(p=>{if(['year','month','day'].includes(p.type))o[p.type]=Number(p.value)});return{year:o.year,month:o.month,day:o.day};}function isoToJalali(iso){if(!iso)return'';const[y,m,d]=iso.split('-').map(Number),p=jalaliParts(new Date(Date.UTC(y,m-1,d)));return`${p.year}/${String(p.month).padStart(2,'0')}/${String(p.day).padStart(2,'0')}`;}function jalaliToISO(v){const s=String(v||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim().replace(/[.-]/g,'/'),m=s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)return'';const jy=+m[1],jm=+m[2],jd=+m[3];for(let t=Date.UTC(jy+621,2,19);t<=Date.UTC(jy+622,3,2);t+=86400000){const p=jalaliParts(new Date(t));if(p.year===jy&&p.month===jm&&p.day===jd){const d=new Date(t);return`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;}}return'';}function todayISO(){const n=new Date();return`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;}function daysInJalaliMonth(y,m){return m<=6?31:m<=11?30:(jalaliToISO(`${y}/12/30`)?30:29);}function pickerDate(base){const iso=val(base);const p=jalaliParts(new Date((iso||todayISO())+'T00:00:00Z'));return{y:p.year,m:p.month,d:p.day};}function setDatePicker(base,iso){document.getElementById(base).value=iso||'';const b=document.querySelector(`[data-date-display="${base}"]`);if(b){b.textContent=iso?isoToJalali(iso):'انتخاب تاریخ ▦';b.classList.toggle('is-empty',!iso);}if(iso)pickerState[base]=pickerDate(base);if(data&&['recordFrom','recordTo'].includes(base))renderRecords();if(data&&['reportFrom','reportTo'].includes(base))renderReports();}function closeCalendars(){document.querySelectorAll('.calendar-popover.open').forEach(x=>x.classList.remove('open'));}function renderPicker(base){const pop=document.querySelector(`[data-calendar="${base}"]`),st=pickerState[base]||pickerDate(base),selected=pickerDate(base),first=jalaliToISO(`${st.y}/${st.m}/1`),start=first?(new Date(first+'T00:00:00Z').getUTCDay()+1)%7:0;let h=`<div class="cal-head"><button type="button" class="cal-nav" data-action="prev">ماه قبل</button><b class="cal-title">${jalaliMonths[st.m-1]} ${fa(st.y)}</b><button type="button" class="cal-nav" data-action="next">ماه بعد</button></div><div class="cal-week">${jalaliWeek.map(x=>`<span>${x}</span>`).join('')}</div><div class="cal-days">`;for(let i=0;i<start;i++)h+='<span></span>';for(let d=1;d<=daysInJalaliMonth(st.y,st.m);d++){const iso=jalaliToISO(`${st.y}/${st.m}/${d}`),sel=selected.y===st.y&&selected.m===st.m&&selected.d===d?' selected':'';h+=`<button type="button" class="cal-day${sel}" data-day="${iso}">${fa(d)}</button>`;}h+=`</div><div class="cal-actions"><button type="button" data-action="clear">پاک کردن</button><button type="button" data-action="today">امروز</button></div>`;pop.innerHTML=h;pop.onclick=e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();e.stopPropagation();const action=b.dataset.action;if(action==='prev'||action==='next'){let y=st.y,m=st.m+(action==='prev'?-1:1);if(m<1){m=12;y--;}if(m>12){m=1;y++;}pickerState[base]={y,m,d:1};renderPicker(base);return;}if(b.dataset.day){setDatePicker(base,b.dataset.day);closeCalendars();}else if(action==='clear'){setDatePicker(base,'');closeCalendars();}else if(action==='today'){setDatePicker(base,todayISO());closeCalendars();}};}
 function initDatePicker(){['date','recordFrom','recordTo','reportFrom','reportTo'].forEach(base=>{const b=document.querySelector(`[data-date-display="${base}"]`),p=document.querySelector(`[data-calendar="${base}"]`);if(!b||!p)return;setDatePicker(base,'');b.onclick=e=>{e.preventDefault();e.stopPropagation();const open=p.classList.contains('open');closeCalendars();if(!open){pickerState[base]=pickerDate(base);renderPicker(base);p.classList.add('open');}};});}initDatePicker();document.addEventListener('click',e=>{if(!e.target.closest('.datebox'))closeCalendars();});
 
-// Latin digits and Arial Narrow Bold typography for numeric values across the app.
+// Latin digits + Arial Bold 12px for visible and dynamically-rendered numbers.
 (function(){
  const map={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
  const has=/[۰-۹٠-٩]/;
- const numericInput=e=>e.matches('input[type="number"],input[type="date"],input[inputmode="numeric"],input.numeric,input.numeric-input,.numeric input,.defect-field input');
- function scan(root){
-  if(!root)return;
-  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
-  while(w.nextNode())nodes.push(w.currentNode);
-  nodes.forEach(n=>{
-   const p=n.parentElement;
-   if(!p||p.closest('script,style,textarea,input,select,option,.app-numeric-font')||!has.test(n.nodeValue))return;
-   const x=document.createElement('span');
-   x.className='app-numeric-font';
-   x.textContent=n.nodeValue.replace(/[۰-۹٠-٩]/g,c=>map[c]);
-   n.parentNode.replaceChild(x,n);
-  });
-  if(root.querySelectorAll){
-   root.querySelectorAll('input:not([type="password"])').forEach(e=>{
-    if(has.test(e.value))e.value=e.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);
-    if(numericInput(e)||has.test(e.value)){e.style.fontFamily="'Arial Narrow',Arial,sans-serif";e.style.fontSize='12px';e.style.fontWeight='700';e.style.direction='ltr';}
-   });
-   root.querySelectorAll('select option').forEach(o=>{if(has.test(o.textContent))o.textContent=o.textContent.replace(/[۰-۹٠-٩]/g,c=>map[c]);});
-   root.querySelectorAll('select').forEach(e=>{if(has.test(e.selectedOptions?.[0]?.textContent||'')){e.style.fontFamily="'Arial Narrow',Arial,sans-serif";e.style.fontSize='12px';e.style.fontWeight='700';e.style.direction='ltr';}});
-  }
- }
+ function scan(root){if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),a=[];while(w.nextNode())a.push(w.currentNode);a.forEach(n=>{const p=n.parentElement;if(!p||p.closest('script,style,textarea,input,select,option,.app-numeric-font')||!has.test(n.nodeValue))return;const x=document.createElement('span');x.className='app-numeric-font';x.textContent=n.nodeValue.replace(/[۰-۹٠-٩]/g,c=>map[c]);n.parentNode.replaceChild(x,n);});if(root.querySelectorAll)root.querySelectorAll('input:not([type="password"])').forEach(e=>{if(has.test(e.value))e.value=e.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);e.style.font='700 12px Arial,sans-serif';e.style.direction='ltr';});}
  function run(){scan(document.body)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
  new MutationObserver(rs=>rs.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)scan(n.parentNode);else if(n.nodeType===Node.ELEMENT_NODE)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('input',e=>{const x=e.target;if(x&&x.matches('input:not([type="password"])')){x.value=x.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);if(numericInput(x)||has.test(x.value)){x.style.fontFamily="'Arial Narrow',Arial,sans-serif";x.style.fontSize='12px';x.style.fontWeight='700';x.style.direction='ltr';}}});
+ document.addEventListener('input',e=>{const x=e.target;if(x&&x.matches('input:not([type="password"])'))x.value=x.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);});
 })();
 </script><script src="./config.js"></script><script src="./pwa-runtime.js"></script><script>window.addEventListener("error",function(e){const m=document.getElementById("loginMsg");if(m&&!m.textContent)m.textContent="خطای اجرای صفحه: "+(e.message||"خطای نامشخص");});if(typeof loadLoginUsers==="function")loadLoginUsers();else{const m=document.getElementById("loginMsg");if(m)m.textContent="تابع بارگذاری فهرست کاربران اجرا نشده است؛ خطای اسکریپت وجود دارد.";}if("serviceWorker" in navigator){let reloading=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading)return;reloading=true;location.reload();},{once:true});window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(reg=>reg.update()).catch(e=>console.warn("Service worker registration failed",e)));}</script></body></html>
