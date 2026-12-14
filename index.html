@@ -292,12 +292,19 @@ function exportExcel(){
  if(!data)return;
  const q=val('recordSearch').trim().toLowerCase(),shift=val('recordShift'),from=val('recordFrom')||'',to=val('recordTo')||'';
  const rows=(data.reports||[]).filter(r=>(!q||[displayReportDate(r.dateISO||r.date),r.inspectorName,r.inspectorCode,r.product,r.customer].join(' ').toLowerCase().includes(q))&&(!shift||r.shift===shift)&&(!from||String(r.dateISO)>=from)&&(!to||String(r.dateISO)<=to));
- const defs=allDefectNames();
- const head=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده',...stages.flatMap(x=>['کد اپراتور: '+x,'نام اپراتور: '+x]),...defs,'جمع کل عیوب','درصد عیوب'];
- const lines=[head,...rows.map((r,i)=>[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,r.inspectedCount,...stages.flatMap(x=>{const code=r.operators?.[x]||'';return[code,operatorNameByCode(code)];}),...defs.map(x=>num(r.defects?.[x])),num(r.total),num(r.percentage)])];
- const table=lines.map((row,i)=>'<tr>'+row.map(v=>'<td>'+esc(v??'')+'</td>').join('')+'</tr>').join('');
- const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Tahoma}table{border-collapse:collapse;direction:rtl}td{border:1px solid #5265B5;padding:6px;text-align:center;white-space:nowrap}tr:first-child{background:#dce8f7;font-weight:bold}</style></head><body><table>'+table+'</table></body></html>';
- const blob=new Blob(['\ufeff',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ const defs=allDefectNames(),lead=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'],tail=['جمع کل عیوب','درصد عیوب'];
+ const header=groupedReportHead(lead,defs,tail);
+ const body=rows.map((r,i)=>{
+  const cells=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];
+  stages.forEach(x=>{const code=r.operators?.[x]||'';cells.push(code,operatorNameByCode(code));});
+  defs.forEach(x=>cells.push(num(r.defects?.[x])));
+  cells.push(num(r.total),num(r.percentage).toFixed(2)+'٪');
+  return '<tr>'+cells.map((v,j)=>'<td class="'+(j===0||j===8||j>=9?'num':'')+'">'+esc(v??'')+'</td>').join('')+'</tr>';
+ }).join('');
+ const inspectedTotal=rows.reduce((a,r)=>a+num(r.inspectedCount),0),defectTotals=defs.map(k=>rows.reduce((a,r)=>a+num(r.defects?.[k]),0)),allDefects=rows.reduce((a,r)=>a+num(r.total),0),totalPercent=inspectedTotal?(allDefects/inspectedTotal*100):0;
+ const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+stages.map(()=>'<td></td><td></td>').join('')+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="num">'+esc(totalPercent.toFixed(2)+'٪')+'</td></tr>';
+ const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Tahoma;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-size:10pt}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+ const blob=new Blob(['\\ufeff',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.xls';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function updateLiveClocks(){
