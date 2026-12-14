@@ -265,14 +265,18 @@ function initDatePicker(){['date','recordFrom','recordTo','reportFrom','reportTo
    x.textContent=n.nodeValue.replace(/[۰-۹٠-٩]/g,c=>map[c]);
    n.parentNode.replaceChild(x,n);
   });
-  if(root.querySelectorAll)root.querySelectorAll('input:not([type="password"])').forEach(e=>{
-   if(has.test(e.value))e.value=e.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);
-   if(numericInput(e)){e.style.fontFamily="'Arial Narrow',Arial,sans-serif";e.style.fontSize='12px';e.style.fontWeight='700';e.style.direction='ltr';}
-  });
+  if(root.querySelectorAll){
+   root.querySelectorAll('input:not([type="password"])').forEach(e=>{
+    if(has.test(e.value))e.value=e.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);
+    if(numericInput(e)||has.test(e.value)){e.style.fontFamily="'Arial Narrow',Arial,sans-serif";e.style.fontSize='12px';e.style.fontWeight='700';e.style.direction='ltr';}
+   });
+   root.querySelectorAll('select option').forEach(o=>{if(has.test(o.textContent))o.textContent=o.textContent.replace(/[۰-۹٠-٩]/g,c=>map[c]);});
+   root.querySelectorAll('select').forEach(e=>{if(has.test(e.selectedOptions?.[0]?.textContent||'')){e.style.fontFamily="'Arial Narrow',Arial,sans-serif";e.style.fontSize='12px';e.style.fontWeight='700';e.style.direction='ltr';}});
+  }
  }
  function run(){scan(document.body)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
  new MutationObserver(rs=>rs.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)scan(n.parentNode);else if(n.nodeType===Node.ELEMENT_NODE)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
- document.addEventListener('input',e=>{const x=e.target;if(x&&x.matches('input:not([type="password"])')){x.value=x.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);if(numericInput(x)){x.style.fontFamily="'Arial Narrow',Arial,sans-serif";x.style.fontSize='12px';x.style.fontWeight='700';x.style.direction='ltr';}}});
+ document.addEventListener('input',e=>{const x=e.target;if(x&&x.matches('input:not([type="password"])')){x.value=x.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);if(numericInput(x)||has.test(x.value)){x.style.fontFamily="'Arial Narrow',Arial,sans-serif";x.style.fontSize='12px';x.style.fontWeight='700';x.style.direction='ltr';}}});
 })();
 </script><script src="./config.js"></script><script src="./pwa-runtime.js"></script><script>window.addEventListener("error",function(e){const m=document.getElementById("loginMsg");if(m&&!m.textContent)m.textContent="خطای اجرای صفحه: "+(e.message||"خطای نامشخص");});if(typeof loadLoginUsers==="function")loadLoginUsers();else{const m=document.getElementById("loginMsg");if(m)m.textContent="تابع بارگذاری فهرست کاربران اجرا نشده است؛ خطای اسکریپت وجود دارد.";}if("serviceWorker" in navigator){let reloading=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading)return;reloading=true;location.reload();},{once:true});window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(reg=>reg.update()).catch(e=>console.warn("Service worker registration failed",e)));}</script></body></html>
