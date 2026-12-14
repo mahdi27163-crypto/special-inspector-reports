@@ -183,7 +183,7 @@ function saveReport(token,d){
   // مدیر مجاز به ایجاد گزارش جدید نیست؛ فقط می‌تواند گزارش موجود را ویرایش کند.
   if(user.role==='admin'&&!old)throw new Error('مدیر سامانه اجازه ثبت گزارش جدید ندارد؛ فقط می‌تواند سوابق موجود را مشاهده یا ویرایش کند.');
   const id=old?String(old[0]):String(Utilities.getUuid());
-  if(old){if(user.role!=='admin')throw new Error('گزارش‌های ثبت‌شده فقط توسط مدیر قابل ویرایش هستند.');if(old[23])throw new Error('این گزارش در بایگانی است.');}
+  if(old){if(user.role!=='admin'&&String(old[1])!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(old[23])throw new Error('این گزارش در بایگانی است.');}
   const code=old?String(old[2]||''):String(user.inspectorCode||'');
   if(!code)throw new Error('برای این حساب کاربری کد بازرس تعریف نشده است. از بخش مدیریت کاربران، حساب را به یک بازرس در اطلاعات پایه متصل کنید.');
   const base=readBase_(),ins=(base.inspectors||[]).find(x=>String(x.code)===code);
@@ -194,7 +194,6 @@ function saveReport(token,d){
 const defs={};let oldDefs={};if(old){try{oldDefs=JSON.parse(old[18]||'{}')}catch(e){}}Object.keys(oldDefs).forEach(k=>defs[k]=Math.max(0,Number(oldDefs[k])||0));(base.defects||[]).forEach(x=>{defs[x.title]=Math.max(0,Number((d.defects||{})[x.title])||0);});Object.keys(d.defects||{}).forEach(k=>{if(!(base.defects||[]).some(x=>x.title===k)&&!Object.prototype.hasOwnProperty.call(oldDefs,k))throw new Error('نوع عیب «'+k+'» در اطلاعات پایه فعال نیست.');defs[k]=Math.max(0,Number(d.defects[k])||0);});const total=Object.values(defs).reduce((a,b)=>a+b,0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};const row=[id,old?old[1]:user.username,code,inspectorName,String(d.date),jalaliToIso_(d.date),String(d.shift||''),String(d.line||''),String(d.customer||''),String(d.product||''),String(ops['کلینج اول']||''),String(ops['کلینج دوم']||''),String(ops['ناخنی']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''),inspected,JSON.stringify(defs),total,pct,old?old[21]:new Date(),new Date(),''];if(at)sh.getRange(at,1,1,RH.length).setValues([row]);else sh.appendRow(row);syncRegisterView_();return{id,total,percentage:pct};}
 function deleteReport(token,id){
   const user=session_(token),ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.REPORTS),ar=ss.getSheetByName(CFG.ARCHIVE);
-  if(user.role!=='admin')throw new Error('فقط مدیر سامانه مجاز به حذف گزارش است.');
   if(!sh||!ar)throw new Error('برگه ثبت یا بایگانی پیدا نشد.');
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
   try{
