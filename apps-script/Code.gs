@@ -64,13 +64,13 @@ function syncRegisterView_(){
   const operatorStages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];
   const mainHeaders=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'];
   const tailHeaders=['جمع کل عیوب','درصد عیوب'];
-  const raw=source.getDataRange().getValues(),activeDefects=(base.defects||[]).map(x=>x.title),allDefects=activeDefects.slice();
+  const sourceRange=source.getDataRange(),raw=sourceRange.getValues(),rawDisplay=sourceRange.getDisplayValues(),activeDefects=(base.defects||[]).map(x=>x.title),allDefects=activeDefects.slice();
   raw.slice(1).forEach(r=>{if(r[0]){let d={};try{d=JSON.parse(r[18]||'{}')}catch(e){}Object.keys(d).forEach(k=>{if(!allDefects.includes(k))allDefects.push(k);});}});
   const totalColumns=mainHeaders.length+operatorStages.length*2+allDefects.length+tailHeaders.length;
   const operatorNames={};(base.operators||[]).forEach(x=>operatorNames[String(x.code).trim()]=x.title);
   const rows=[];let serial=0;
-  raw.slice(1).forEach(r=>{if(!r[0]||r[23])return;serial++;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}
-    const jalaliDate=isoToJalaliString_(r[5],r[4]);
+  raw.slice(1).forEach((r,index)=>{if(!r[0]||r[23])return;serial++;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}
+    const jalaliDate=String(rawDisplay[index+1][4]||'').trim()||isoToJalaliString_(r[5],r[4]);
     const row=[serial,jalaliDate,r[2]||'',r[3]||'',r[6]||'',r[7]||'',r[8]||'',r[9]||'',r[17]||''];
     for(let i=10;i<=16;i++){const opCode=String(r[i]??'').trim();row.push(opCode,operatorNames[opCode]||'');}
     allDefects.forEach(k=>row.push(Number(defects[k])||0));row.push(Number(r[19])||0,Number(r[20])||0);rows.push(row);
