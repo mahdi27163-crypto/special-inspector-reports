@@ -64,8 +64,7 @@ function syncRegisterView_(){
   const operatorStages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];
   const mainHeaders=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'];
   const tailHeaders=['جمع کل عیوب','درصد عیوب'];
-  const sourceRange=source.getDataRange(),raw=sourceRange.getValues(),rawDisplay=sourceRange.getDisplayValues(),activeDefects=(base.defects||[]).map(x=>x.title),allDefects=activeDefects.slice();
-  raw.slice(1).forEach(r=>{if(r[0]){let d={};try{d=JSON.parse(r[18]||'{}')}catch(e){}Object.keys(d).forEach(k=>{if(!allDefects.includes(k))allDefects.push(k);});}});
+  const sourceRange=source.getDataRange(),raw=sourceRange.getValues(),rawDisplay=sourceRange.getDisplayValues(),allDefects=[...new Set((base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean))];
   const totalColumns=mainHeaders.length+operatorStages.length*2+allDefects.length+tailHeaders.length;
   const operatorNames={};(base.operators||[]).forEach(x=>operatorNames[String(x.code).trim()]=x.title);
   const rows=[];let serial=0;
