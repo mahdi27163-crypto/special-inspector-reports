@@ -374,7 +374,7 @@ function ensureOneReportSchema_(sh,baseNames){
  const oldWidth=Math.max(1,sh.getLastColumn()),oldHeaders=oldGrouped?oldSchema.headers:sh.getRange(1,1,1,oldWidth).getDisplayValues()[0].map(x=>String(x||'').trim()),oldIndex={};
  oldHeaders.forEach((h,i)=>{if(h)oldIndex[h]=i;});
  const oldStart=oldGrouped?4:2,oldRows=sh.getLastRow()>=oldStart?sh.getRange(oldStart,1,sh.getLastRow()-oldStart+1,oldHeaders.length).getValues():[];
- const names=[];oldHeaders.forEach(n=>{if(n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&!REPORT_SYSTEM_HEADERS.includes(n)&&!REPORT_MAIN_HEADERS.includes(n)&&!REPORT_OPERATOR_PAIRS.some(p=>p[1]===n||p[2]===n)&&n!=='ردیف'&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
+ const names=[];oldHeaders.forEach(n=>{if(n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&!REPORT_SYSTEM_HEADERS.includes(n)&&!REPORT_MAIN_HEADERS.includes(n)&&!REPORT_OPERATOR_PAIRS.some(p=>p[1]===n||p[2]===n)&&n!=='ردیف'&&n!=='شناسه کاربر ثبت‌کننده'&&n!=='عیوب (JSON)'&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
  baseNames.forEach(n=>{if(n&&!names.includes(n))names.push(n);});
  const headers=REPORT_MAIN_HEADERS.concat(REPORT_OPERATOR_PAIRS.flatMap(p=>[p[1],p[2]]),names,['جمع کل عیوب','درصد عیوب'],REPORT_SYSTEM_HEADERS),rows=[];
  const same=oldGrouped&&oldHeaders.length===headers.length&&headers.every((h,i)=>oldHeaders[i]===h);if(same)return;
@@ -386,7 +386,7 @@ function ensureOneReportSchema_(sh,baseNames){
  top[c]='جمع کل عیوب';top[c+1]='درصد عیوب';const visibleEnd=c+2;REPORT_SYSTEM_HEADERS.forEach((x,k)=>low[visibleEnd+k]=x);
  sh.getRange(1,1,3,n).setValues([top,mid,low]);
  for(let k=1;k<=9;k++)sh.getRange(1,k,3,1).merge();
- c=10;[1,1,1,2,2].forEach(count=>{sh.getRange(1,c,1,count*2).merge();if(count===2){sh.getRange(2,c,1,2).merge();sh.getRange(2,c+2,1,2).merge();}c+=count*2;});
+ c=10;[1,1,1,2,2].forEach(count=>{sh.getRange(1,c,1,count*2).merge();if(count===2){sh.getRange(2,c,1,2).merge();sh.getRange(2,c+2,1,2).merge();}else{sh.getRange(2,c,1,2).merge();}c+=count*2;});
  if(names.length)sh.getRange(1,c,1,names.length).merge();sh.getRange(1,visibleEnd-1,3,1).merge();sh.getRange(1,visibleEnd,3,1).merge();
  if(n>visibleEnd)sh.hideColumns(visibleEnd+1,n-visibleEnd);
  sh.setFrozenRows(3);sh.setRightToLeft(true);sh.setRowHeights(1,3,30);sh.getRange(1,1,3,n).setFontWeight('bold').setWrap(true).setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#d9eaf7');
