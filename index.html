@@ -21,7 +21,13 @@ table tbody tr{height:auto!important}
 /* ستون‌های عددی گزارش‌ها: عرض کم و متناسب با داده‌های عددی */
 .record-index-heading,.record-index-cell{width:44px!important;min-width:44px!important;max-width:44px!important}
 .record-inspected-heading{width:58px!important;min-width:58px!important;max-width:58px!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:1.35!important;padding:5px 3px!important}.record-inspected-cell{width:58px!important;min-width:58px!important;max-width:58px!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;direction:ltr!important;text-align:center!important}.record-line-heading{width:58px!important;min-width:58px!important;max-width:58px!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:1.35!important;padding:5px 3px!important}.record-line-cell{width:58px!important;min-width:58px!important;max-width:58px!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
-.record-defect-heading{width:48px!important;min-width:48px!important;max-width:48px!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:1.35!important;padding:5px 2px!important}.record-defect-cell{width:48px!important;min-width:48px!important;max-width:48px!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;direction:ltr!important}
+.record-defect-heading{width:48px!important;min-width:48px!important;max-width:48px!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:1.35!important;padding:5px 2px!important}
+/* چرخش واقعی ۹۰ درجه عنوان ستون‌های باریک در جدول سوابق */
+.record-inspected-heading,.record-line-heading,.record-defect-heading{position:sticky!important;overflow:visible!important;padding:0!important;vertical-align:middle!important}
+.record-inspected-heading,.record-line-heading{height:116px!important;min-height:116px!important}
+.record-defect-heading{height:116px!important;min-height:116px!important}
+.record-rotated-heading{position:absolute;left:50%;top:50%;display:block;width:108px;height:48px;line-height:48px;white-space:nowrap;text-align:center;transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center center;font-weight:900;font-size:10px;overflow:visible}
+.record-defect-cell{width:48px!important;min-width:48px!important;max-width:48px!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;direction:ltr!important}
 .report-inspected-heading,.report-inspected-cell{width:66px!important;min-width:66px!important;max-width:66px!important}
 .report-defect-heading{width:48px!important;min-width:48px!important;max-width:48px!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:1.35!important;padding:5px 2px!important}.report-defect-cell{width:48px!important;min-width:48px!important;max-width:48px!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;direction:ltr!important}
 #page-archive th:nth-child(4),#page-archive td:nth-child(4){width:66px!important;min-width:66px!important;max-width:66px!important} 
@@ -222,14 +228,14 @@ function clearForm(){reportEditState=null;document.getElementById('reportMainPan
 function goPage(name,btn){if(name==='entry'&&data?.user?.role==='admin'&&!val('rid'))name='records';document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));const m={entry:['ثبت گزارش بازرسی','فرم ثبت اطلاعات و نتایج بازرسی ویژه','✚'],records:['سوابق ثبت','مشاهده و مدیریت گزارش‌های ثبت‌شده','▤'],reports:['گزارش‌گیری','تحلیل آماری بر اساس فیلترهای انتخابی','▥'],dashboard:['داشبورد مدیریتی','نمای کلی شاخص‌های کلیدی کیفیت','▦'],management:['مدیریت کاربران','مدیریت حساب‌ها و سطح دسترسی','⚙'],base:['اطلاعات پایه','مدیریت فهرست‌های مرجع سامانه','◫'],archive:['بایگانی','مدیریت گزارش‌های حذف‌شده','▣']}[name];document.getElementById('headingTitle').textContent=m[0];document.getElementById('headingSub').textContent=m[1];document.getElementById('headingIcon').textContent=m[2];}
 function allDefectNames(){return [...new Set((data?.base?.defects||[]).map(x=>x.title))];}
 function groupedReportHead(lead,defs,tail){
-  const leadHtml=lead.map(x=>`<th rowspan="3" class="${x==='ردیف'?'record-index-heading':(x==='تعداد بازرسی‌شده'?'record-inspected-heading':(x==='خط بازرسی'?'record-line-heading':''))}">${esc(x)}</th>`).join('');
+  const leadHtml=lead.map(x=>{const cls=x==='ردیف'?'record-index-heading':(x==='تعداد بازرسی‌شده'?'record-inspected-heading':(x==='خط بازرسی'?'record-line-heading':''));const rotated=cls==='record-inspected-heading'||cls==='record-line-heading';return `<th rowspan="3" class="${cls}">${rotated?`<span class="record-rotated-heading">${esc(x)}</span>`:esc(x)}</th>`;}).join('');
   const singleHtml=stages.slice(0,3).map(x=>`<th colspan="2" rowspan="2">${esc(x)}</th>`).join('');
   const pairHtml='<th colspan="4">اپراتور تست نشتی (خشک/اتک)</th><th colspan="4">اپراتور تست نشتی (غوطه‌وری در آب)</th>';
   const defectGroup=defs.length?`<th colspan="${defs.length}">اطلاعات عیوب</th>`:'';
   const tailHtml=tail.map(x=>`<th rowspan="3">${esc(x)}</th>`).join('');
   const row1=`<tr>${leadHtml}${singleHtml}${pairHtml}${defectGroup}${tailHtml}</tr>`;
   const pairSubs='<th colspan="2">اپراتور ۱</th><th colspan="2">اپراتور ۲</th><th colspan="2">اپراتور ۱</th><th colspan="2">اپراتور ۲</th>';
-  const defectSubs=defs.map(x=>`<th rowspan="2" class="record-defect-heading">${esc(x)}</th>`).join('');
+  const defectSubs=defs.map(x=>`<th rowspan="2" class="record-defect-heading"><span class="record-rotated-heading">${esc(x)}</span></th>`).join('');
   const row2=`<tr>${pairSubs}${defectSubs}</tr>`;
   const row3=`<tr>${stages.map(()=>'<th>کد</th><th>نام</th>').join('')}</tr>`;
   return row1+row2+row3;
