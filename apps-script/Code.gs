@@ -1,6 +1,7 @@
 /** سامانه گزارش بازرسان ویژه - نسخه بازطراحی جامع */
 const CFG={REPORTS:'مرجع ثبت',VIEW:'ثبت',USERS:'کاربران',ARCHIVE:'بایگانی',BASE:'اطلاعات پایه',SESSION_SECONDS:21600};
-const RH=['شناسه گزارش','کاربر ثبت‌کننده','کد بازرس','نام بازرس','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','کلینج اول - کد','کلینج دوم - کد','ناخنی - کد','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تعداد بازرسی‌شده','عیوب (JSON)','جمع کل عیوب','درصد عیوب','زمان ثبت','آخرین ویرایش','زمان حذف'];
+const REPORT_CORE_HEADERS=['شناسه گزارش','کاربر ثبت‌کننده','کد بازرس','نام بازرس','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','کلینج اول - کد','کلینج دوم - کد','ناخنی - کد','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تعداد بازرسی‌شده'];
+const REPORT_TAIL_HEADERS=['جمع کل عیوب','درصد عیوب','زمان ثبت','آخرین ویرایش','زمان حذف'];
 const UH=['نام کاربری','نام نمایشی','نقش','نمک رمز','هش رمز','فعال','کد بازرس'];
 function doGet(e){
   if(e && e.parameter && e.parameter.bridge === '1'){
@@ -55,63 +56,22 @@ function bridgeCall(action,args){
   if(!Array.isArray(args)) args=[];
   return allowed[action].apply(null,args);
 }
-function setupProject_(){const ss=SpreadsheetApp.getActive();ensureSupport_(ss,CFG.REPORTS,RH);ensureSupport_(ss,CFG.USERS,UH);ensureSupport_(ss,CFG.ARCHIVE,RH);[CFG.REPORTS,CFG.USERS,CFG.ARCHIVE].forEach(n=>{const s=ss.getSheetByName(n);s.setFrozenRows(1);s.setRightToLeft(true);s.getRange(1,1,1,s.getLastColumn()).setFontWeight('bold').setWrap(true);});if(!ss.getSheetByName(CFG.BASE))throw new Error('برگه اطلاعات پایه پیدا نشد. ابتدا فایل اکسل اصلی را وارد کنید.');ensureBaseHeaders_();return 'ساختار سامانه آماده است.';}
-function ensureBaseHeaders_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه پیدا نشد.');const headers=['شیفت کاری','کد بازرس','نام بازرس','کد اپراتور','نام اپراتور','نوع عیب','مشتری','محصول'];const r=sh.getRange(1,1,1,headers.length);r.breakApart();r.setValues([headers]).setFontFamily('Calibri').setFontSize(12).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);sh.setFrozenRows(1);sh.setRightToLeft(true);return true;}
-function syncRegisterView_(){
-  const ss=SpreadsheetApp.getActive(),source=ss.getSheetByName(CFG.REPORTS),base=readBase_();
-  if(!source)throw new Error('برگه مرجع ثبت پیدا نشد.');
-  let view=ss.getSheetByName(CFG.VIEW);if(!view)view=ss.insertSheet(CFG.VIEW);
-  const operatorStages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];
-  const mainHeaders=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'];
-  const tailHeaders=['جمع کل عیوب','درصد عیوب'];
-  const sourceRange=source.getDataRange(),raw=sourceRange.getValues(),rawDisplay=sourceRange.getDisplayValues(),allDefects=[...new Set((base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean))];
-  const totalColumns=mainHeaders.length+operatorStages.length*2+allDefects.length+tailHeaders.length;
-  const operatorNames={};(base.operators||[]).forEach(x=>operatorNames[String(x.code).trim()]=x.title);
-  const rows=[];let serial=0;
-  raw.slice(1).forEach((r,index)=>{if(!r[0]||r[23])return;serial++;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}defects=normalizeDefects_(defects);const defectTotal=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0),inspectedCount=Number(r[17])||0,defectPercentage=inspectedCount?defectTotal/inspectedCount*100:0;
-    const jalaliDate=String(rawDisplay[index+1][4]||'').trim()||isoToJalaliString_(r[5],r[4]);
-    const row=[serial,jalaliDate,r[2]||'',r[3]||'',r[6]||'',r[7]||'',r[8]||'',r[9]||'',r[17]||''];
-    for(let i=10;i<=16;i++){const opCode=String(r[i]??'').trim();row.push(opCode,operatorNames[opCode]||'');}
-    allDefects.forEach(k=>row.push(Number(defects[k])||0));row.push(defectTotal,defectPercentage);rows.push(row);
+function setupProject_(){
+  const ss=SpreadsheetApp.getActive();
+  ensureSupport_(ss,CFG.USERS,UH);
+  ensureSupport_(ss,CFG.ARCHIVE,REPORT_CORE_HEADERS.concat(REPORT_TAIL_HEADERS));
+  if(!ss.getSheetByName(CFG.BASE))throw new Error('برگه اطلاعات پایه پیدا نشد. ابتدا فایل اکسل اصلی را وارد کنید.');
+  ensureBaseHeaders_();ensureReportSchemas_();
+  [CFG.REPORTS,CFG.USERS,CFG.ARCHIVE].forEach(n=>{
+    const sh=ss.getSheetByName(n);sh.setFrozenRows(1);sh.setRightToLeft(true);
+    sh.getRange(1,1,1,sh.getLastColumn()).setFontWeight('bold').setWrap(true);
   });
-
-  // Ensure the sheet has enough physical dimensions before rebuilding the grouped headers.
-  const requiredRows=Math.max(3,rows.length+3);
-  if(view.getMaxColumns()<totalColumns)view.insertColumnsAfter(view.getMaxColumns(),totalColumns-view.getMaxColumns());
-  if(view.getMaxRows()<requiredRows)view.insertRowsAfter(view.getMaxRows(),requiredRows-view.getMaxRows());
-  // Temporarily remove frozen rows before changing merged header ranges.
-  // Google Sheets rejects merges that cross the current frozen/non-frozen boundary.
-  view.setFrozenRows(0);
-  SpreadsheetApp.flush();
-  // Remove any previous merged layout before rebuilding the three header rows.
-  const oldRange=view.getDataRange();if(oldRange.getNumRows()&&oldRange.getNumColumns())oldRange.breakApart();
-  view.clearContents();
-  const putMerged=(row,col,rowSpan,colSpan,value)=>{const rg=view.getRange(row,col,rowSpan,colSpan);if(rowSpan>1||colSpan>1)rg.merge();rg.setValue(value);};
-  mainHeaders.forEach((h,i)=>putMerged(1,i+1,3,1,h));
-  let col=mainHeaders.length+1;
-  // Single-operator stages: stage title across two header rows, then Code / Name.
-  operatorStages.slice(0,3).forEach(stage=>{putMerged(1,col,2,2,stage);view.getRange(3,col,1,2).setValues([['کد','نام']]);col+=2;});
-  // Two operators under the dry/leak test group, matching the supplied reference image.
-  putMerged(1,col,1,4,'اپراتور تست نشتی (خشک/اتک)');
-  putMerged(2,col,1,2,'اپراتور ۱');putMerged(2,col+2,1,2,'اپراتور ۲');
-  view.getRange(3,col,1,4).setValues([['کد','نام','کد','نام']]);col+=4;
-  // Two operators under the water-immersion leak test group.
-  putMerged(1,col,1,4,'اپراتور تست نشتی (غوطه‌وری در آب)');
-  putMerged(2,col,1,2,'اپراتور ۱');putMerged(2,col+2,1,2,'اپراتور ۲');
-  view.getRange(3,col,1,4).setValues([['کد','نام','کد','نام']]);col+=4;
-  if(allDefects.length){putMerged(1,col,1,allDefects.length,'اطلاعات عیوب');allDefects.forEach((name,i)=>putMerged(2,col+i,2,1,name));col+=allDefects.length;}
-  tailHeaders.forEach(h=>{putMerged(1,col,3,1,h);col++;});
-  if(col-1!==totalColumns)throw new Error('تعداد ستون‌های سربرگ با داده‌ها برابر نیست.');
-  if(rows.length)view.getRange(4,1,rows.length,totalColumns).setValues(rows);
-  // All merged header blocks now sit entirely inside the first three rows.
-  view.setFrozenRows(3);view.setRightToLeft(true);
-  const usedRows=Math.max(3,rows.length+3),all=view.getRange(1,1,usedRows,totalColumns);
-  all.setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true).setBorder(true,true,true,true,true,true);
-  view.getRange(1,1,3,totalColumns).setFontWeight('bold').setBackground('#eaf1f8');
-  view.setRowHeight(1,34);view.setRowHeight(2,30);view.setRowHeight(3,27);
-  if(rows.length)view.getRange(4,2,rows.length,1).setNumberFormat('@');
-  return {rows:rows.length,columns:totalColumns,headerRows:3};
+  return 'ساختار تک‌مرجعی آماده است؛ تمام گزارش‌ها فقط در برگه مرجع ثبت ذخیره می‌شوند.';
 }
+
+function ensureBaseHeaders_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه پیدا نشد.');const headers=['شیفت کاری','کد بازرس','نام بازرس','کد اپراتور','نام اپراتور','نوع عیب','مشتری','محصول'];const r=sh.getRange(1,1,1,headers.length);r.breakApart();r.setValues([headers]).setFontFamily('Calibri').setFontSize(12).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);sh.setFrozenRows(1);sh.setRightToLeft(true);return true;}
+// برگه «ثبت» دیگر در چرخه برنامه استفاده نمی‌شود؛ «مرجع ثبت» تنها منبع گزارش‌هاست.
+
 function isoToJalaliString_(iso,fallback){
   // ISO معتبر، مبنای تبدیل میلادی به شمسی است.
   const s=(iso instanceof Date)?'':String(iso||'').trim();
@@ -140,6 +100,7 @@ function getAppDataV2_20261207(token){
   const user=session_(token);
   const ss=SpreadsheetApp.getActive();
   if(!ss)throw new Error('به فایل Google Sheets متصل نشد؛ پروژه را از داخل همان فایل شیت باز کنید.');
+  ensureReportSchemas_();
   const base=readBase_();
   const reports=readReports_(ss.getSheetByName(CFG.REPORTS),user,false);
   const archived=user.role==='admin'?readReports_(ss.getSheetByName(CFG.ARCHIVE),user,true):[];
@@ -173,53 +134,71 @@ function clientSafeReport_(r){
   return out;
 }
 function saveReport(token,d){
-  const user=session_(token),sh=SpreadsheetApp.getActive().getSheetByName(CFG.REPORTS);
+  const user=session_(token),ss=SpreadsheetApp.getActive();ensureReportSchemas_();
+  const sh=ss.getSheetByName(CFG.REPORTS),schema=reportSchema_(sh),ix=schema.index;
   if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');
   if(!d||!/^[0-9]{4}\/[0-9]{2}\/[0-9]{2}$/.test(String(d.date||'')))throw new Error('تاریخ شمسی معتبر را از تقویم انتخاب کنید.');
   const requestedId=String(d.id||'').trim(),v=sh.getDataRange().getValues();let at=0,old=null;
-  if(requestedId){for(let i=1;i<v.length;i++)if(String(v[i][0])===requestedId){at=i+1;old=v[i];break;}}
+  if(requestedId){for(let i=1;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===requestedId){at=i+1;old=v[i];break;}}
   if(requestedId&&!old)throw new Error('گزارشی با این شناسه پیدا نشد؛ برای جلوگیری از ثبت تکراری، ویرایش انجام نشد.');
-  // مدیر مجاز به ایجاد گزارش جدید نیست؛ فقط می‌تواند گزارش موجود را ویرایش کند.
   if(user.role==='admin'&&!old)throw new Error('مدیر سامانه اجازه ثبت گزارش جدید ندارد؛ فقط می‌تواند سوابق موجود را مشاهده یا ویرایش کند.');
-  const id=old?String(old[0]):String(Utilities.getUuid());
-  if(old){if(user.role!=='admin'&&String(old[1])!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(old[23])throw new Error('این گزارش در بایگانی است.');}
-  const code=old?String(old[2]||''):String(user.inspectorCode||'');
+  const oldValue=name=>old?old[ix[name]]:'',id=old?String(oldValue('شناسه گزارش')):String(Utilities.getUuid());
+  if(old){if(user.role!=='admin'&&String(oldValue('کاربر ثبت‌کننده'))!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(oldValue('زمان حذف'))throw new Error('این گزارش در بایگانی است.');}
+  const code=old?String(oldValue('کد بازرس')||''):String(user.inspectorCode||'');
   if(!code)throw new Error('برای این حساب کاربری کد بازرس تعریف نشده است. از بخش مدیریت کاربران، حساب را به یک بازرس در اطلاعات پایه متصل کنید.');
   const base=readBase_(),ins=(base.inspectors||[]).find(x=>String(x.code)===code);
-  // سوابق قدیمی حتی پس از حذف بازرس از اطلاعات پایه باید قابل ویرایش بمانند.
-  const inspectorName=old?String(old[3]||''):(ins?String(ins.title||''):'');
+  const inspectorName=old?String(oldValue('نام بازرس')||''):(ins?String(ins.title||''):'');
   if(!inspectorName)throw new Error('کد بازرس متصل به حساب در اطلاعات پایه وجود ندارد؛ اطلاعات پایه یا تنظیم حساب کاربری را بررسی کنید.');
-
-const defs={};let rawOldDefs={};if(old){try{rawOldDefs=JSON.parse(old[18]||'{}')}catch(e){}}const oldDefs=normalizeDefects_(rawOldDefs),incomingDefs=normalizeDefects_(d.defects||{});Object.keys(oldDefs).forEach(k=>defs[k]=Math.max(0,Number(oldDefs[k])||0));(base.defects||[]).forEach(x=>{defs[x.title]=Math.max(0,Number(incomingDefs[x.title])||0);});Object.keys(incomingDefs).forEach(k=>{if(!(base.defects||[]).some(x=>x.title===k)&&!Object.prototype.hasOwnProperty.call(oldDefs,k))throw new Error('نوع عیب «'+k+'» در اطلاعات پایه فعال نیست.');defs[k]=Math.max(0,Number(incomingDefs[k])||0);});const total=Object.values(defs).reduce((a,b)=>a+b,0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};const operatorStages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];const operatorCodes=(base.operators||[]).map(x=>String(x.code||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));operatorStages.forEach(stage=>{const code=String(ops[stage]||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(code&&!operatorCodes.includes(code))throw new Error('کد اپراتور «'+code+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});const row=[id,old?old[1]:user.username,code,inspectorName,String(d.date),jalaliToIso_(d.date),String(d.shift||''),String(d.line||''),String(d.customer||''),String(d.product||''),String(ops['کلینج اول']||''),String(ops['کلینج دوم']||''),String(ops['ناخنی']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''),inspected,JSON.stringify(defs),total,pct,old?old[21]:new Date(),new Date(),''];if(at)sh.getRange(at,1,1,RH.length).setValues([row]);else sh.appendRow(row);syncRegisterView_();return{id,total,percentage:pct};}
+  const oldDefs={};schema.defectNames.forEach(name=>oldDefs[name]=old?Math.max(0,Number(old[ix[name]])||0):0);
+  const incomingDefs=normalizeDefects_(d.defects||{}),defs={...oldDefs},activeDefects=(base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean);
+  activeDefects.forEach(name=>defs[name]=Math.max(0,Number(incomingDefs[name])||0));
+  Object.keys(incomingDefs).forEach(name=>{if(!activeDefects.includes(name)&&!Object.prototype.hasOwnProperty.call(oldDefs,name))throw new Error('نوع عیب «'+name+'» در اطلاعات پایه فعال نیست.');defs[name]=Math.max(0,Number(incomingDefs[name])||0);});
+  const total=Object.values(defs).reduce((a,b)=>a+(Number(b)||0),0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};
+  const stages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];
+  const operatorCodes=(base.operators||[]).map(x=>String(x.code||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  stages.forEach(stage=>{const c=String(ops[stage]||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(c&&!operatorCodes.includes(c))throw new Error('کد اپراتور «'+c+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});
+  const row=new Array(schema.headers.length).fill(''),put=(name,value)=>{if(ix[name]!==undefined)row[ix[name]]=value;};
+  put('شناسه گزارش',id);put('کاربر ثبت‌کننده',old?oldValue('کاربر ثبت‌کننده'):user.username);put('کد بازرس',code);put('نام بازرس',inspectorName);
+  put('تاریخ شمسی',String(d.date));put('تاریخ میلادی ISO',jalaliToIso_(d.date));put('شیفت کاری',String(d.shift||''));put('خط بازرسی',String(d.line||''));
+  put('نام مشتری',String(d.customer||''));put('نام محصول',String(d.product||''));put('کلینج اول - کد',String(ops['کلینج اول']||''));put('کلینج دوم - کد',String(ops['کلینج دوم']||''));
+  put('ناخنی - کد',String(ops['ناخنی']||''));put('تست نشتی خشک/اتک - اپراتور ۱ - کد',String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''));
+  put('تست نشتی خشک/اتک - اپراتور ۲ - کد',String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''));
+  put('تست نشتی غوطه‌وری - اپراتور ۱ - کد',String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''));
+  put('تست نشتی غوطه‌وری - اپراتور ۲ - کد',String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''));
+  put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
+  put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');
+  if(at)sh.getRange(at,1,1,row.length).setValues([row]);else sh.appendRow(row);
+  return{id,total,percentage:pct};
+}
 function deleteReport(token,id){
-  const user=session_(token),ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.REPORTS),ar=ss.getSheetByName(CFG.ARCHIVE);
-  if(!sh||!ar)throw new Error('برگه ثبت یا بایگانی پیدا نشد.');
+  const user=session_(token),ss=SpreadsheetApp.getActive();ensureReportSchemas_();
+  const sh=ss.getSheetByName(CFG.REPORTS),ar=ss.getSheetByName(CFG.ARCHIVE),ix=reportSchema_(sh).index;
+  if(!sh||!ar)throw new Error('برگه مرجع ثبت یا بایگانی پیدا نشد.');
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
   try{
     const v=sh.getDataRange().getValues(),arch=ar.getDataRange().getValues();let at=-1;
-    for(let i=1;i<v.length;i++)if(String(v[i][0])===String(id)){at=i;break;}
+    for(let i=1;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===String(id)){at=i;break;}
     if(at<0)throw new Error('گزارش پیدا نشد.');
-    const r=v[at];if(user.role!=='admin'&&r[1]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');
-    const alreadyArchived=arch.slice(1).some(x=>String(x[0])===String(id));
-    if(!alreadyArchived){r[23]=new Date();ar.appendRow(r);}
-    sh.deleteRow(at+1);syncRegisterView_();return true;
+    const r=v[at];if(user.role!=='admin'&&r[ix['کاربر ثبت‌کننده']]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');
+    if(!arch.slice(1).some(x=>String(x[ix['شناسه گزارش']])===String(id))){r[ix['زمان حذف']]=new Date();ar.appendRow(r);}
+    sh.deleteRow(at+1);return true;
   }finally{lock.releaseLock();}
 }
 function restoreReport(token,id){
   if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند بازیابی کند.');
-  const ss=SpreadsheetApp.getActive(),ar=ss.getSheetByName(CFG.ARCHIVE),sh=ss.getSheetByName(CFG.REPORTS);
-  if(!ar||!sh)throw new Error('برگه ثبت یا بایگانی پیدا نشد.');
+  const ss=SpreadsheetApp.getActive();ensureReportSchemas_();
+  const ar=ss.getSheetByName(CFG.ARCHIVE),sh=ss.getSheetByName(CFG.REPORTS),ix=reportSchema_(sh).index;
+  if(!ar||!sh)throw new Error('برگه مرجع ثبت یا بایگانی پیدا نشد.');
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
   try{
-    const archived=ar.getDataRange().getValues(),live=sh.getDataRange().getValues();let archiveRow=-1;
-    for(let i=1;i<archived.length;i++)if(String(archived[i][0])===String(id)){archiveRow=i;break;}
-    if(archiveRow<0)throw new Error('گزارش بایگانی پیدا نشد.');
-    const alreadyRestored=live.some((r,i)=>i>0&&String(r[0])===String(id));
-    if(!alreadyRestored){const r=archived[archiveRow].slice(0,RH.length);r[23]='';sh.appendRow(r);}
-    // اگر اجرای قبلی پس از انتقال و پیش از حذف بایگانی متوقف شده باشد، این بار عملیات کامل می‌شود.
-    ar.deleteRow(archiveRow+1);syncRegisterView_();return true;
+    const archived=ar.getDataRange().getValues(),live=sh.getDataRange().getValues();let ai=-1;
+    for(let i=1;i<archived.length;i++)if(String(archived[i][ix['شناسه گزارش']])===String(id)){ai=i;break;}
+    if(ai<0)throw new Error('گزارش بایگانی پیدا نشد.');
+    if(!live.some((r,i)=>i>0&&String(r[ix['شناسه گزارش']])===String(id))){const row=archived[ai].slice(0,reportSchema_(ar).headers.length);row[ix['زمان حذف']]='';sh.appendRow(row);}
+    ar.deleteRow(ai+1);return true;
   }finally{lock.releaseLock();}
 }
+
 function permanentlyDeleteReport(token,id){
   if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی کند.');
   const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE);if(!sh)throw new Error('برگه بایگانی پیدا نشد.');
@@ -365,45 +344,58 @@ function editInspectorUser(token,oldUsername,newUsername,displayName,inspectorCo
   }finally{lock.releaseLock();}
 }
 function deleteInspectorUser(token,username){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(username)){if(normalizeRole_(v[i][2])==='admin')throw new Error('حساب مدیر قابل حذف نیست.');sh.deleteRow(i+1);return true;}throw new Error('کاربر پیدا نشد.');}
-function readBase_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه وجود ندارد.');const v=sh.getDataRange().getDisplayValues(),out={shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]};for(let r=1;r<v.length;r++){const x=v[r],row=r+1;if(x[0])out.shifts.push({title:x[0],row});if(x[1]&&x[2])out.inspectors.push({code:x[1],title:x[2],row});if(x[3]&&x[4])out.operators.push({code:x[3],title:x[4],row});if(x[5])out.defects.push({title:x[5],row});if(x[6])out.customers.push({title:x[6],row});if(x[7])out.products.push({title:x[7],row});}return out;}
+function readBase_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه وجود ندارد.');const v=sh.getDataRange().getDisplayValues(),out={shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]};for(let r=1;r<v.length;r++){const x=v[r],row=r+1;if(x[0])out.shifts.push({title:x[0],row});if(x[1]&&x[2])out.inspectors.push({code:x[1],title:x[2],row});if(x[3]&&x[4])out.operators.push({code:x[3],title:x[4],row});if(x[5])out.defects.push({title:String(x[5]).trim()==='دفرگی'?'دفرمگی':String(x[5]).trim(),row});if(x[6])out.customers.push({title:x[6],row});if(x[7])out.products.push({title:x[7],row});}return out;}
 function normalizeDefects_(input){
-  const defects=(input&&typeof input==='object'&&!Array.isArray(input))?{...input}:{};
-  const hasLegacy=Object.prototype.hasOwnProperty.call(defects,'دفرگی');
-  const legacy=Math.max(0,Number(defects['دفرگی'])||0);
-  if(hasLegacy||Object.prototype.hasOwnProperty.call(defects,'دفرمگی'))defects['دفرمگی']=Math.max(0,Number(defects['دفرمگی'])||0)+legacy;
+  const defects=(input&&typeof input==='object'&&!Array.isArray(input))?{...input}:{},legacy=Math.max(0,Number(input&&input['دفرگی'])||0);
+  if(Object.prototype.hasOwnProperty.call(defects,'دفرگی')||Object.prototype.hasOwnProperty.call(defects,'دفرمگی'))defects['دفرمگی']=Math.max(0,Number(defects['دفرمگی'])||0)+legacy;
   delete defects['دفرگی'];
-  Object.keys(defects).forEach(key=>{const value=Number(defects[key]);defects[key]=Number.isFinite(value)?Math.max(0,value):0;});
-  return defects;
+  Object.keys(defects).forEach(k=>{const n=Number(defects[k]);defects[k]=Number.isFinite(n)?Math.max(0,n):0;});return defects;
 }
-function migrateLegacyDefectName(){
-  const lock=LockService.getScriptLock();
-  if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
-  try{
-    const ss=SpreadsheetApp.getActive();let migrated=0,checked=0;
-    [CFG.REPORTS,CFG.ARCHIVE].forEach(name=>{
-      const sh=ss.getSheetByName(name);if(!sh||sh.getLastRow()<2)return;
-      const values=sh.getRange(2,1,sh.getLastRow()-1,21).getValues();
-      values.forEach((row,index)=>{
-        if(!row[0])return;checked++;
-        let parsed={};if(row[18]){try{parsed=JSON.parse(row[18])}catch(e){throw new Error('ساختار اطلاعات عیوب در برگه «'+name+'» و ردیف '+(index+2)+' معتبر نیست؛ برای جلوگیری از حذف اطلاعات، عملیات متوقف شد.');}}
-        const hadLegacy=Object.prototype.hasOwnProperty.call(parsed,'دفرگی');
-        const defects=normalizeDefects_(parsed);
-        const total=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0);
-        const inspected=Math.max(0,Number(row[17])||0),percentage=inspected?total/inspected*100:0;
-        const serialized=JSON.stringify(defects);
-        if(hadLegacy||String(row[18]||'{}')!==serialized||Number(row[19])!==total||Number(row[20])!==percentage){
-          sh.getRange(index+2,19,1,3).setValues([[serialized,total,percentage]]);
-          if(hadLegacy)migrated++;
-        }
-      });
-    });
-    syncRegisterView_();
-    const result={checked,migrated,message:'عنوان دفرگی با دفرمگی ادغام شد و جمع عیوب و درصد همه سوابق دوباره محاسبه شد.'};
-    Logger.log(JSON.stringify(result));
-    return result;
-  }finally{lock.releaseLock();}
+function ensureReportSchemas_(){
+  const ss=SpreadsheetApp.getActive(),base=readBase_();let reports=ss.getSheetByName(CFG.REPORTS),archive=ss.getSheetByName(CFG.ARCHIVE);
+  if(!reports)reports=ss.insertSheet(CFG.REPORTS);if(!archive)archive=ss.insertSheet(CFG.ARCHIVE);
+  const names=(base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean).map(x=>x==='دفرگی'?'دفرمگی':x);
+  ensureOneReportSchema_(reports,names);ensureOneReportSchema_(archive,names);
 }
-function readReports_(sh,user,archived){if(!sh||sh.getLastRow()<2)return[];const v=sh.getDataRange().getValues(),out=[];for(let i=1;i<v.length;i++){const r=v[i];if(!r[0])continue;if(!archived&&r[23])continue;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}defects=normalizeDefects_(defects);const inspectedCount=Number(r[17])||0,total=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0),percentage=inspectedCount?total/inspectedCount*100:0;out.push({id:r[0],owner:r[1],inspectorCode:r[2],inspectorName:r[3],date:r[4],dateISO:r[5],shift:r[6],line:r[7],customer:r[8],product:r[9],operators:{'کلینج اول':r[10],'کلینج دوم':r[11],'ناخنی':r[12],'تست نشتی خشک/اتک - اپراتور ۱':r[13],'تست نشتی خشک/اتک - اپراتور ۲':r[14],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[15],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[16]},inspectedCount,defects,total,percentage,createdAt:r[21],deletedAt:r[23]});}return out;}
+function ensureOneReportSchema_(sh,baseNames){
+  const width=Math.max(1,sh.getLastColumn()),oldH=sh.getRange(1,1,1,width).getDisplayValues()[0].map(x=>String(x||'').trim());
+  const fixed=new Set(REPORT_CORE_HEADERS.concat(REPORT_TAIL_HEADERS,['عیوب (JSON)'])),names=[];
+  oldH.forEach(n=>{if(n&&!fixed.has(n)&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
+  baseNames.forEach(n=>{if(n&&!names.includes(n))names.push(n);});
+  const headers=REPORT_CORE_HEADERS.concat(names,REPORT_TAIL_HEADERS);
+  if(oldH.length===headers.length&&headers.every((h,i)=>oldH[i]===h))return;
+  const oldRows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,width).getValues():[],oi={};
+  oldH.forEach((h,i)=>{if(h)oi[h]=i;});
+  const migrated=[];
+  oldRows.forEach(old=>{
+    if(oi['شناسه گزارش']===undefined||!old[oi['شناسه گزارش']])return;
+    const row=new Array(headers.length).fill('');
+    REPORT_CORE_HEADERS.forEach(n=>{if(oi[n]!==undefined)row[headers.indexOf(n)]=old[oi[n]];});
+    let json={};if(oi['عیوب (JSON)']!==undefined&&old[oi['عیوب (JSON)']]){try{json=normalizeDefects_(JSON.parse(old[oi['عیوب (JSON)']]));}catch(e){throw new Error('اطلاعات عیوب در شیت «'+sh.getName()+'» قابل خواندن نیست؛ ساختار بدون تغییر باقی ماند.');}}
+    names.forEach(n=>{const direct=oi[n]!==undefined?old[oi[n]]:undefined;row[headers.indexOf(n)]=Math.max(0,Number(direct!==undefined&&direct!==''?direct:json[n])||0);});
+    const total=names.reduce((sum,n)=>sum+(Number(row[headers.indexOf(n)])||0),0),count=Math.max(0,Number(row[headers.indexOf('تعداد بازرسی‌شده')])||0);
+    REPORT_TAIL_HEADERS.forEach(n=>{if(oi[n]!==undefined)row[headers.indexOf(n)]=old[oi[n]];});
+    row[headers.indexOf('جمع کل عیوب')]=total;row[headers.indexOf('درصد عیوب')]=count?total/count*100:0;migrated.push(row);
+  });
+  sh.clearContents();sh.getRange(1,1,1,headers.length).setValues([headers]);if(migrated.length)sh.getRange(2,1,migrated.length,headers.length).setValues(migrated);
+  sh.setFrozenRows(1);sh.setRightToLeft(true);sh.getRange(1,1,1,headers.length).setFontWeight('bold').setWrap(true).setHorizontalAlignment('center');
+}
+function reportSchema_(sh){
+  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim()),index={};
+  headers.forEach((n,i)=>{if(n)index[n]=i;});
+  const defectNames=headers.filter(n=>n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&n!=='عیوب (JSON)');
+  return{headers,index,defectNames};
+}
+function readReports_(sh,user,archived){
+  if(!sh||sh.getLastRow()<2)return[];const schema=reportSchema_(sh),ix=schema.index,values=sh.getDataRange().getValues(),out=[];
+  for(let i=1;i<values.length;i++){
+    const r=values[i];if(!r[ix['شناسه گزارش']])continue;if(!archived&&r[ix['زمان حذف']])continue;
+    const defects={};schema.defectNames.forEach(n=>defects[n]=Math.max(0,Number(r[ix[n]])||0));
+    const inspectedCount=Number(r[ix['تعداد بازرسی‌شده']])||0,total=Object.values(defects).reduce((a,b)=>a+(Number(b)||0),0),percentage=inspectedCount?total/inspectedCount*100:0;
+    out.push({id:r[ix['شناسه گزارش']],owner:r[ix['کاربر ثبت‌کننده']],inspectorCode:r[ix['کد بازرس']],inspectorName:r[ix['نام بازرس']],date:r[ix['تاریخ شمسی']],dateISO:r[ix['تاریخ میلادی ISO']],shift:r[ix['شیفت کاری']],line:r[ix['خط بازرسی']],customer:r[ix['نام مشتری']],product:r[ix['نام محصول']],operators:{'کلینج اول':r[ix['کلینج اول - کد']],'کلینج دوم':r[ix['کلینج دوم - کد']],'ناخنی':r[ix['ناخنی - کد']],'تست نشتی خشک/اتک - اپراتور ۱':r[ix['تست نشتی خشک/اتک - اپراتور ۱ - کد'],'تست نشتی خشک/اتک - اپراتور ۲':r[ix['تست نشتی خشک/اتک - اپراتور ۲ - کد'],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[ix['تست نشتی غوطه‌وری - اپراتور ۱ - کد'],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[ix['تست نشتی غوطه‌وری - اپراتور ۲ - کد']},inspectedCount,defects,total,percentage,createdAt:r[ix['زمان ثبت']],deletedAt:r[ix['زمان حذف']]});
+  }return out;
+}
+
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
 function saveSession_(token,user){const props=PropertiesService.getScriptProperties(),now=Date.now(),all=props.getProperties();Object.keys(all).forEach(function(k){if(k.indexOf('sess_')===0){try{const x=JSON.parse(all[k]);if(!x.expiresAt||x.expiresAt<=now)props.deleteProperty(k);}catch(e){props.deleteProperty(k);}}});props.setProperty('sess_'+token,JSON.stringify({user:user,expiresAt:now+CFG.SESSION_SECONDS*1000}));}
 function session_(token){if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');const props=PropertiesService.getScriptProperties(),key='sess_'+token;let raw=props.getProperty(key),record=null;if(raw){try{record=JSON.parse(raw);}catch(e){props.deleteProperty(key);throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}else{const legacy=CacheService.getScriptCache().get(key);if(legacy){try{record={user:JSON.parse(legacy),expiresAt:Date.now()+CFG.SESSION_SECONDS*1000};}catch(e){throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}}if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');}let user=record.user;const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!users)throw new Error('برگه کاربران پیدا نشد.');const rows=users.getDataRange().getValues();let current=null;for(let i=1;i<rows.length;i++){if(String(rows[i][0]).trim()===String(user.username).trim()){current=rows[i];break;}}if(!current||!isUserActive_(current[5])){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');}user.role=normalizeRole_(current[2]);user.displayName=String(current[1]||user.username);user.inspectorCode=String(current[6]||'');props.setProperty(key,JSON.stringify({user:user,expiresAt:Date.now()+CFG.SESSION_SECONDS*1000}));return user;}
