@@ -174,6 +174,8 @@ function saveReport(token,d){
   put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
   put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');
   if(at)sh.getRange(at,1,1,row.length).setValues([row]);else sh.appendRow(row);
+  // پس از هر ثبت یا ویرایش، قالب استاندارد را دوباره روی کل برگه اعمال کن؛ appendRow ممکن است Arial را به ردیف جدید منتقل کند.
+  formatReportLayout_(sh);
   return{id,total,percentage:pct*100};
 }
 function deleteReport(token,id){
