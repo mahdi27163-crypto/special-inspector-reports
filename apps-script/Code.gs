@@ -66,7 +66,7 @@ function setupProject_(){
   if(!ss.getSheetByName(CFG.BASE))throw new Error('برگه اطلاعات پایه پیدا نشد. ابتدا فایل اکسل اصلی را وارد کنید.');
   ensureBaseHeaders_();ensureReportSchemas_();
   [CFG.REPORTS,CFG.USERS,CFG.ARCHIVE].forEach(n=>{
-    const sh=ss.getSheetByName(n);sh.setFrozenRows(1);sh.setRightToLeft(true);
+    const sh=ss.getSheetByName(n);sh.setFrozenRows((n===CFG.REPORTS||n===CFG.ARCHIVE)?3:1);sh.setRightToLeft(true);
     sh.getRange(1,1,1,sh.getLastColumn()).setFontWeight('bold').setWrap(true);
   });
   return 'ساختار تک‌مرجعی آماده است؛ تمام گزارش‌ها فقط در برگه مرجع ثبت ذخیره می‌شوند.';
@@ -142,7 +142,7 @@ function saveReport(token,d){
   if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');
   if(!d||!/^[0-9]{4}\/[0-9]{2}\/[0-9]{2}$/.test(String(d.date||'')))throw new Error('تاریخ شمسی معتبر را از تقویم انتخاب کنید.');
   const requestedId=String(d.id||'').trim(),v=sh.getDataRange().getValues();let at=0,old=null;
-  if(requestedId){for(let i=1;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===requestedId){at=i+1;old=v[i];break;}}
+  if(requestedId){for(let i=3;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===requestedId){at=i+1;old=v[i];break;}}
   if(requestedId&&!old)throw new Error('گزارشی با این شناسه پیدا نشد؛ برای جلوگیری از ثبت تکراری، ویرایش انجام نشد.');
   if(user.role==='admin'&&!old)throw new Error('مدیر سامانه اجازه ثبت گزارش جدید ندارد؛ فقط می‌تواند سوابق موجود را مشاهده یا ویرایش کند.');
   const oldValue=name=>old?old[ix[name]]:'',id=old?String(oldValue('شناسه گزارش')):String(Utilities.getUuid());
@@ -183,10 +183,10 @@ function deleteReport(token,id){
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
   try{
     const v=sh.getDataRange().getValues(),arch=ar.getDataRange().getValues();let at=-1;
-    for(let i=1;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===String(id)){at=i;break;}
+    for(let i=3;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===String(id)){at=i;break;}
     if(at<0)throw new Error('گزارش پیدا نشد.');
     const r=v[at];if(user.role!=='admin'&&r[ix['کاربر ثبت‌کننده']]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');
-    if(!arch.slice(1).some(x=>String(x[ix['شناسه گزارش']])===String(id))){r[ix['زمان حذف']]=new Date();ar.appendRow(r);}
+    if(!arch.slice(3).some(x=>String(x[ix['شناسه گزارش']])===String(id))){r[ix['زمان حذف']]=new Date();ar.appendRow(r);}
     sh.deleteRow(at+1);return true;
   }finally{lock.releaseLock();}
 }
@@ -198,23 +198,19 @@ function restoreReport(token,id){
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
   try{
     const archived=ar.getDataRange().getValues(),live=sh.getDataRange().getValues();let ai=-1;
-    for(let i=1;i<archived.length;i++)if(String(archived[i][ix['شناسه گزارش']])===String(id)){ai=i;break;}
+    for(let i=3;i<archived.length;i++)if(String(archived[i][ix['شناسه گزارش']])===String(id)){ai=i;break;}
     if(ai<0)throw new Error('گزارش بایگانی پیدا نشد.');
-    if(!live.some((r,i)=>i>0&&String(r[ix['شناسه گزارش']])===String(id))){const row=archived[ai].slice(0,reportSchema_(ar).headers.length);row[ix['زمان حذف']]='';sh.appendRow(row);}
+    if(!live.some((r,i)=>i>=3&&String(r[ix['شناسه گزارش']])===String(id))){const row=archived[ai].slice(0,reportSchema_(ar).headers.length);row[ix['زمان حذف']]='';sh.appendRow(row);}
     ar.deleteRow(ai+1);return true;
   }finally{lock.releaseLock();}
 }
 
 function permanentlyDeleteReport(token,id){
-  if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی کند.');
-  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE);if(!sh)throw new Error('برگه بایگانی پیدا نشد.');
-  const key=String(id||'').trim();if(!key)throw new Error('شناسه گزارش ارسال نشده است.');
-  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
-  try{
-    const v=sh.getDataRange().getValues();
-    for(let i=1;i<v.length;i++)if(String(v[i][0])===key){sh.deleteRow(i+1);return true;}
-    throw new Error('رکورد پیدا نشد یا قبلاً حذف دائمی شده است.');
-  }finally{lock.releaseLock();}
+ if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی انجام دهد.');
+ const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE);if(!sh)throw new Error('برگه بایگانی پیدا نشد.');
+ const ix=reportSchema_(sh).index,v=sh.getDataRange().getValues(),key=String(id);
+ for(let i=3;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===key){sh.deleteRow(i+1);return true;}
+ throw new Error('گزارش بایگانی پیدا نشد.');
 }
 function addBaseItem(token,group,code,title){
   if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');
@@ -338,7 +334,7 @@ function editInspectorUser(token,oldUsername,newUsername,displayName,inspectorCo
     [CFG.REPORTS,CFG.ARCHIVE].forEach(function(sheetName){
       const reportSheet=ss.getSheetByName(sheetName);
       if(!reportSheet||reportSheet.getLastRow()<2)return;
-      const ownerRange=reportSheet.getRange(2,2,reportSheet.getLastRow()-1,1);
+      const ownerCol=reportSchema_(reportSheet).index['کاربر ثبت‌کننده']+1;const ownerRange=reportSheet.getRange(4,ownerCol,reportSheet.getLastRow()-3,1);
       const owners=ownerRange.getValues();
       owners.forEach(function(row,index){
         if(String(row[0]||'').trim()===oldUsername)reportSheet.getRange(index+2,2).setValue(newUsername);
