@@ -365,27 +365,13 @@ function ensureReportSchemas_(){
   formatAndRepairReportSheet_(reports);formatAndRepairReportSheet_(archive);
 }
 function formatAndRepairReportSheet_(sh){
-  if(!sh||sh.getLastColumn()<1)return;
-  const schema=reportSchema_(sh),ix=schema.index,last=sh.getLastRow(),width=schema.headers.length;
-  const numberHeaders=['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames);
-  numberHeaders.forEach(name=>{if(ix[name]!==undefined&&last>=2)sh.getRange(2,ix[name]+1,last-1,1).setNumberFormat('0');});
-  if(ix['درصد عیوب']!==undefined&&last>=2)sh.getRange(2,ix['درصد عیوب']+1,last-1,1).setNumberFormat('0.00%');
-  if(last<2)return;
-  const rows=sh.getRange(2,1,last-1,width).getValues();
-  const base=readBase_(),normalizeCode=value=>String(value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)),operatorByCode={};
-  (base.operators||[]).forEach(x=>{operatorByCode[normalizeCode(x.code)]=String(x.title||'').trim();});
-  const operatorPairs=[['کلینج اول - کد','کلینج اول - نام'],['کلینج دوم - کد','کلینج دوم - نام'],['ناخنی - کد','ناخنی - نام'],['تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۱ - نام'],['تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی خشک/اتک - اپراتور ۲ - نام'],['تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - نام'],['تست نشتی غوطه‌وری - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - نام']];
-  rows.forEach(row=>operatorPairs.forEach(([codeName,nameName])=>{if(ix[codeName]!==undefined&&ix[nameName]!==undefined){const code=normalizeCode(row[ix[codeName]]);if(code&&operatorByCode[code])row[ix[nameName]]=operatorByCode[code];}}));
-  sh.getRange(2,1,rows.length,width).setValues(rows);
-  const totalCol=ix['جمع کل عیوب'],pctCol=ix['درصد عیوب'],countCol=ix['تعداد بازرسی‌شده'];
-  const updates=rows.map(row=>{
-    const total=schema.defectNames.reduce((sum,name)=>sum+(Number(row[ix[name]])||0),0);
-    const count=Math.max(0,Number(row[countCol])||0);
-    row[totalCol]=total;row[pctCol]=count?total/count:0;
-    return [total,row[pctCol]];
-  });
-  sh.getRange(2,totalCol+1,updates.length,1).setValues(updates.map(x=>[x[0]]));
-  sh.getRange(2,pctCol+1,updates.length,1).setValues(updates.map(x=>[x[1]]));
+ if(!sh||sh.getLastRow()<4)return;
+ const schema=reportSchema_(sh),ix=schema.index,start=schema.dataStart,last=sh.getLastRow(),width=schema.headers.length,rows=sh.getRange(start,1,last-start+1,width).getValues();
+ const base=readBase_(),byCode={};(base.operators||[]).forEach(x=>{byCode[String(x.code||'').trim()]=String(x.title||'').trim();});
+ rows.forEach((r,i)=>{r[ix['ردیف']]=i+1;REPORT_OPERATOR_PAIRS.forEach(p=>{const code=String(r[ix[p[1]]]||'').trim();if(code&&byCode[code])r[ix[p[2]]]=byCode[code];});const total=schema.defectNames.reduce((v,n)=>v+(Number(r[ix[n]])||0),0),count=Number(r[ix['تعداد بازرسی‌شده']])||0;r[ix['جمع کل عیوب']]=total;r[ix['درصد عیوب']]=count?total/count:0;});
+ sh.getRange(start,1,rows.length,width).setValues(rows);
+ ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(n=>sh.getRange(start,ix[n]+1,rows.length,1).setNumberFormat('0'));
+ sh.getRange(start,ix['درصد عیوب']+1,rows.length,1).setNumberFormat('0.00%');
 }
 function ensureOneReportSchema_(sh,baseNames){
  const oldGrouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف',oldSchema=oldGrouped?reportSchema_(sh):null;
