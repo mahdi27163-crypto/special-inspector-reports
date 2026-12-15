@@ -419,8 +419,18 @@ function ensureOneReportSchema_(sh,baseNames){
  const same=oldGrouped&&oldHeaders.length===headers.length&&headers.every((h,i)=>oldHeaders[i]===h);
  const expectedTotalCol=REPORT_MAIN_HEADERS.length+REPORT_OPERATOR_PAIRS.length*2+names.length+1;
   const expectedPercentCol=expectedTotalCol+1;
-  const layoutCorrect=same&&sh.getRange(1,expectedTotalCol).getDisplayValue()==='جمع کل عیوب'&&sh.getRange(1,expectedPercentCol).getDisplayValue()==='درصد عیوب';
+  const totalHeaderCorrect=sh.getRange(1,expectedTotalCol).getDisplayValue()==='جمع کل عیوب';
+  const layoutCorrect=same&&totalHeaderCorrect&&sh.getRange(1,expectedPercentCol).getDisplayValue()==='درصد عیوب';
  if(layoutCorrect)return;
+ // اگر فقط عنوان درصد جا افتاده باشد، ستون مجاور جمع عیوب را ترمیم کن؛
+ // بدون بازسازی کل شیت و بدون جابه‌جایی اطلاعات قبلی.
+ if(same&&totalHeaderCorrect){
+   const percentHeader=sh.getRange(1,expectedPercentCol,3,1);
+   percentHeader.breakApart();
+   percentHeader.merge();
+   percentHeader.setValue('درصد عیوب').setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+   return;
+ }
  oldRows.forEach(old=>{if(oldIndex['شناسه گزارش']===undefined||!old[oldIndex['شناسه گزارش']])return;const row=new Array(headers.length).fill('');headers.forEach((h,i)=>{if(h==='ردیف')row[i]=rows.length+1;else if(oldIndex[h]!==undefined)row[i]=old[oldIndex[h]];});const j=oldIndex['عیوب (JSON)'];if(j!==undefined&&old[j]){let obj={};try{obj=normalizeDefects_(JSON.parse(old[j]));}catch(e){throw new Error('اطلاعات عیوب قابل خواندن نیست؛ ساختار بدون تغییر باقی ماند.');}names.forEach(n=>{if(!row[headers.indexOf(n)])row[headers.indexOf(n)]=Number(obj[n])||0;});}const total=names.reduce((a,n)=>a+(Number(row[headers.indexOf(n)])||0),0),count=Number(row[headers.indexOf('تعداد بازرسی‌شده')])||0;row[headers.indexOf('جمع کل عیوب')]=total;row[headers.indexOf('درصد عیوب')]=count?total/count:0;rows.push(row);});
  sh.setFrozenRows(0);sh.getDataRange().breakApart();sh.clear();const n=headers.length,top=new Array(n).fill(''),mid=new Array(n).fill(''),low=new Array(n).fill('');
  ['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'].forEach((x,i)=>top[i]=x);
