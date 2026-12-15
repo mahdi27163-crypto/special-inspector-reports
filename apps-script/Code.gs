@@ -411,6 +411,8 @@ function formatReportLayout_(sh){
   sh.setRightToLeft(true);
   sh.setFrozenRows(3);
   sh.setRowHeight(1,38);sh.setRowHeight(2,32);sh.setRowHeight(3,30);
+  // ستون‌های قابل‌نمایش را از حالت مخفی قدیمی خارج کن؛ سپس فقط ستون‌های سیستمی را مخفی کن.
+  sh.showColumns(1,n);
   const header=sh.getRange(1,1,3,n);
   header.setFontFamily('Arial').setFontSize(11).setFontWeight('bold')
     .setHorizontalAlignment('center').setVerticalAlignment('middle')
@@ -457,6 +459,30 @@ function ensureOneReportSchema_(sh,baseNames){
   const totalHeaderCorrect=sh.getRange(1,expectedTotalCol).getDisplayValue()==='جمع کل عیوب';
   const layoutCorrect=same&&totalHeaderCorrect&&sh.getRange(1,expectedPercentCol).getDisplayValue()==='درصد عیوب';
  if(layoutCorrect)return;
+
+ // افزودن نوع عیب جدید به ساختار موجود، بدون پاک‌کردن و بازسازی کل برگه
+ if(oldGrouped&&oldSchema&&oldSchema.index['جمع کل عیوب']!==undefined){
+   const oldDefects=oldSchema.defectNames||[];
+   const addedNames=names.filter(name=>!oldDefects.includes(name));
+   const onlyAdditions=oldDefects.every(name=>names.includes(name));
+   if(addedNames.length&&onlyAdditions){
+     let totalCol=oldSchema.index['جمع کل عیوب']+1;
+     const lastRow=sh.getLastRow();
+     addedNames.forEach(name=>{
+       sh.insertColumnBefore(totalCol);
+       sh.getRange(2,totalCol).setValue(name);
+       sh.getRange(3,totalCol).setValue('تعداد');
+       if(lastRow>=4)sh.getRange(4,totalCol,lastRow-3,1).setValue(0);
+       totalCol++;
+     });
+     const groupTitle=String(sh.getRange(1,24).getDisplayValue()||'اطلاعات عیوب');
+     const defectGroup=sh.getRange(1,24,1,totalCol-24);
+     defectGroup.breakApart();
+     defectGroup.merge();
+     defectGroup.setValue(groupTitle);
+     return;
+   }
+ }
  // ستون درصد باید واقعاً پیش از ستون‌های سیستمی درج شود؛
  // اگر ستون بعدی داده دارد، آن را جابه‌جا می‌کنیم تا هیچ شناسه‌ای بازنویسی نشود.
  if(same&&totalHeaderCorrect){
