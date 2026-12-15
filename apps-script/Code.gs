@@ -153,7 +153,7 @@ function saveReport(token,d){
   const incomingDefs=normalizeDefects_(d.defects||{}),defs={...oldDefs},activeDefects=(base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean);
   activeDefects.forEach(name=>defs[name]=Math.max(0,Number(incomingDefs[name])||0));
   Object.keys(incomingDefs).forEach(name=>{if(!activeDefects.includes(name)&&!Object.prototype.hasOwnProperty.call(oldDefs,name))throw new Error('نوع عیب «'+name+'» در اطلاعات پایه فعال نیست.');defs[name]=Math.max(0,Number(incomingDefs[name])||0);});
-  const total=Object.values(defs).reduce((a,b)=>a+(Number(b)||0),0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};
+  const total=Object.values(defs).reduce((a,b)=>a+(Number(b)||0),0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected:0,ops=d.operators||{};
   const stages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];
   const operatorCodes=(base.operators||[]).map(x=>String(x.code||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
   stages.forEach(stage=>{const c=String(ops[stage]||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(c&&!operatorCodes.includes(c))throw new Error('کد اپراتور «'+c+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});
@@ -168,7 +168,7 @@ function saveReport(token,d){
   put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
   put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');
   if(at)sh.getRange(at,1,1,row.length).setValues([row]);else sh.appendRow(row);
-  return{id,total,percentage:pct};
+  return{id,total,percentage:pct*100};
 }
 function deleteReport(token,id){
   const user=session_(token),ss=SpreadsheetApp.getActive();ensureReportSchemas_();
@@ -356,10 +356,29 @@ function ensureReportSchemas_(){
   if(!reports)reports=ss.insertSheet(CFG.REPORTS);if(!archive)archive=ss.insertSheet(CFG.ARCHIVE);
   const names=(base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean).map(x=>x==='دفرگی'?'دفرمگی':x);
   ensureOneReportSchema_(reports,names);ensureOneReportSchema_(archive,names);
+  formatAndRepairReportSheet_(reports);formatAndRepairReportSheet_(archive);
+}
+function formatAndRepairReportSheet_(sh){
+  if(!sh||sh.getLastColumn()<1)return;
+  const schema=reportSchema_(sh),ix=schema.index,last=sh.getLastRow(),width=schema.headers.length;
+  const numberHeaders=['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames);
+  numberHeaders.forEach(name=>{if(ix[name]!==undefined&&last>=2)sh.getRange(2,ix[name]+1,last-1,1).setNumberFormat('0');});
+  if(ix['درصد عیوب']!==undefined&&last>=2)sh.getRange(2,ix['درصد عیوب']+1,last-1,1).setNumberFormat('0.00%');
+  if(last<2)return;
+  const rows=sh.getRange(2,1,last-1,width).getValues();
+  const totalCol=ix['جمع کل عیوب'],pctCol=ix['درصد عیوب'],countCol=ix['تعداد بازرسی‌شده'];
+  const updates=rows.map(row=>{
+    const total=schema.defectNames.reduce((sum,name)=>sum+(Number(row[ix[name]])||0),0);
+    const count=Math.max(0,Number(row[countCol])||0);
+    row[totalCol]=total;row[pctCol]=count?total/count:0;
+    return [total,row[pctCol]];
+  });
+  sh.getRange(2,totalCol+1,updates.length,1).setValues(updates.map(x=>[x[0]]));
+  sh.getRange(2,pctCol+1,updates.length,1).setValues(updates.map(x=>[x[1]]));
 }
 function ensureOneReportSchema_(sh,baseNames){
   const width=Math.max(1,sh.getLastColumn()),oldH=sh.getRange(1,1,1,width).getDisplayValues()[0].map(x=>String(x||'').trim());
-  const fixed=new Set(REPORT_CORE_HEADERS.concat(REPORT_TAIL_HEADERS,['عیوب (JSON)'])),names=[];
+  const fixed=new Set(REPORT_CORE_HEADERS.concat(REPORT_TAIL_HEADERS,['عیوب (JSON)','شناسه کاربر ثبت‌کننده'])),names=[];
   oldH.forEach(n=>{if(n&&!fixed.has(n)&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
   baseNames.forEach(n=>{if(n&&!names.includes(n))names.push(n);});
   const headers=REPORT_CORE_HEADERS.concat(names,REPORT_TAIL_HEADERS);
@@ -425,3 +444,5 @@ function session_(token){if(!token||typeof token!=='string')throw new Error('ن�
 function hash_(p,s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(s)+'|'+String(p),Utilities.Charset.UTF_8).map(b=>(b+256).toString(16).slice(-2)).join('');}
 function jalaliToIso_(s){const v=String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();const m=v.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)throw new Error('تاریخ شمسی را از تقویم انتخاب کنید.');const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>31)throw new Error('تاریخ شمسی نامعتبر است.');const g=jalaliToGregorian_(jy,jm,jd);return Utilities.formatDate(new Date(Date.UTC(g.gy,g.gm-1,g.gd)),'GMT','yyyy-MM-dd');}
 function jalaliToGregorian_(jy,jm,jd){const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),parts={};fmt.formatToParts(d).forEach(p=>{if(p.type==='year'||p.type==='month'||p.type==='day')parts[p.type]=Number(p.value);});if(parts.year===jy&&parts.month===jm&&parts.day===jd)return{gy:d.getUTCFullYear(),gm:d.getUTCMonth()+1,gd:d.getUTCDate()};}throw new Error('این روز در تقویم شمسی وجود ندارد.');}
+
+function runSetupProject(){return setupProject_();}
