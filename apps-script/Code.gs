@@ -369,6 +369,11 @@ function formatAndRepairReportSheet_(sh){
   if(ix['درصد عیوب']!==undefined&&last>=2)sh.getRange(2,ix['درصد عیوب']+1,last-1,1).setNumberFormat('0.00%');
   if(last<2)return;
   const rows=sh.getRange(2,1,last-1,width).getValues();
+  const base=readBase_(),normalizeCode=value=>String(value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)),operatorByCode={};
+  (base.operators||[]).forEach(x=>{operatorByCode[normalizeCode(x.code)]=String(x.title||'').trim();});
+  const operatorPairs=[['کلینج اول - کد','کلینج اول - نام'],['کلینج دوم - کد','کلینج دوم - نام'],['ناخنی - کد','ناخنی - نام'],['تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۱ - نام'],['تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی خشک/اتک - اپراتور ۲ - نام'],['تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - نام'],['تست نشتی غوطه‌وری - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - نام']];
+  rows.forEach(row=>operatorPairs.forEach(([codeName,nameName])=>{if(ix[codeName]!==undefined&&ix[nameName]!==undefined){const code=normalizeCode(row[ix[codeName]]);if(code&&operatorByCode[code])row[ix[nameName]]=operatorByCode[code];}}));
+  sh.getRange(2,1,rows.length,width).setValues(rows);
   const totalCol=ix['جمع کل عیوب'],pctCol=ix['درصد عیوب'],countCol=ix['تعداد بازرسی‌شده'];
   const updates=rows.map(row=>{
     const total=schema.defectNames.reduce((sum,name)=>sum+(Number(row[ix[name]])||0),0);
