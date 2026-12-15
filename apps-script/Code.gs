@@ -460,6 +460,43 @@ function ensureOneReportSchema_(sh,baseNames){
   const layoutCorrect=same&&totalHeaderCorrect&&sh.getRange(1,expectedPercentCol).getDisplayValue()==='درصد عیوب';
  if(layoutCorrect)return;
 
+ // اگر ستون جمع کل به‌طور کامل حذف شده باشد، آن را همراه درصد پس از محدوده عیوب بازسازی کن.
+ const actualRow1=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),60)).getDisplayValues()[0].map(x=>String(x||'').trim());
+ const totalReallyExists=actualRow1.includes('جمع کل عیوب');
+ if(oldGrouped&&!totalReallyExists&&oldSchema){
+   const oldDefects=oldSchema.defectNames||[];
+   const addedNames=names.filter(name=>!oldDefects.includes(name));
+   const onlyAdditions=oldDefects.every(name=>names.includes(name));
+   if(onlyAdditions){
+     const defectEnd=oldSchema.defectEnd||23;
+     const insertAt=defectEnd+1;
+     const count=addedNames.length+2;
+     sh.insertColumnsBefore(insertAt,count);
+     addedNames.forEach((name,i)=>{
+       sh.getRange(2,insertAt+i).setValue(name);
+       sh.getRange(3,insertAt+i).setValue('تعداد');
+       if(sh.getLastRow()>=4)sh.getRange(4,insertAt+i,sh.getLastRow()-3,1).setValue(0);
+     });
+     const totalCol=insertAt+addedNames.length,percentCol=totalCol+1;
+     [totalCol,percentCol].forEach((col)=>{
+       const rg=sh.getRange(1,col,3,1);rg.breakApart();rg.merge();
+     });
+     sh.getRange(1,totalCol).setValue('جمع کل عیوب');
+     sh.getRange(1,percentCol).setValue('درصد عیوب');
+     const newDefectEnd=totalCol-1;
+     const defectGroup=sh.getRange(1,24,1,newDefectEnd-23);
+     defectGroup.breakApart();defectGroup.merge();defectGroup.setValue('اطلاعات عیوب');
+     const last=sh.getLastRow();
+     if(last>=4){
+       const defectValues=sh.getRange(4,24,last-3,newDefectEnd-23).getValues();
+       const inspected=sh.getRange(4,9,last-3,1).getValues();
+       const totals=defectValues.map(row=>[row.reduce((a,v)=>a+(Number(v)||0),0)]);
+       sh.getRange(4,totalCol,totals.length,1).setValues(totals);
+       sh.getRange(4,percentCol,totals.length,1).setValues(totals.map((v,i)=>[Number(inspected[i][0])?v[0]/Number(inspected[i][0]):0]));
+     }
+     return;
+   }
+ }
  // افزودن نوع عیب جدید به ساختار موجود، بدون پاک‌کردن و بازسازی کل برگه
  if(oldGrouped&&oldSchema&&oldSchema.index['جمع کل عیوب']!==undefined){
    const oldDefects=oldSchema.defectNames||[];
@@ -522,17 +559,33 @@ function reportSchema_(sh){
   const defectNames=headers.filter(n=>n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&n!=='عیوب (JSON)'&&n!=='شناسه کاربر ثبت‌کننده');
   return{headers,index,defectNames,dataStart:2};
  }
- // ستون پایان عیوب را از عنوان واقعی «جمع کل عیوب» پیدا می‌کنیم؛
- // به تعداد ستون‌های خالی/مخفی انتهای شیت وابسته نیستیم.
- const scanWidth=Math.max(sh.getLastColumn(),40);
+ // ابتدا عنوان واقعی جمع کل را پیدا کن؛ اگر حذف شده، از محدوده ادغام‌شده «اطلاعات عیوب» کمک بگیر.
+ const scanWidth=Math.max(sh.getLastColumn(),60);
  const row1=sh.getRange(1,1,1,scanWidth).getDisplayValues()[0].map(x=>String(x||'').trim());
  let totalCol=row1.indexOf('جمع کل عیوب')+1;
- if(totalCol<24) totalCol=24;
- const defectWidth=Math.max(0,totalCol-24);
- const defectNames=defectWidth?sh.getRange(2,24,1,defectWidth).getDisplayValues()[0].map(x=>String(x||'').trim()):[];
+ let defectStart=24,defectEnd=23;
+ if(totalCol>=24){
+   defectEnd=totalCol-1;
+ }else{
+   const merged=sh.getRange(1,1,1,scanWidth).getMergedRanges();
+   const defectGroup=merged.find(r=>r.getColumn()===24&&String(r.getCell(1,1).getDisplayValue()).trim()==='اطلاعات عیوب');
+   if(defectGroup)defectEnd=defectGroup.getLastColumn();
+   else{
+     // جایگزین برای زمانی که ادغام هم از بین رفته باشد: عنوان‌های ردیف دوم از ستون ۲۴ خوانده می‌شوند.
+     let c=24;
+     while(c<=scanWidth){
+       const v=String(sh.getRange(2,c).getDisplayValue()||'').trim();
+       if(!v||REPORT_TAIL_HEADERS.includes(v)||REPORT_SYSTEM_HEADERS.includes(v))break;
+       c++;
+     }
+     defectEnd=c-1;
+   }
+ }
+ const defectWidth=Math.max(0,defectEnd-defectStart+1);
+ const defectNames=defectWidth?sh.getRange(2,defectStart,1,defectWidth).getDisplayValues()[0].map(x=>String(x||'').trim()).filter(Boolean):[];
  const headers=REPORT_MAIN_HEADERS.concat(REPORT_OPERATOR_PAIRS.flatMap(p=>[p[1],p[2]]),defectNames,['جمع کل عیوب','درصد عیوب'],REPORT_SYSTEM_HEADERS),index={};
  headers.forEach((n,i)=>{if(n)index[n]=i;});
- return{headers,index,defectNames,dataStart:4};
+ return{headers,index,defectNames,dataStart:4,defectStart,defectEnd,totalCol:totalCol||defectEnd+1};
 }
 function readReports_(sh,user,archived){
  if(!sh||sh.getLastRow()<4)return[];const schema=reportSchema_(sh),ix=schema.index,values=sh.getDataRange().getValues(),out=[];
