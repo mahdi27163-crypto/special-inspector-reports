@@ -360,6 +360,37 @@ function ensureReportSchemas_(){
   ensureOneReportSchema_(reports,names);ensureOneReportSchema_(archive,names);
   formatAndRepairReportSheet_(reports);formatAndRepairReportSheet_(archive);
   formatReportLayout_(reports);formatReportLayout_(archive);
+  repairVisiblePercentColumn_(reports);repairVisiblePercentColumn_(archive);
+}
+
+// ترمیم مستقل و قطعی ستون درصد؛ مستقل از تشخیص schema و ستون‌های مخفی
+function repairVisiblePercentColumn_(sh){
+  if(!sh||sh.getLastRow()<3)return;
+  const scanWidth=Math.max(sh.getLastColumn(),60);
+  const row1=sh.getRange(1,1,1,scanWidth).getDisplayValues()[0].map(v=>String(v||'').trim());
+  const totalIndex=row1.indexOf('جمع کل عیوب');
+  if(totalIndex<0)throw new Error('عنوان «جمع کل عیوب» در ردیف اول برگه '+sh.getName()+' پیدا نشد؛ برای جلوگیری از جابه‌جایی اطلاعات، ترمیم متوقف شد.');
+  const totalCol=totalIndex+1,percentCol=totalCol+1;
+  if(sh.getMaxColumns()<percentCol)sh.insertColumnsAfter(sh.getMaxColumns(),percentCol-sh.getMaxColumns());
+  const percentRange=sh.getRange(1,percentCol,3,1);
+  percentRange.breakApart();percentRange.merge();
+  percentRange.setValue('درصد عیوب').setFontFamily('Arial').setFontSize(11).setFontWeight('bold')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true)
+    .setBackground('#24476b').setFontColor('#ffffff');
+  sh.showColumns(percentCol);sh.setColumnWidth(percentCol,95);
+  const last=sh.getLastRow();
+  if(last>=4){
+    const defectCount=Math.max(0,totalCol-24),defectHeaders=defectCount?sh.getRange(2,24,1,defectCount).getDisplayValues()[0]:[];
+    const values=sh.getRange(4,1,last-3,Math.max(percentCol,9)).getValues();
+    const percentages=values.map(row=>{
+      let total=0;
+      for(let j=0;j<defectHeaders.length;j++)if(String(defectHeaders[j]||'').trim())total+=Number(row[23+j])||0;
+      const inspected=Number(row[8])||0;
+      return [inspected?total/inspected:0];
+    });
+    sh.getRange(4,percentCol,percentages.length,1).setValues(percentages).setNumberFormat('0.00%')
+      .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  }
 }
 function formatAndRepairReportSheet_(sh){
  if(!sh||sh.getLastRow()<4)return;
