@@ -359,6 +359,7 @@ function ensureReportSchemas_(){
   const names=(base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean).map(x=>x==='دفرگی'?'دفرمگی':x);
   ensureOneReportSchema_(reports,names);ensureOneReportSchema_(archive,names);
   formatAndRepairReportSheet_(reports);formatAndRepairReportSheet_(archive);
+  formatReportLayout_(reports);formatReportLayout_(archive);
 }
 function formatAndRepairReportSheet_(sh){
  if(!sh||sh.getLastRow()<4)return;
@@ -368,6 +369,43 @@ function formatAndRepairReportSheet_(sh){
  sh.getRange(start,1,rows.length,width).setValues(rows);
  ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(n=>sh.getRange(start,ix[n]+1,rows.length,1).setNumberFormat('0'));
  sh.getRange(start,ix['درصد عیوب']+1,rows.length,1).setNumberFormat('0.00%');
+}
+function formatReportLayout_(sh){
+  if(!sh||sh.getLastColumn()<1)return;
+  const schema=reportSchema_(sh),ix=schema.index,n=sh.getLastColumn(),last=Math.max(3,sh.getLastRow());
+  sh.setRightToLeft(true);
+  sh.setFrozenRows(3);
+  sh.setRowHeight(1,38);sh.setRowHeight(2,32);sh.setRowHeight(3,30);
+  const header=sh.getRange(1,1,3,n);
+  header.setFontFamily('Arial').setFontSize(11).setFontWeight('bold')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle')
+    .setWrap(true).setBorder(true,true,true,true,true,true,'#9fbad0',SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(1,1,1,n).setBackground('#24476b').setFontColor('#ffffff').setFontSize(12);
+  sh.getRange(2,1,1,n).setBackground('#d7e8f5').setFontColor('#17324d');
+  sh.getRange(3,1,1,n).setBackground('#edf3f8').setFontColor('#17324d');
+  if(last>=4){
+    const body=sh.getRange(4,1,last-3,n);
+    body.setFontFamily('Arial').setFontSize(10)
+      .setHorizontalAlignment('center').setVerticalAlignment('middle')
+      .setWrap(true)
+      .setBorder(true,true,true,true,true,true,'#d7dee7',SpreadsheetApp.BorderStyle.SOLID);
+    sh.setRowHeights(4,last-3,28);
+  }
+  const widths={1:55,2:100,3:82,4:125,5:75,6:78,7:105,8:145,9:115};
+  Object.keys(widths).forEach(k=>sh.setColumnWidth(Number(k),widths[k]));
+  let c=10;
+  for(let i=0;i<7;i++){sh.setColumnWidth(c,65);sh.setColumnWidth(c+1,118);c+=2;}
+  schema.defectNames.forEach(()=>{sh.setColumnWidth(c,92);c++;});
+  if(ix['جمع کل عیوب']!==undefined)sh.setColumnWidth(ix['جمع کل عیوب']+1,100);
+  if(ix['درصد عیوب']!==undefined)sh.setColumnWidth(ix['درصد عیوب']+1,95);
+  if(n>c)sh.hideColumns(c+1,n-c);
+  if(last>=4){
+    ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(name=>{
+      if(ix[name]!==undefined)sh.getRange(4,ix[name]+1,last-3,1).setNumberFormat('#,##0');
+    });
+    if(ix['درصد عیوب']!==undefined)sh.getRange(4,ix['درصد عیوب']+1,last-3,1).setNumberFormat('0.00%');
+    if(ix['تاریخ شمسی']!==undefined)sh.getRange(4,ix['تاریخ شمسی']+1,last-3,1).setNumberFormat('@');
+  }
 }
 function ensureOneReportSchema_(sh,baseNames){
  const oldGrouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف',oldSchema=oldGrouped?reportSchema_(sh):null;
