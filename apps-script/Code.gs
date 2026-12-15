@@ -440,10 +440,23 @@ function ensureOneReportSchema_(sh,baseNames){
 }
 function reportSchema_(sh){
  const grouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف';
- if(!grouped){const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim()),index={};headers.forEach((n,i)=>{if(n)index[n]=i;});const defectNames=headers.filter(n=>n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&n!=='عیوب (JSON)'&&n!=='شناسه کاربر ثبت‌کننده');return{headers,index,defectNames,dataStart:2};}
- const defectNames=sh.getRange(2,24,1,Math.max(1,sh.getLastColumn()-23-8)).getDisplayValues()[0].map(x=>String(x||'').trim()).filter(Boolean);
+ if(!grouped){
+  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim()),index={};
+  headers.forEach((n,i)=>{if(n)index[n]=i;});
+  const defectNames=headers.filter(n=>n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&n!=='عیوب (JSON)'&&n!=='شناسه کاربر ثبت‌کننده');
+  return{headers,index,defectNames,dataStart:2};
+ }
+ // ستون پایان عیوب را از عنوان واقعی «جمع کل عیوب» پیدا می‌کنیم؛
+ // به تعداد ستون‌های خالی/مخفی انتهای شیت وابسته نیستیم.
+ const scanWidth=Math.max(sh.getLastColumn(),40);
+ const row1=sh.getRange(1,1,1,scanWidth).getDisplayValues()[0].map(x=>String(x||'').trim());
+ let totalCol=row1.indexOf('جمع کل عیوب')+1;
+ if(totalCol<24) totalCol=24;
+ const defectWidth=Math.max(0,totalCol-24);
+ const defectNames=defectWidth?sh.getRange(2,24,1,defectWidth).getDisplayValues()[0].map(x=>String(x||'').trim()):[];
  const headers=REPORT_MAIN_HEADERS.concat(REPORT_OPERATOR_PAIRS.flatMap(p=>[p[1],p[2]]),defectNames,['جمع کل عیوب','درصد عیوب'],REPORT_SYSTEM_HEADERS),index={};
- headers.forEach((n,i)=>{if(n)index[n]=i;});return{headers,index,defectNames,dataStart:4};
+ headers.forEach((n,i)=>{if(n)index[n]=i;});
+ return{headers,index,defectNames,dataStart:4};
 }
 function readReports_(sh,user,archived){
  if(!sh||sh.getLastRow()<4)return[];const schema=reportSchema_(sh),ix=schema.index,values=sh.getDataRange().getValues(),out=[];
