@@ -1,6 +1,6 @@
 /** سامانه گزارش بازرسان ویژه - نسخه بازطراحی جامع */
 const CFG={REPORTS:'مرجع ثبت',USERS:'کاربران',ARCHIVE:'بایگانی',BASE:'اطلاعات پایه',SESSION_SECONDS:21600};
-const REPORT_CORE_HEADERS=['شناسه گزارش','کاربر ثبت‌کننده','کد بازرس','نام بازرس','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','کلینج اول - کد','کلینج دوم - کد','ناخنی - کد','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تعداد بازرسی‌شده'];
+const REPORT_CORE_HEADERS=['شناسه گزارش','کاربر ثبت‌کننده','کد بازرس','نام بازرس','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','کلینج اول - کد','کلینج اول - نام','کلینج دوم - کد','کلینج دوم - نام','ناخنی - کد','ناخنی - نام','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۱ - نام','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی خشک/اتک - اپراتور ۲ - نام','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - نام','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - نام','تعداد بازرسی‌شده'];
 const REPORT_TAIL_HEADERS=['جمع کل عیوب','درصد عیوب','زمان ثبت','آخرین ویرایش','زمان حذف'];
 const UH=['نام کاربری','نام نمایشی','نقش','نمک رمز','هش رمز','فعال','کد بازرس'];
 function doGet(e){
@@ -155,16 +155,19 @@ function saveReport(token,d){
   Object.keys(incomingDefs).forEach(name=>{if(!activeDefects.includes(name)&&!Object.prototype.hasOwnProperty.call(oldDefs,name))throw new Error('نوع عیب «'+name+'» در اطلاعات پایه فعال نیست.');defs[name]=Math.max(0,Number(incomingDefs[name])||0);});
   const total=Object.values(defs).reduce((a,b)=>a+(Number(b)||0),0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected:0,ops=d.operators||{};
   const stages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];
-  const operatorCodes=(base.operators||[]).map(x=>String(x.code||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  stages.forEach(stage=>{const c=String(ops[stage]||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(c&&!operatorCodes.includes(c))throw new Error('کد اپراتور «'+c+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});
+  const normalizeCode=value=>String(value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const operatorByCode={};(base.operators||[]).forEach(x=>{operatorByCode[normalizeCode(x.code)]=String(x.title||'').trim();});
+  stages.forEach(stage=>{const c=normalizeCode(ops[stage]);if(c&&!Object.prototype.hasOwnProperty.call(operatorByCode,c))throw new Error('کد اپراتور «'+c+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});
   const row=new Array(schema.headers.length).fill(''),put=(name,value)=>{if(ix[name]!==undefined)row[ix[name]]=value;};
   put('شناسه گزارش',id);put('کاربر ثبت‌کننده',old?oldValue('کاربر ثبت‌کننده'):user.username);put('کد بازرس',code);put('نام بازرس',inspectorName);
   put('تاریخ شمسی',String(d.date));put('تاریخ میلادی ISO',jalaliToIso_(d.date));put('شیفت کاری',String(d.shift||''));put('خط بازرسی',String(d.line||''));
-  put('نام مشتری',String(d.customer||''));put('نام محصول',String(d.product||''));put('کلینج اول - کد',String(ops['کلینج اول']||''));put('کلینج دوم - کد',String(ops['کلینج دوم']||''));
-  put('ناخنی - کد',String(ops['ناخنی']||''));put('تست نشتی خشک/اتک - اپراتور ۱ - کد',String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''));
-  put('تست نشتی خشک/اتک - اپراتور ۲ - کد',String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''));
-  put('تست نشتی غوطه‌وری - اپراتور ۱ - کد',String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''));
-  put('تست نشتی غوطه‌وری - اپراتور ۲ - کد',String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''));
+  put('نام مشتری',String(d.customer||''));put('نام محصول',String(d.product||''));
+  const putOperator=(stage,codeHeader,nameHeader)=>{const code=normalizeCode(ops[stage]);put(codeHeader,code);put(nameHeader,code?String(operatorByCode[code]||''):'');};
+  putOperator('کلینج اول','کلینج اول - کد','کلینج اول - نام');putOperator('کلینج دوم','کلینج دوم - کد','کلینج دوم - نام');putOperator('ناخنی','ناخنی - کد','ناخنی - نام');
+  putOperator('تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۱ - نام');
+  putOperator('تست نشتی خشک/اتک - اپراتور ۲','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی خشک/اتک - اپراتور ۲ - نام');
+  putOperator('تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - نام');
+  putOperator('تست نشتی غوطه‌وری در آب - اپراتور ۲','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - نام');
   put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
   put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');
   if(at)sh.getRange(at,1,1,row.length).setValues([row]);else sh.appendRow(row);
