@@ -413,18 +413,18 @@ function formatReportLayout_(sh){
   sh.setRowHeight(1,38);sh.setRowHeight(2,32);sh.setRowHeight(3,30);
   // ستون‌های قابل‌نمایش را از حالت مخفی قدیمی خارج کن؛ سپس فقط ستون‌های سیستمی را مخفی کن.
   sh.showColumns(1,n);
-  const header=sh.getRange(1,1,3,n);
-  header.setFontFamily('Arial').setFontSize(11).setFontWeight('bold')
+  // استاندارد ثابت خروجی: Calibri، Bold، اندازه 11 برای تمام سلول‌های جدول
+  const all=sh.getRange(1,1,last,n);
+  all.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold')
     .setHorizontalAlignment('center').setVerticalAlignment('middle')
-    .setWrap(true).setBorder(true,true,true,true,true,true,'#9fbad0',SpreadsheetApp.BorderStyle.SOLID);
-  sh.getRange(1,1,1,n).setBackground('#24476b').setFontColor('#ffffff').setFontSize(12);
+    .setWrap(true);
+  const header=sh.getRange(1,1,3,n);
+  header.setBorder(true,true,true,true,true,true,'#9fbad0',SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(1,1,1,n).setBackground('#24476b').setFontColor('#ffffff');
   sh.getRange(2,1,1,n).setBackground('#d7e8f5').setFontColor('#17324d');
   sh.getRange(3,1,1,n).setBackground('#edf3f8').setFontColor('#17324d');
   if(last>=4){
-    const body=sh.getRange(4,1,last-3,n);
-    body.setFontFamily('Arial').setFontSize(10)
-      .setHorizontalAlignment('center').setVerticalAlignment('middle')
-      .setWrap(true)
+    sh.getRange(4,1,last-3,n)
       .setBorder(true,true,true,true,true,true,'#d7dee7',SpreadsheetApp.BorderStyle.SOLID);
     sh.setRowHeights(4,last-3,28);
   }
