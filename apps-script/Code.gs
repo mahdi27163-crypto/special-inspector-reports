@@ -2,6 +2,9 @@
 const CFG={REPORTS:'مرجع ثبت',USERS:'کاربران',ARCHIVE:'بایگانی',BASE:'اطلاعات پایه',SESSION_SECONDS:21600};
 const REPORT_CORE_HEADERS=['شناسه گزارش','کاربر ثبت‌کننده','کد بازرس','نام بازرس','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','کلینج اول - کد','کلینج اول - نام','کلینج دوم - کد','کلینج دوم - نام','ناخنی - کد','ناخنی - نام','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۱ - نام','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی خشک/اتک - اپراتور ۲ - نام','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - نام','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - نام','تعداد بازرسی‌شده'];
 const REPORT_TAIL_HEADERS=['جمع کل عیوب','درصد عیوب','زمان ثبت','آخرین ویرایش','زمان حذف'];
+const REPORT_OPERATOR_PAIRS=[['کلینج اول','کلینج اول - کد','کلینج اول - نام'],['کلینج دوم','کلینج دوم - کد','کلینج دوم - نام'],['ناخنی','ناخنی - کد','ناخنی - نام'],['تست نشتی خشک/اتک','تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۱ - نام'],['تست نشتی خشک/اتک','تست نشتی خشک/اتک - اپراتور ۲ - کد','تست نشتی خشک/اتک - اپراتور ۲ - نام'],['تست نشتی غوطه‌وری در آب','تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۱ - نام'],['تست نشتی غوطه‌وری در آب','تست نشتی غوطه‌وری - اپراتور ۲ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - نام']];
+const REPORT_MAIN_HEADERS=['ردیف','تاریخ شمسی','کد بازرس','نام بازرس','شیفت کاری','خط بازرسی','نام مشتری','نام محصول','تعداد بازرسی‌شده'];
+const REPORT_SYSTEM_HEADERS=['شناسه گزارش','کاربر ثبت‌کننده','تاریخ میلادی ISO','زمان ثبت','آخرین ویرایش','زمان حذف'];
 const UH=['نام کاربری','نام نمایشی','نقش','نمک رمز','هش رمز','فعال','کد بازرس'];
 function doGet(e){
   if(e && e.parameter && e.parameter.bridge === '1'){
@@ -385,66 +388,41 @@ function formatAndRepairReportSheet_(sh){
   sh.getRange(2,pctCol+1,updates.length,1).setValues(updates.map(x=>[x[1]]));
 }
 function ensureOneReportSchema_(sh,baseNames){
-  const width=Math.max(1,sh.getLastColumn()),oldH=sh.getRange(1,1,1,width).getDisplayValues()[0].map(x=>String(x||'').trim());
-  const fixed=new Set(REPORT_CORE_HEADERS.concat(REPORT_TAIL_HEADERS,['عیوب (JSON)','شناسه کاربر ثبت‌کننده'])),names=[];
-  oldH.forEach(n=>{if(n&&!fixed.has(n)&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
-  baseNames.forEach(n=>{if(n&&!names.includes(n))names.push(n);});
-  const headers=REPORT_CORE_HEADERS.concat(names,REPORT_TAIL_HEADERS);
-  if(oldH.length===headers.length&&headers.every((h,i)=>oldH[i]===h))return;
-  const oldRows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,width).getValues():[],oi={};
-  oldH.forEach((h,i)=>{if(h)oi[h]=i;});
-  const migrated=[];
-  oldRows.forEach(old=>{
-    if(oi['شناسه گزارش']===undefined||!old[oi['شناسه گزارش']])return;
-    const row=new Array(headers.length).fill('');
-    REPORT_CORE_HEADERS.forEach(n=>{if(oi[n]!==undefined)row[headers.indexOf(n)]=old[oi[n]];});
-    let json={};if(oi['عیوب (JSON)']!==undefined&&old[oi['عیوب (JSON)']]){try{json=normalizeDefects_(JSON.parse(old[oi['عیوب (JSON)']]));}catch(e){throw new Error('اطلاعات عیوب در شیت «'+sh.getName()+'» قابل خواندن نیست؛ ساختار بدون تغییر باقی ماند.');}}
-    names.forEach(n=>{const direct=oi[n]!==undefined?old[oi[n]]:undefined;row[headers.indexOf(n)]=Math.max(0,Number(direct!==undefined&&direct!==''?direct:json[n])||0);});
-    const total=names.reduce((sum,n)=>sum+(Number(row[headers.indexOf(n)])||0),0),count=Math.max(0,Number(row[headers.indexOf('تعداد بازرسی‌شده')])||0);
-    REPORT_TAIL_HEADERS.forEach(n=>{if(oi[n]!==undefined)row[headers.indexOf(n)]=old[oi[n]];});
-    row[headers.indexOf('جمع کل عیوب')]=total;row[headers.indexOf('درصد عیوب')]=count?total/count*100:0;migrated.push(row);
-  });
-  sh.clearContents();sh.getRange(1,1,1,headers.length).setValues([headers]);if(migrated.length)sh.getRange(2,1,migrated.length,headers.length).setValues(migrated);
-  sh.setFrozenRows(1);sh.setRightToLeft(true);sh.getRange(1,1,1,headers.length).setFontWeight('bold').setWrap(true).setHorizontalAlignment('center');
+ const oldGrouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف',oldSchema=oldGrouped?reportSchema_(sh):null;
+ const oldWidth=Math.max(1,sh.getLastColumn()),oldHeaders=oldGrouped?oldSchema.headers:sh.getRange(1,1,1,oldWidth).getDisplayValues()[0].map(x=>String(x||'').trim()),oldIndex={};
+ oldHeaders.forEach((h,i)=>{if(h)oldIndex[h]=i;});
+ const oldStart=oldGrouped?4:2,oldRows=sh.getLastRow()>=oldStart?sh.getRange(oldStart,1,sh.getLastRow()-oldStart+1,oldHeaders.length).getValues():[];
+ const names=[];oldHeaders.forEach(n=>{if(n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&!REPORT_SYSTEM_HEADERS.includes(n)&&!REPORT_MAIN_HEADERS.includes(n)&&!REPORT_OPERATOR_PAIRS.some(p=>p[1]===n||p[2]===n)&&n!=='ردیف'&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
+ baseNames.forEach(n=>{if(n&&!names.includes(n))names.push(n);});
+ const headers=REPORT_MAIN_HEADERS.concat(REPORT_OPERATOR_PAIRS.flatMap(p=>[p[1],p[2]]),names,['جمع کل عیوب','درصد عیوب'],REPORT_SYSTEM_HEADERS),rows=[];
+ oldRows.forEach(old=>{if(oldIndex['شناسه گزارش']===undefined||!old[oldIndex['شناسه گزارش']])return;const row=new Array(headers.length).fill('');headers.forEach((h,i)=>{if(h==='ردیف')row[i]=rows.length+1;else if(oldIndex[h]!==undefined)row[i]=old[oldIndex[h]];});const j=oldIndex['عیوب (JSON)'];if(j!==undefined&&old[j]){let obj={};try{obj=normalizeDefects_(JSON.parse(old[j]));}catch(e){throw new Error('اطلاعات عیوب قابل خواندن نیست؛ ساختار بدون تغییر باقی ماند.');}names.forEach(n=>{if(!row[headers.indexOf(n)])row[headers.indexOf(n)]=Number(obj[n])||0;});}const total=names.reduce((a,n)=>a+(Number(row[headers.indexOf(n)])||0),0),count=Number(row[headers.indexOf('تعداد بازرسی‌شده')])||0;row[headers.indexOf('جمع کل عیوب')]=total;row[headers.indexOf('درصد عیوب')]=count?total/count:0;rows.push(row);});
+ sh.getDataRange().breakApart();sh.clear();const n=headers.length,top=new Array(n).fill(''),mid=new Array(n).fill(''),low=new Array(n).fill('');
+ ['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'].forEach((x,i)=>top[i]=x);
+ let c=9;[['کلینج اول',1],['کلینج دوم',1],['ناخنی',1],['تست نشتی خشک/اتک',2],['تست نشتی غوطه‌وری در آب',2]].forEach(([name,count])=>{top[c]=name;for(let k=0;k<count;k++){if(count===2)mid[c+k*2]='اپراتور '+(k+1);else mid[c]='اپراتور';low[c+k*2]='کد';low[c+k*2+1]='نام';}c+=count*2;});
+ if(names.length){top[c]='اطلاعات عیوب';names.forEach((x,k)=>{mid[c+k]=x;low[c+k]='تعداد';});c+=names.length;}
+ top[c]='جمع کل عیوب';top[c+1]='درصد عیوب';const visibleEnd=c+2;REPORT_SYSTEM_HEADERS.forEach((x,k)=>low[visibleEnd+k]=x);
+ sh.getRange(1,1,3,n).setValues([top,mid,low]);
+ for(let k=1;k<=9;k++)sh.getRange(1,k,3,1).merge();
+ c=10;[1,1,1,2,2].forEach(count=>{sh.getRange(1,c,1,count*2).merge();if(count===2){sh.getRange(2,c,1,2).merge();sh.getRange(2,c+2,1,2).merge();}c+=count*2;});
+ if(names.length)sh.getRange(1,c,1,names.length).merge();sh.getRange(1,visibleEnd-1,3,1).merge();sh.getRange(1,visibleEnd,3,1).merge();
+ if(n>visibleEnd)sh.hideColumns(visibleEnd+1,n-visibleEnd);
+ sh.setFrozenRows(3);sh.setRightToLeft(true);sh.setRowHeights(1,3,30);sh.getRange(1,1,3,n).setFontWeight('bold').setWrap(true).setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#d9eaf7');
+ if(rows.length)sh.getRange(4,1,rows.length,n).setValues(rows);
 }
 function reportSchema_(sh){
-  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim()),index={};
-  headers.forEach((n,i)=>{if(n)index[n]=i;});
-  const defectNames=headers.filter(n=>n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&n!=='عیوب (JSON)');
-  return{headers,index,defectNames};
+ const grouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف';
+ if(!grouped){const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(x=>String(x||'').trim()),index={};headers.forEach((n,i)=>{if(n)index[n]=i;});const defectNames=headers.filter(n=>n&&!REPORT_CORE_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&n!=='عیوب (JSON)'&&n!=='شناسه کاربر ثبت‌کننده');return{headers,index,defectNames,dataStart:2};}
+ const defectNames=sh.getRange(2,24,1,Math.max(1,sh.getLastColumn()-23-8)).getDisplayValues()[0].map(x=>String(x||'').trim()).filter(Boolean);
+ const headers=REPORT_MAIN_HEADERS.concat(REPORT_OPERATOR_PAIRS.flatMap(p=>[p[1],p[2]]),defectNames,['جمع کل عیوب','درصد عیوب'],REPORT_SYSTEM_HEADERS),index={};
+ headers.forEach((n,i)=>{if(n)index[n]=i;});return{headers,index,defectNames,dataStart:4};
 }
 function readReports_(sh,user,archived){
-  if(!sh||sh.getLastRow()<2)return[];
-  const schema=reportSchema_(sh),ix=schema.index,values=sh.getDataRange().getValues(),out=[];
-  for(let i=1;i<values.length;i++){
-    const r=values[i];
-    if(!r[ix['شناسه گزارش']])continue;
-    if(!archived&&r[ix['زمان حذف']])continue;
-    const defects={};
-    schema.defectNames.forEach(name=>{defects[name]=Math.max(0,Number(r[ix[name]])||0);});
-    const inspectedCount=Number(r[ix['تعداد بازرسی‌شده']])||0;
-    const total=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0);
-    const percentage=inspectedCount?total/inspectedCount*100:0;
-    const operators={
-      'کلینج اول':r[ix['کلینج اول - کد']],
-      'کلینج دوم':r[ix['کلینج دوم - کد']],
-      'ناخنی':r[ix['ناخنی - کد']],
-      'تست نشتی خشک/اتک - اپراتور ۱':r[ix['تست نشتی خشک/اتک - اپراتور ۱ - کد']],
-      'تست نشتی خشک/اتک - اپراتور ۲':r[ix['تست نشتی خشک/اتک - اپراتور ۲ - کد']],
-      'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[ix['تست نشتی غوطه‌وری - اپراتور ۱ - کد']],
-      'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[ix['تست نشتی غوطه‌وری - اپراتور ۲ - کد']]
-    };
-    out.push({
-      id:r[ix['شناسه گزارش']],owner:r[ix['کاربر ثبت‌کننده']],
-      inspectorCode:r[ix['کد بازرس']],inspectorName:r[ix['نام بازرس']],
-      date:r[ix['تاریخ شمسی']],dateISO:r[ix['تاریخ میلادی ISO']],
-      shift:r[ix['شیفت کاری']],line:r[ix['خط بازرسی']],
-      customer:r[ix['نام مشتری']],product:r[ix['نام محصول']],
-      operators,inspectedCount,defects,total,percentage,
-      createdAt:r[ix['زمان ثبت']],deletedAt:r[ix['زمان حذف']]
-    });
-  }
-  return out;
+ if(!sh||sh.getLastRow()<4)return[];const schema=reportSchema_(sh),ix=schema.index,values=sh.getDataRange().getValues(),out=[];
+ for(let i=schema.dataStart-1;i<values.length;i++){const r=values[i];if(!r[ix['شناسه گزارش']])continue;if(!archived&&r[ix['زمان حذف']])continue;
+ const defects={};schema.defectNames.forEach(n=>defects[n]=Math.max(0,Number(r[ix[n]])||0));const inspectedCount=Number(r[ix['تعداد بازرسی‌شده']])||0,total=Object.values(defects).reduce((a,b)=>a+(Number(b)||0),0),percentage=inspectedCount?total/inspectedCount*100:0;
+ const operators={'کلینج اول':r[ix['کلینج اول - کد']],'کلینج دوم':r[ix['کلینج دوم - کد']],'ناخنی':r[ix['ناخنی - کد']],'تست نشتی خشک/اتک - اپراتور ۱':r[ix['تست نشتی خشک/اتک - اپراتور ۱ - کد']],'تست نشتی خشک/اتک - اپراتور ۲':r[ix['تست نشتی خشک/اتک - اپراتور ۲ - کد']],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[ix['تست نشتی غوطه‌وری - اپراتور ۱ - کد']],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[ix['تست نشتی غوطه‌وری - اپراتور ۲ - کد']]};
+ out.push({id:r[ix['شناسه گزارش']],owner:r[ix['کاربر ثبت‌کننده']],inspectorCode:r[ix['کد بازرس']],inspectorName:r[ix['نام بازرس']],date:r[ix['تاریخ شمسی']],dateISO:r[ix['تاریخ میلادی ISO']],shift:r[ix['شیفت کاری']],line:r[ix['خط بازرسی']],customer:r[ix['نام مشتری']],product:r[ix['نام محصول']],operators,inspectedCount,defects,total,percentage,createdAt:r[ix['زمان ثبت']],deletedAt:r[ix['زمان حذف']]});
+ }return out;
 }
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
 function saveSession_(token,user){const props=PropertiesService.getScriptProperties(),now=Date.now(),all=props.getProperties();Object.keys(all).forEach(function(k){if(k.indexOf('sess_')===0){try{const x=JSON.parse(all[k]);if(!x.expiresAt||x.expiresAt<=now)props.deleteProperty(k);}catch(e){props.deleteProperty(k);}}});props.setProperty('sess_'+token,JSON.stringify({user:user,expiresAt:now+CFG.SESSION_SECONDS*1000}));}
