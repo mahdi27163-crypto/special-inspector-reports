@@ -385,7 +385,7 @@ function migrateLegacyDefectName(){
       const values=sh.getRange(2,1,sh.getLastRow()-1,21).getValues();
       values.forEach((row,index)=>{
         if(!row[0])return;checked++;
-        let parsed={};try{parsed=JSON.parse(row[18]||'{}')}catch(e){}
+        let parsed={};if(row[18]){try{parsed=JSON.parse(row[18])}catch(e){throw new Error('ساختار اطلاعات عیوب در برگه «'+name+'» و ردیف '+(index+2)+' معتبر نیست؛ برای جلوگیری از حذف اطلاعات، عملیات متوقف شد.');}}
         const hadLegacy=Object.prototype.hasOwnProperty.call(parsed,'دفرگی');
         const defects=normalizeDefects_(parsed);
         const total=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0);
@@ -398,7 +398,9 @@ function migrateLegacyDefectName(){
       });
     });
     syncRegisterView_();
-    return {checked,migrated,message:'عنوان دفرگی با دفرمگی ادغام شد و جمع عیوب و درصد همه سوابق دوباره محاسبه شد.'};
+    const result={checked,migrated,message:'عنوان دفرگی با دفرمگی ادغام شد و جمع عیوب و درصد همه سوابق دوباره محاسبه شد.'};
+    Logger.log(JSON.stringify(result));
+    return result;
   }finally{lock.releaseLock();}
 }
 function readReports_(sh,user,archived){if(!sh||sh.getLastRow()<2)return[];const v=sh.getDataRange().getValues(),out=[];for(let i=1;i<v.length;i++){const r=v[i];if(!r[0])continue;if(!archived&&r[23])continue;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}defects=normalizeDefects_(defects);const inspectedCount=Number(r[17])||0,total=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0),percentage=inspectedCount?total/inspectedCount*100:0;out.push({id:r[0],owner:r[1],inspectorCode:r[2],inspectorName:r[3],date:r[4],dateISO:r[5],shift:r[6],line:r[7],customer:r[8],product:r[9],operators:{'کلینج اول':r[10],'کلینج دوم':r[11],'ناخنی':r[12],'تست نشتی خشک/اتک - اپراتور ۱':r[13],'تست نشتی خشک/اتک - اپراتور ۲':r[14],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[15],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[16]},inspectedCount,defects,total,percentage,createdAt:r[21],deletedAt:r[23]});}return out;}
