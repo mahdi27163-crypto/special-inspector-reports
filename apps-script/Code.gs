@@ -398,7 +398,8 @@ function formatReportLayout_(sh){
   schema.defectNames.forEach(()=>{sh.setColumnWidth(c,92);c++;});
   if(ix['جمع کل عیوب']!==undefined)sh.setColumnWidth(ix['جمع کل عیوب']+1,100);
   if(ix['درصد عیوب']!==undefined)sh.setColumnWidth(ix['درصد عیوب']+1,95);
-  if(n>c)sh.hideColumns(c+1,n-c);
+  const firstSystemCol=ix['شناسه گزارش']!==undefined?ix['شناسه گزارش']+1:0;
+  if(firstSystemCol>0&&n>=firstSystemCol)sh.hideColumns(firstSystemCol,n-firstSystemCol+1);
   if(last>=4){
     ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(name=>{
       if(ix[name]!==undefined)sh.getRange(4,ix[name]+1,last-3,1).setNumberFormat('#,##0');
@@ -420,13 +421,16 @@ function ensureOneReportSchema_(sh,baseNames){
  sh.setFrozenRows(0);sh.getDataRange().breakApart();sh.clear();const n=headers.length,top=new Array(n).fill(''),mid=new Array(n).fill(''),low=new Array(n).fill('');
  ['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'].forEach((x,i)=>top[i]=x);
  let c=9;[['کلینج اول',1],['کلینج دوم',1],['ناخنی',1],['تست نشتی خشک/اتک',2],['تست نشتی غوطه‌وری در آب',2]].forEach(([name,count])=>{top[c]=name;for(let k=0;k<count;k++){if(count===2)mid[c+k*2]='اپراتور '+(k+1);else mid[c]='اپراتور';low[c+k*2]='کد';low[c+k*2+1]='نام';}c+=count*2;});
+ const operatorEnd=c;
  if(names.length){top[c]='اطلاعات عیوب';names.forEach((x,k)=>{mid[c+k]=x;low[c+k]='تعداد';});c+=names.length;}
- top[c]='جمع کل عیوب';top[c+1]='درصد عیوب';const visibleEnd=c+2;REPORT_SYSTEM_HEADERS.forEach((x,k)=>low[visibleEnd+k]=x);
+ const totalCol=c,percentCol=c+1,systemStart=c+2;
+ top[totalCol]='جمع کل عیوب';top[percentCol]='درصد عیوب';REPORT_SYSTEM_HEADERS.forEach((x,k)=>low[systemStart+k]=x);
  sh.getRange(1,1,3,n).setValues([top,mid,low]);
  for(let k=1;k<=9;k++)sh.getRange(1,k,3,1).merge();
- c=10;[1,1,1,2,2].forEach(count=>{sh.getRange(1,c,1,count*2).merge();if(count===2){sh.getRange(2,c,1,2).merge();sh.getRange(2,c+2,1,2).merge();}else{sh.getRange(2,c,1,2).merge();}c+=count*2;});
- if(names.length)sh.getRange(1,c,1,names.length).merge();sh.getRange(1,visibleEnd-1,3,1).merge();sh.getRange(1,visibleEnd,3,1).merge();
- if(n>visibleEnd)sh.hideColumns(visibleEnd+1,n-visibleEnd);
+ let mergeCol=10;[1,1,1,2,2].forEach(count=>{sh.getRange(1,mergeCol,1,count*2).merge();if(count===2){sh.getRange(2,mergeCol,1,2).merge();sh.getRange(2,mergeCol+2,1,2).merge();}else{sh.getRange(2,mergeCol,1,2).merge();}mergeCol+=count*2;});
+ if(names.length)sh.getRange(1,operatorEnd+1,1,names.length).merge();
+ sh.getRange(1,totalCol+1,3,1).merge();sh.getRange(1,percentCol+1,3,1).merge();
+ if(n>systemStart)sh.hideColumns(systemStart+1,n-systemStart);
  sh.setFrozenRows(3);sh.setRightToLeft(true);sh.setRowHeights(1,3,30);sh.getRange(1,1,3,n).setFontWeight('bold').setWrap(true).setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#d9eaf7');
  if(rows.length)sh.getRange(4,1,rows.length,n).setValues(rows);
 }
