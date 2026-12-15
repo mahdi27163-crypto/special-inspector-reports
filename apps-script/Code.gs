@@ -68,11 +68,11 @@ function syncRegisterView_(){
   const totalColumns=mainHeaders.length+operatorStages.length*2+allDefects.length+tailHeaders.length;
   const operatorNames={};(base.operators||[]).forEach(x=>operatorNames[String(x.code).trim()]=x.title);
   const rows=[];let serial=0;
-  raw.slice(1).forEach((r,index)=>{if(!r[0]||r[23])return;serial++;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}
+  raw.slice(1).forEach((r,index)=>{if(!r[0]||r[23])return;serial++;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}defects=normalizeDefects_(defects);const defectTotal=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0),inspectedCount=Number(r[17])||0,defectPercentage=inspectedCount?defectTotal/inspectedCount*100:0;
     const jalaliDate=String(rawDisplay[index+1][4]||'').trim()||isoToJalaliString_(r[5],r[4]);
     const row=[serial,jalaliDate,r[2]||'',r[3]||'',r[6]||'',r[7]||'',r[8]||'',r[9]||'',r[17]||''];
     for(let i=10;i<=16;i++){const opCode=String(r[i]??'').trim();row.push(opCode,operatorNames[opCode]||'');}
-    allDefects.forEach(k=>row.push(Number(defects[k])||0));row.push(Number(r[19])||0,Number(r[20])||0);rows.push(row);
+    allDefects.forEach(k=>row.push(Number(defects[k])||0));row.push(defectTotal,defectPercentage);rows.push(row);
   });
 
   // Ensure the sheet has enough physical dimensions before rebuilding the grouped headers.
@@ -190,7 +190,7 @@ function saveReport(token,d){
   const inspectorName=old?String(old[3]||''):(ins?String(ins.title||''):'');
   if(!inspectorName)throw new Error('کد بازرس متصل به حساب در اطلاعات پایه وجود ندارد؛ اطلاعات پایه یا تنظیم حساب کاربری را بررسی کنید.');
 
-const defs={};let oldDefs={};if(old){try{oldDefs=JSON.parse(old[18]||'{}')}catch(e){}}Object.keys(oldDefs).forEach(k=>defs[k]=Math.max(0,Number(oldDefs[k])||0));(base.defects||[]).forEach(x=>{defs[x.title]=Math.max(0,Number((d.defects||{})[x.title])||0);});Object.keys(d.defects||{}).forEach(k=>{if(!(base.defects||[]).some(x=>x.title===k)&&!Object.prototype.hasOwnProperty.call(oldDefs,k))throw new Error('نوع عیب «'+k+'» در اطلاعات پایه فعال نیست.');defs[k]=Math.max(0,Number(d.defects[k])||0);});const total=Object.values(defs).reduce((a,b)=>a+b,0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};const operatorStages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];const operatorCodes=(base.operators||[]).map(x=>String(x.code||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));operatorStages.forEach(stage=>{const code=String(ops[stage]||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(code&&!operatorCodes.includes(code))throw new Error('کد اپراتور «'+code+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});const row=[id,old?old[1]:user.username,code,inspectorName,String(d.date),jalaliToIso_(d.date),String(d.shift||''),String(d.line||''),String(d.customer||''),String(d.product||''),String(ops['کلینج اول']||''),String(ops['کلینج دوم']||''),String(ops['ناخنی']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''),inspected,JSON.stringify(defs),total,pct,old?old[21]:new Date(),new Date(),''];if(at)sh.getRange(at,1,1,RH.length).setValues([row]);else sh.appendRow(row);syncRegisterView_();return{id,total,percentage:pct};}
+const defs={};let rawOldDefs={};if(old){try{rawOldDefs=JSON.parse(old[18]||'{}')}catch(e){}}const oldDefs=normalizeDefects_(rawOldDefs),incomingDefs=normalizeDefects_(d.defects||{});Object.keys(oldDefs).forEach(k=>defs[k]=Math.max(0,Number(oldDefs[k])||0));(base.defects||[]).forEach(x=>{defs[x.title]=Math.max(0,Number(incomingDefs[x.title])||0);});Object.keys(incomingDefs).forEach(k=>{if(!(base.defects||[]).some(x=>x.title===k)&&!Object.prototype.hasOwnProperty.call(oldDefs,k))throw new Error('نوع عیب «'+k+'» در اطلاعات پایه فعال نیست.');defs[k]=Math.max(0,Number(incomingDefs[k])||0);});const total=Object.values(defs).reduce((a,b)=>a+b,0),inspected=Math.max(0,Number(d.inspectedCount)||0),pct=inspected?total/inspected*100:0,ops=d.operators||{};const operatorStages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲','تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲'];const operatorCodes=(base.operators||[]).map(x=>String(x.code||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));operatorStages.forEach(stage=>{const code=String(ops[stage]||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(code&&!operatorCodes.includes(code))throw new Error('کد اپراتور «'+code+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});const row=[id,old?old[1]:user.username,code,inspectorName,String(d.date),jalaliToIso_(d.date),String(d.shift||''),String(d.line||''),String(d.customer||''),String(d.product||''),String(ops['کلینج اول']||''),String(ops['کلینج دوم']||''),String(ops['ناخنی']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۱']||''),String(ops['تست نشتی خشک/اتک - اپراتور ۲']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۱']||''),String(ops['تست نشتی غوطه‌وری در آب - اپراتور ۲']||''),inspected,JSON.stringify(defs),total,pct,old?old[21]:new Date(),new Date(),''];if(at)sh.getRange(at,1,1,RH.length).setValues([row]);else sh.appendRow(row);syncRegisterView_();return{id,total,percentage:pct};}
 function deleteReport(token,id){
   const user=session_(token),ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.REPORTS),ar=ss.getSheetByName(CFG.ARCHIVE);
   if(!sh||!ar)throw new Error('برگه ثبت یا بایگانی پیدا نشد.');
@@ -366,7 +366,42 @@ function editInspectorUser(token,oldUsername,newUsername,displayName,inspectorCo
 }
 function deleteInspectorUser(token,username){if(session_(token).role!=='admin')throw new Error('دسترسی مدیر لازم است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS),v=sh.getDataRange().getValues();for(let i=1;i<v.length;i++)if(String(v[i][0])===String(username)){if(normalizeRole_(v[i][2])==='admin')throw new Error('حساب مدیر قابل حذف نیست.');sh.deleteRow(i+1);return true;}throw new Error('کاربر پیدا نشد.');}
 function readBase_(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('برگه اطلاعات پایه وجود ندارد.');const v=sh.getDataRange().getDisplayValues(),out={shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]};for(let r=1;r<v.length;r++){const x=v[r],row=r+1;if(x[0])out.shifts.push({title:x[0],row});if(x[1]&&x[2])out.inspectors.push({code:x[1],title:x[2],row});if(x[3]&&x[4])out.operators.push({code:x[3],title:x[4],row});if(x[5])out.defects.push({title:x[5],row});if(x[6])out.customers.push({title:x[6],row});if(x[7])out.products.push({title:x[7],row});}return out;}
-function readReports_(sh,user,archived){if(!sh||sh.getLastRow()<2)return[];const v=sh.getDataRange().getValues(),out=[];for(let i=1;i<v.length;i++){const r=v[i];if(!r[0])continue;if(!archived&&r[23])continue;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}out.push({id:r[0],owner:r[1],inspectorCode:r[2],inspectorName:r[3],date:r[4],dateISO:r[5],shift:r[6],line:r[7],customer:r[8],product:r[9],operators:{'کلینج اول':r[10],'کلینج دوم':r[11],'ناخنی':r[12],'تست نشتی خشک/اتک - اپراتور ۱':r[13],'تست نشتی خشک/اتک - اپراتور ۲':r[14],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[15],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[16]},inspectedCount:r[17],defects,total:r[19],percentage:r[20],createdAt:r[21],deletedAt:r[23]});}return out;}
+function normalizeDefects_(input){
+  const defects=(input&&typeof input==='object'&&!Array.isArray(input))?{...input}:{};
+  const hasLegacy=Object.prototype.hasOwnProperty.call(defects,'دفرگی');
+  const legacy=Math.max(0,Number(defects['دفرگی'])||0);
+  if(hasLegacy||Object.prototype.hasOwnProperty.call(defects,'دفرمگی'))defects['دفرمگی']=Math.max(0,Number(defects['دفرمگی'])||0)+legacy;
+  delete defects['دفرگی'];
+  Object.keys(defects).forEach(key=>{const value=Number(defects[key]);defects[key]=Number.isFinite(value)?Math.max(0,value):0;});
+  return defects;
+}
+function migrateLegacyDefectName(){
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
+  try{
+    const ss=SpreadsheetApp.getActive();let migrated=0,checked=0;
+    [CFG.REPORTS,CFG.ARCHIVE].forEach(name=>{
+      const sh=ss.getSheetByName(name);if(!sh||sh.getLastRow()<2)return;
+      const values=sh.getRange(2,1,sh.getLastRow()-1,21).getValues();
+      values.forEach((row,index)=>{
+        if(!row[0])return;checked++;
+        let parsed={};try{parsed=JSON.parse(row[18]||'{}')}catch(e){}
+        const hadLegacy=Object.prototype.hasOwnProperty.call(parsed,'دفرگی');
+        const defects=normalizeDefects_(parsed);
+        const total=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0);
+        const inspected=Math.max(0,Number(row[17])||0),percentage=inspected?total/inspected*100:0;
+        const serialized=JSON.stringify(defects);
+        if(hadLegacy||String(row[18]||'{}')!==serialized||Number(row[19])!==total||Number(row[20])!==percentage){
+          sh.getRange(index+2,19,1,3).setValues([[serialized,total,percentage]]);
+          if(hadLegacy)migrated++;
+        }
+      });
+    });
+    syncRegisterView_();
+    return {checked,migrated,message:'عنوان دفرگی با دفرمگی ادغام شد و جمع عیوب و درصد همه سوابق دوباره محاسبه شد.'};
+  }finally{lock.releaseLock();}
+}
+function readReports_(sh,user,archived){if(!sh||sh.getLastRow()<2)return[];const v=sh.getDataRange().getValues(),out=[];for(let i=1;i<v.length;i++){const r=v[i];if(!r[0])continue;if(!archived&&r[23])continue;let defects={};try{defects=JSON.parse(r[18]||'{}')}catch(e){}defects=normalizeDefects_(defects);const inspectedCount=Number(r[17])||0,total=Object.values(defects).reduce((sum,value)=>sum+(Number(value)||0),0),percentage=inspectedCount?total/inspectedCount*100:0;out.push({id:r[0],owner:r[1],inspectorCode:r[2],inspectorName:r[3],date:r[4],dateISO:r[5],shift:r[6],line:r[7],customer:r[8],product:r[9],operators:{'کلینج اول':r[10],'کلینج دوم':r[11],'ناخنی':r[12],'تست نشتی خشک/اتک - اپراتور ۱':r[13],'تست نشتی خشک/اتک - اپراتور ۲':r[14],'تست نشتی غوطه‌وری در آب - اپراتور ۱':r[15],'تست نشتی غوطه‌وری در آب - اپراتور ۲':r[16]},inspectedCount,defects,total,percentage,createdAt:r[21],deletedAt:r[23]});}return out;}
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
 function saveSession_(token,user){const props=PropertiesService.getScriptProperties(),now=Date.now(),all=props.getProperties();Object.keys(all).forEach(function(k){if(k.indexOf('sess_')===0){try{const x=JSON.parse(all[k]);if(!x.expiresAt||x.expiresAt<=now)props.deleteProperty(k);}catch(e){props.deleteProperty(k);}}});props.setProperty('sess_'+token,JSON.stringify({user:user,expiresAt:now+CFG.SESSION_SECONDS*1000}));}
 function session_(token){if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');const props=PropertiesService.getScriptProperties(),key='sess_'+token;let raw=props.getProperty(key),record=null;if(raw){try{record=JSON.parse(raw);}catch(e){props.deleteProperty(key);throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}else{const legacy=CacheService.getScriptCache().get(key);if(legacy){try{record={user:JSON.parse(legacy),expiresAt:Date.now()+CFG.SESSION_SECONDS*1000};}catch(e){throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}}if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');}let user=record.user;const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!users)throw new Error('برگه کاربران پیدا نشد.');const rows=users.getDataRange().getValues();let current=null;for(let i=1;i<rows.length;i++){if(String(rows[i][0]).trim()===String(user.username).trim()){current=rows[i];break;}}if(!current||!isUserActive_(current[5])){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');}user.role=normalizeRole_(current[2]);user.displayName=String(current[1]||user.username);user.inspectorCode=String(current[6]||'');props.setProperty(key,JSON.stringify({user:user,expiresAt:Date.now()+CFG.SESSION_SECONDS*1000}));return user;}
