@@ -369,9 +369,13 @@ function repairVisiblePercentColumn_(sh){
   const scanWidth=Math.max(sh.getLastColumn(),60);
   const row1=sh.getRange(1,1,1,scanWidth).getDisplayValues()[0].map(v=>String(v||'').trim());
   const totalIndex=row1.indexOf('جمع کل عیوب');
-  if(totalIndex<0)throw new Error('عنوان «جمع کل عیوب» در ردیف اول برگه '+sh.getName()+' پیدا نشد؛ برای جلوگیری از جابه‌جایی اطلاعات، ترمیم متوقف شد.');
+  if(totalIndex<0)throw new Error('عنوان «جمع کل عیوب» در ردیف اول برگه '+sh.getName()+' پیدا نشد؛ ترمیم متوقف شد.');
   const totalCol=totalIndex+1,percentCol=totalCol+1;
   if(sh.getMaxColumns()<percentCol)sh.insertColumnsAfter(sh.getMaxColumns(),percentCol-sh.getMaxColumns());
+  const existing=sh.getRange(1,percentCol,3,1).getDisplayValues().flat().map(x=>String(x||'').trim());
+  if(existing.some(x=>REPORT_SYSTEM_HEADERS.includes(x))){
+    sh.insertColumnBefore(percentCol);
+  }
   const percentRange=sh.getRange(1,percentCol,3,1);
   percentRange.breakApart();percentRange.merge();
   percentRange.setValue('درصد عیوب').setFontFamily('Arial').setFontSize(11).setFontWeight('bold')
@@ -453,9 +457,14 @@ function ensureOneReportSchema_(sh,baseNames){
   const totalHeaderCorrect=sh.getRange(1,expectedTotalCol).getDisplayValue()==='جمع کل عیوب';
   const layoutCorrect=same&&totalHeaderCorrect&&sh.getRange(1,expectedPercentCol).getDisplayValue()==='درصد عیوب';
  if(layoutCorrect)return;
- // اگر فقط عنوان درصد جا افتاده باشد، ستون مجاور جمع عیوب را ترمیم کن؛
- // بدون بازسازی کل شیت و بدون جابه‌جایی اطلاعات قبلی.
+ // ستون درصد باید واقعاً پیش از ستون‌های سیستمی درج شود؛
+ // اگر ستون بعدی داده دارد، آن را جابه‌جا می‌کنیم تا هیچ شناسه‌ای بازنویسی نشود.
  if(same&&totalHeaderCorrect){
+   const candidate=sh.getRange(1,expectedPercentCol,3,1).getDisplayValues().flat().map(x=>String(x||'').trim());
+   const lastRow=sh.getLastRow();
+   const hasData=lastRow>=4&&sh.getRange(4,expectedPercentCol,lastRow-3,1).getValues().some(r=>r[0]!==''&&r[0]!==null);
+   const hasSystemHeader=candidate.some(x=>REPORT_SYSTEM_HEADERS.includes(x));
+   if(hasData||hasSystemHeader) sh.insertColumnBefore(expectedPercentCol);
    const percentHeader=sh.getRange(1,expectedPercentCol,3,1);
    percentHeader.breakApart();
    percentHeader.merge();
