@@ -103,7 +103,6 @@ function getAppDataV2_20261207(token){
   const user=session_(token);
   const ss=SpreadsheetApp.getActive();
   if(!ss)throw new Error('به فایل Google Sheets متصل نشد؛ پروژه را از داخل همان فایل شیت باز کنید.');
-  ensureReportSchemas_();
   const base=readBase_();
   const reports=readReports_(ss.getSheetByName(CFG.REPORTS),user,false);
   const archived=user.role==='admin'?readReports_(ss.getSheetByName(CFG.ARCHIVE),user,true):[];
@@ -137,12 +136,13 @@ function clientSafeReport_(r){
   return out;
 }
 function saveReport(token,d){
-  const user=session_(token),ss=SpreadsheetApp.getActive();ensureReportSchemas_();
-  const sh=ss.getSheetByName(CFG.REPORTS),schema=reportSchema_(sh),ix=schema.index;
+  const user=session_(token),ss=SpreadsheetApp.getActive();
+  const sh=ss.getSheetByName(CFG.REPORTS);
   if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');
+  const schema=reportSchema_(sh),ix=schema.index;
   if(!d||!/^[0-9]{4}\/[0-9]{2}\/[0-9]{2}$/.test(String(d.date||'')))throw new Error('تاریخ شمسی معتبر را از تقویم انتخاب کنید.');
-  const requestedId=String(d.id||'').trim(),v=sh.getDataRange().getValues();let at=0,old=null;
-  if(requestedId){for(let i=3;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===requestedId){at=i+1;old=v[i];break;}}
+  const requestedId=String(d.id||'').trim();let at=0,old=null;
+  if(requestedId){const idCol=ix['شناسه گزارش']+1,lastRow=sh.getLastRow();if(idCol<1)throw new Error('ستون شناسه گزارش در ساختار شیت پیدا نشد.');if(lastRow>=schema.dataStart){const ids=sh.getRange(schema.dataStart,idCol,lastRow-schema.dataStart+1,1).getDisplayValues();for(let i=0;i<ids.length;i++)if(String(ids[i][0])===requestedId){at=schema.dataStart+i;old=sh.getRange(at,1,1,schema.headers.length).getValues()[0];break;}}}
   if(requestedId&&!old)throw new Error('گزارشی با این شناسه پیدا نشد؛ برای جلوگیری از ثبت تکراری، ویرایش انجام نشد.');
   if(user.role==='admin'&&!old)throw new Error('مدیر سامانه اجازه ثبت گزارش جدید ندارد؛ فقط می‌تواند سوابق موجود را مشاهده یا ویرایش کند.');
   const oldValue=name=>old?old[ix[name]]:'',id=old?String(oldValue('شناسه گزارش')):String(Utilities.getUuid());
@@ -175,9 +175,15 @@ function saveReport(token,d){
   });
   put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
   put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');put('اپراتورها (JSON)',JSON.stringify(ops));
-  if(at)sh.getRange(at,1,1,row.length).setValues([row]);else sh.appendRow(row);
-  // پس از هر ثبت یا ویرایش، قالب استاندارد را دوباره روی کل برگه اعمال کن؛ appendRow ممکن است Arial را به ردیف جدید منتقل کند.
-  formatReportLayout_(sh);
+  let targetRow=at;
+  if(at)sh.getRange(at,1,1,row.length).setValues([row]);else{sh.appendRow(row);targetRow=sh.getLastRow();}
+  // فقط ردیف جاری قالب‌بندی می‌شود؛ کل سوابق در هر ذخیره دوباره پردازش نمی‌شوند.
+  const saved=sh.getRange(targetRow,1,1,row.length);
+  saved.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  sh.setRowHeight(targetRow,28);
+  ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(name=>{if(ix[name]!==undefined)sh.getRange(targetRow,ix[name]+1).setNumberFormat('#,##0');});
+  if(ix['درصد عیوب']!==undefined)sh.getRange(targetRow,ix['درصد عیوب']+1).setNumberFormat('0.00%');
+  if(ix['تاریخ شمسی']!==undefined)sh.getRange(targetRow,ix['تاریخ شمسی']+1).setNumberFormat('@');
   return{id,total,percentage:pct*100};
 }
 function deleteReport(token,id){
