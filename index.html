@@ -408,9 +408,8 @@ function exportExcel(){
 function exportCSV(){
  const x=exportRowsForDownload();if(!x)return;
  const {rows,defs,lead,operatorCounts,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
- const head=[...lead];
+ const head=[...lead,...defs,'جمع کل عیوب','درصد عیوب'];
  stages.forEach((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>head.push(stage+' - اپراتور '+(j+1)+' - کد',stage+' - اپراتور '+(j+1)+' - نام')));
- head.push(...defs,'جمع کل عیوب','درصد عیوب');
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[head.map(quote).join(',')];
  rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(k=>c.push(defectValue(r.defects,k)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');c.push(...operatorCells(r));lines.push(c.map(quote).join(','));});
  const t=['جمع کل','','','','','','','',''+inspectedTotal];defectTotals.forEach(v=>t.push(v));t.push(allDefects,(totalPercent*100).toFixed(2)+'%');for(let i=0;i<operatorCounts.reduce((s,n)=>s+n*2,0);i++)t.push('');lines.push(t.map(quote).join(','));
