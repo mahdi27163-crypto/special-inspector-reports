@@ -466,6 +466,8 @@ function ensureOneReportSchema_(sh,baseNames){
    }
  });
  const headers=REPORT_MAIN_HEADERS.concat(operatorHeaders,names,['جمع کل عیوب','درصد عیوب'],REPORT_SYSTEM_HEADERS);
+ const alreadyCanonical=oldSchema&&oldSchema.canonical&&oldSchema.headers.length===headers.length&&headers.every((h,i)=>oldSchema.headers[i]===h);
+ if(alreadyCanonical)return;
  const rows=[];
  oldRows.forEach((old,rowNo)=>{
    if(oldSchema&&oldSchema.index['شناسه گزارش']!==undefined&&!old[oldSchema.index['شناسه گزارش']])return;
@@ -542,7 +544,7 @@ function reportSchema_(sh){
  const defectRange=merged.find(r=>String(r.getCell(1,1).getDisplayValue()).trim()==='اطلاعات عیوب');
  const defectStart=defectRange?defectRange.getColumn():0;
  const totalCol=row1.indexOf('جمع کل عیوب')+1,percentCol=row1.indexOf('درصد عیوب')+1;
- const operatorColumns={},headers=new Array(width).fill('');
+ const operatorColumns={},headers=new Array(width).fill('');let canonical=true;
  REPORT_MAIN_HEADERS.forEach((h,i)=>{headers[i]=h;});
  const index={};
  REPORT_MAIN_HEADERS.forEach((h,i)=>{index[h]=i;});
@@ -553,10 +555,11 @@ function reportSchema_(sh){
    const count=Math.floor(group.getNumColumns()/2);
    for(let n=1;n<=count;n++){
      const code=start-1+(n-1)*2,name=code+1;
+     if(row2[code]!=='اپراتور '+n||row3[code]!=='کد'||row3[name]!=='نام')canonical=false;
      const codeHeader=dynamicOperatorHeader_(stage,n,'کد'),nameHeader=dynamicOperatorHeader_(stage,n,'نام');
      headers[code]=codeHeader;headers[name]=nameHeader;
      index[codeHeader]=code;index[nameHeader]=name;
-     if(n===1){const legacy=stage==='تست نشتی غوطه‌وری در آب'?'تست نشتی غوطه‌وری - اپراتور ۱':stage;index[legacy+' - کد']=code;index[legacy+' - نام']=name;}
+     if(n===1){if(stage==='تست نشتی خشک/اتک'){index['تست نشتی خشک/اتک - اپراتور ۱ - کد']=code;index['تست نشتی خشک/اتک - اپراتور ۱ - نام']=name;}else if(stage==='تست نشتی غوطه‌وری در آب'){index['تست نشتی غوطه‌وری - اپراتور ۱ - کد']=code;index['تست نشتی غوطه‌وری - اپراتور ۱ - نام']=name;}else{index[stage+' - کد']=code;index[stage+' - نام']=name;}}
      if(n===2&&(stage==='تست نشتی خشک/اتک'||stage==='تست نشتی غوطه‌وری در آب')){
        const legacy=stage==='تست نشتی غوطه‌وری در آب'?'تست نشتی غوطه‌وری':'تست نشتی خشک/اتک';
        const numeral=stage==='تست نشتی غوطه‌وری در آب'?'۲':'۲';
@@ -582,7 +585,7 @@ function reportSchema_(sh){
  // سازگاری با نام‌های اصلی فیلدهای برنامه
  const aliases={'تاریخ شمسی':1,'کد بازرس':2,'نام بازرس':3,'شیفت کاری':4,'خط بازرسی':5,'نام مشتری':6,'نام محصول':7,'تعداد بازرسی‌شده':8};
  Object.keys(aliases).forEach(k=>index[k]=aliases[k]);
- return{headers,index,defectNames,dataStart:4,operatorColumns,defectStart,totalCol:totalCol||0,percentCol:percentCol||0};
+ return{headers,index,defectNames,dataStart:4,operatorColumns,defectStart,totalCol:totalCol||0,percentCol:percentCol||0,canonical};
 }
 function readReports_(sh,user,archived){
 function readReports_(sh,user,archived){
