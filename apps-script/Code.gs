@@ -601,11 +601,28 @@ function reportSchema_(sh){
      if(name){defectNames.push(name);headers[c]=name;index[name]=c;}
    }
  }
+ if(!defectRange||defectStart!==10||!totalCol||!percentCol||totalCol!==defectStart+defectNames.length||percentCol!==totalCol+1)canonical=false;
  if(totalCol){headers[totalCol-1]='جمع کل عیوب';index['جمع کل عیوب']=totalCol-1;}
  if(percentCol){headers[percentCol-1]='درصد عیوب';index['درصد عیوب']=percentCol-1;}
+ const allHeaderMerges=sh.getRange(1,1,3,width).getMergedRanges();
+ const hasMerge=(row,col,rowSpan,colSpan)=>allHeaderMerges.some(r=>r.getRow()===row&&r.getColumn()===col&&r.getNumRows()===rowSpan&&r.getNumColumns()===colSpan);
+ for(let c=1;c<=9;c++)if(!hasMerge(1,c,3,1))canonical=false;
+ if(defectRange&&!hasMerge(1,defectStart,1,defectNames.length))canonical=false;
+ if(totalCol&&!hasMerge(1,totalCol,3,1))canonical=false;
+ if(percentCol&&!hasMerge(1,percentCol,3,1))canonical=false;
+ reportStages_().forEach(stage=>{
+   const pairs=operatorColumns[stage]||[];
+   if(!pairs.length)canonical=false;
+   if(pairs.length){
+     const first=pairs[0].code+1,last=pairs[pairs.length-1].name+1;
+     const group=merged.find(r=>r.getColumn()===first&&r.getNumColumns()===last-first+1);
+     if(!group)canonical=false;
+     pairs.forEach((p,n)=>{if(!hasMerge(2,p.code+1,1,2))canonical=false;});
+   }
+ });
  for(let c=0;c<width;c++){const h=row3[c];if(REPORT_SYSTEM_HEADERS.includes(h)){headers[c]=h;index[h]=c;}}
  const aliases={'تاریخ شمسی':1,'کد بازرس':2,'نام بازرس':3,'شیفت کاری':4,'خط بازرسی':5,'نام مشتری':6,'نام محصول':7,'تعداد بازرسی‌شده':8};
- Object.keys(aliases).forEach(k=>index[k]=aliases[k]);
+ Object.keys(aliases).forEach(k=>index[k]=k==='تاریخ شمسی'?1:aliases[k]);
  return{headers,index,defectNames,dataStart:4,operatorColumns,defectStart,totalCol:totalCol||0,percentCol:percentCol||0,canonical};
 }
 
