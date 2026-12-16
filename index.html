@@ -413,7 +413,7 @@ function exportCSV(){
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[head.map(quote).join(',')];
  rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(k=>c.push(defectValue(r.defects,k)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');c.push(...operatorCells(r));lines.push(c.map(quote).join(','));});
  const t=['جمع کل','','','','','','','',''+inspectedTotal];defectTotals.forEach(v=>t.push(v));t.push(allDefects,(totalPercent*100).toFixed(2)+'%');for(let i=0;i<operatorCounts.reduce((s,n)=>s+n*2,0);i++)t.push('');lines.push(t.map(quote).join(','));
- const blob=new Blob(['\\ufeff'+lines.join('\\r\\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function updateLiveClocks(){
  const now=new Date(),tz='Asia/Tehran';
