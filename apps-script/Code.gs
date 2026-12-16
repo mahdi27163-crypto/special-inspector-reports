@@ -446,7 +446,7 @@ function ensureOneReportSchema_(sh,baseNames){
  const oldRows=sh.getLastRow()>=oldStart?sh.getRange(oldStart,1,sh.getLastRow()-oldStart+1,oldWidth).getValues():[];
  const names=[];
  (oldSchema?oldSchema.defectNames:oldHeaders).forEach(n=>{
-   if(n&&!REPORT_MAIN_HEADERS.includes(n)&&!REPORT_SYSTEM_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&!REPORT_CORE_HEADERS.includes(n)&&!/^ردیف$/.test(n)&&!/^اپراتور /.test(n)&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);
+   if(n&&n!=='تاریخ'&&!REPORT_MAIN_HEADERS.includes(n)&&!REPORT_SYSTEM_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&!REPORT_CORE_HEADERS.includes(n)&&!/^ردیف$/.test(n)&&!/^اپراتور /.test(n)&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);
  });
  (baseNames||[]).forEach(n=>{n=String(n||'').trim();if(n&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
  const stages=reportStages_(),counts={};stages.forEach((stage,i)=>counts[stage]=[1,1,1,2,2][i]);
@@ -598,7 +598,7 @@ function reportSchema_(sh){
  if(defectStart&&totalCol>defectStart){
    for(let c=defectStart-1;c<totalCol-1;c++){
      const name=row2[c]||row1[c]||'';
-     if(name){defectNames.push(name);headers[c]=name;index[name]=c;}
+     if(name&&name!=='تاریخ'&&!REPORT_MAIN_HEADERS.includes(name)&&!REPORT_TAIL_HEADERS.includes(name)&&!REPORT_SYSTEM_HEADERS.includes(name)&&!/^اپراتور /.test(name)){defectNames.push(name);headers[c]=name;index[name]=c;}
    }
  }
  if(!defectRange||defectStart!==10||!totalCol||!percentCol||totalCol!==defectStart+defectNames.length||percentCol!==totalCol+1)canonical=false;
