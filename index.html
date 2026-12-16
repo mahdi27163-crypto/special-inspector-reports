@@ -247,7 +247,7 @@ function groupedReportHead(lead,defs,tail){
   return row1+row2+row3;
 }
 function displayReportDate(value){if(value===null||value===undefined||value==='')return '';const s=String(value).trim();const m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);if(!m)return s;const y=Number(m[1]);if(y>=1200&&y<=1600)return `${m[1]}/${m[2]}/${m[3]}`;return isoToJalali(`${m[1]}-${m[2]}-${m[3]}`)||s;}
-function operatorNameByCode(code){const key=String(code??'').trim();const found=(data?.base?.operators||[]).find(x=>String(x.code??'').trim()===key);return found?found.title:'';} function renderRecords(){
+function operatorNameByCode(code){const key=normalizeInspectorCode(code);const found=(data?.base?.operators||[]).find(x=>normalizeInspectorCode(x.code)===key);return found?found.title:'';} function renderRecords(){
  if(!data)return;
  const q=val('recordSearch').trim().toLowerCase(),shift=val('recordShift'),from=val('recordFrom')||'',to=val('recordTo')||'',rows=(data.reports||[]).filter(r=>(!q||[displayReportDate(r.dateISO||r.date),r.inspectorName,r.inspectorCode,r.product,r.customer].join(' ').toLowerCase().includes(q))&&(!shift||r.shift===shift)&&(!from||String(r.dateISO)>=from)&&(!to||String(r.dateISO)<=to)),defs=allDefectNames();
  const admin=isAdminRole(data.user.role),lead=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'],tail=['جمع کل عیوب','درصد عیوب',...(admin?['عملیات']:[])],heads=[...lead,...stages.flatMap(()=>['کد','نام']),...defs,...tail];
