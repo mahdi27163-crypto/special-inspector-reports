@@ -98,10 +98,12 @@ function isUserActive_(value){return [true,1].includes(value)||['true','1','بل
 function listLoginUsers(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];return sh.getDataRange().getValues().slice(1).filter(r=>r[0]&&isUserActive_(r[5])).map(r=>({username:String(r[0]),displayName:String(r[1]||r[0])}));}
 function normalizeRole_(value){const r=String(value||'').trim().toLowerCase();return ['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(r)?'admin':'inspector';}
 function findUserRowByUsername_(sh,username){if(!sh)return null;const last=sh.getLastRow();if(last<2)return null;const cell=sh.getRange(2,1,last-1,1).createTextFinder(String(username||'').trim()).matchEntireCell(true).matchCase(true).findNext();return cell?sh.getRange(cell.getRow(),1,1,Math.max(7,sh.getLastColumn())).getValues()[0]:null;}
-function login(username,password){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('برگه کاربران پیدا نشد.');const u=findUserRowByUsername_(sh,username);const active=u&&isUserActive_(u[5]);if(!u||!active)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const role=normalizeRole_(u[2]);if(role==='inspector'&&!/^\d{4}$/.test(String(password||'')))throw new Error('رمز بازرس باید دقیقاً ۴ رقم عددی باشد.');if(hash_(password,u[3])!==String(u[4]).trim())throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||'')};saveSession_(token,obj);return{token,displayName:obj.displayName,role:obj.role};}
+function login(username,password){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('برگه کاربران پیدا نشد.');const u=findUserRowByUsername_(sh,username);const active=u&&isUserActive_(u[5]);if(!u||!active)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const role=normalizeRole_(u[2]);if(role==='inspector'&&!/^\d{4}$/.test(String(password||'')))throw new Error('رمز بازرس باید دقیقاً ۴ رقم عددی باشد.');if(hash_(password,u[3])!==String(u[4]).trim())throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||'')};saveSession_(token,obj);const appData=getAppDataForUser_(obj);return{token,displayName:obj.displayName,role:obj.role,appData:appData};}
 // Endpoint اختصاصی نسخه ۲؛ برای جلوگیری از تداخل احتمالی با تابع هم‌نام در فایل‌های قدیمی پروژه
 function getAppDataV2_20261207(token){
-  const user=session_(token);
+  return getAppDataForUser_(session_(token));
+}
+function getAppDataForUser_(user){
   const ss=SpreadsheetApp.getActive();
   if(!ss)throw new Error('به فایل Google Sheets متصل نشد؛ پروژه را از داخل همان فایل شیت باز کنید.');
   const base=readBase_();
@@ -177,16 +179,20 @@ function saveReport(token,d){
   put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
   put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');put('اپراتورها (JSON)',JSON.stringify(ops));
   let targetRow=at;
-  if(at)sh.getRange(at,1,1,row.length).setValues([row]);else{sh.appendRow(row);targetRow=sh.getLastRow();}
-  // فقط ردیف جاری قالب‌بندی می‌شود؛ کل سوابق در هر ذخیره دوباره پردازش نمی‌شوند.
-  const saved=sh.getRange(targetRow,1,1,row.length);
-  saved.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
-  sh.setRowHeight(targetRow,28);
-  // ستون‌های عددی پیوسته (تعداد بازرسی‌شده تا جمع کل عیوب) با یک درخواست قالب‌بندی می‌شوند.
-  const numericStart=ix['تعداد بازرسی‌شده'],numericEnd=ix['جمع کل عیوب'];
-  if(numericStart!==undefined&&numericEnd!==undefined&&numericEnd>=numericStart)sh.getRange(targetRow,numericStart+1,1,numericEnd-numericStart+1).setNumberFormat('#,##0');
-  if(ix['درصد عیوب']!==undefined)sh.getRange(targetRow,ix['درصد عیوب']+1).setNumberFormat('0.00%');
-  if(ix['تاریخ شمسی']!==undefined)sh.getRange(targetRow,ix['تاریخ شمسی']+1).setNumberFormat('@');
+  if(at){
+    // ویرایش فقط مقادیر ردیف موجود را تغییر می‌دهد؛ قالب‌بندی قبلی حفظ می‌شود.
+    sh.getRange(at,1,1,row.length).setValues([row]);
+  }else{
+    sh.appendRow(row);targetRow=sh.getLastRow();
+    // قالب ردیف جدید از ردیف قبلی کپی می‌شود تا قالب‌بندی با یک عملیات حفظ شود.
+    if(targetRow>schema.dataStart){
+      sh.getRange(targetRow-1,1,1,row.length).copyTo(
+        sh.getRange(targetRow,1,1,row.length),
+        SpreadsheetApp.CopyPasteType.PASTE_FORMAT,false
+      );
+    }
+    sh.setRowHeight(targetRow,28);
+  }
   return{id,total,percentage:pct*100};
 }
 function deleteReport(token,id){
