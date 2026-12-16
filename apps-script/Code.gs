@@ -528,13 +528,6 @@ function ensureOneReportSchema_(sh,baseNames){
  const existing=sh.getDataRange();existing.breakApart();sh.clear();
  sh.getRange(1,1,3,n).setValues([top,mid,low]);
  for(let k=1;k<=9;k++)sh.getRange(1,k,3,1).merge();
- col=10;
- stages.forEach(stage=>{
-   const count=counts[stage],span=count*2;
-   sh.getRange(1,col,1,span).merge();
-   for(let i=0;i<count;i++)sh.getRange(2,col+i*2,1,2).merge();
-   col+=span;
- });
  if(names.length)sh.getRange(1,defectStart+1,1,names.length).merge();
  sh.getRange(1,totalCol+1,3,1).merge();sh.getRange(1,percentCol+1,3,1).merge();
  col=operatorStart+1;
