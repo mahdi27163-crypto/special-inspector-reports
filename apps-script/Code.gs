@@ -98,20 +98,33 @@ function isUserActive_(value){return [true,1].includes(value)||['true','1','بل
 function listLoginUsers(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];return sh.getDataRange().getValues().slice(1).filter(r=>r[0]&&isUserActive_(r[5])).map(r=>({username:String(r[0]),displayName:String(r[1]||r[0])}));}
 function normalizeRole_(value){const r=String(value||'').trim().toLowerCase();return ['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(r)?'admin':'inspector';}
 function findUserRowByUsername_(sh,username){if(!sh)return null;const last=sh.getLastRow();if(last<2)return null;const cell=sh.getRange(2,1,last-1,1).createTextFinder(String(username||'').trim()).matchEntireCell(true).matchCase(true).findNext();return cell?sh.getRange(cell.getRow(),1,1,Math.max(7,sh.getLastColumn())).getValues()[0]:null;}
-function login(username,password){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('برگه کاربران پیدا نشد.');const u=findUserRowByUsername_(sh,username);const active=u&&isUserActive_(u[5]);if(!u||!active)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const role=normalizeRole_(u[2]);if(role==='inspector'&&!/^\d{4}$/.test(String(password||'')))throw new Error('رمز بازرس باید دقیقاً ۴ رقم عددی باشد.');if(hash_(password,u[3])!==String(u[4]).trim())throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||'')};saveSession_(token,obj);const appData=getAppDataForUser_(obj);return{token,displayName:obj.displayName,role:obj.role,appData:appData};}
+function login(username,password){
+  const started=Date.now(),timing={};let mark=Date.now();
+  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('برگه کاربران پیدا نشد.');
+  const u=findUserRowByUsername_(sh,username);timing.userLookupMs=Date.now()-mark;mark=Date.now();
+  const active=u&&isUserActive_(u[5]);if(!u||!active)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
+  const role=normalizeRole_(u[2]);if(role==='inspector'&&!/^\d{4}$/.test(String(password||'')))throw new Error('رمز بازرس باید دقیقاً ۴ رقم عددی باشد.');
+  if(hash_(password,u[3])!==String(u[4]).trim())throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
+  const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||'')};
+  saveSession_(token,obj);timing.sessionWriteMs=Date.now()-mark;mark=Date.now();
+  const appData=getAppDataForUser_(obj);timing.appDataMs=Date.now()-mark;
+  timing.serverTotalMs=Date.now()-started;appData._timing=timing;
+  return{token,displayName:obj.displayName,role:obj.role,appData:appData};
+}
 // Endpoint اختصاصی نسخه ۲؛ برای جلوگیری از تداخل احتمالی با تابع هم‌نام در فایل‌های قدیمی پروژه
 function getAppDataV2_20261207(token){
   return getAppDataForUser_(session_(token));
 }
 function getAppDataForUser_(user){
+  const started=Date.now(),timing={};let mark=Date.now();
   const ss=SpreadsheetApp.getActive();
   if(!ss)throw new Error('به فایل Google Sheets متصل نشد؛ پروژه را از داخل همان فایل شیت باز کنید.');
-  const base=readBase_();
-  const reports=readReports_(ss.getSheetByName(CFG.REPORTS),user,false);
-  const archived=user.role==='admin'?readReports_(ss.getSheetByName(CFG.ARCHIVE),user,true):[];
+  const base=readBase_();timing.baseReadMs=Date.now()-mark;mark=Date.now();
+  const reports=readReports_(ss.getSheetByName(CFG.REPORTS),user,false);timing.reportsReadMs=Date.now()-mark;mark=Date.now();
+  const archived=user.role==='admin'?readReports_(ss.getSheetByName(CFG.ARCHIVE),user,true):[];timing.archiveReadMs=Date.now()-mark;mark=Date.now();
   const safeReports=reports.map(clientSafeReport_);
   const safeArchived=archived.map(clientSafeReport_);
-  return {
+  const result={
     apiVersion:'2.20261207',
     user:{username:String(user.username),displayName:String(user.displayName||user.username),role:String(user.role||'inspector'),inspectorCode:String(user.inspectorCode||'')},
     base:base||{shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]},
@@ -119,6 +132,8 @@ function getAppDataForUser_(user){
     archived:safeArchived,
     stats:stats_(safeReports)
   };
+  timing.serializeMs=Date.now()-mark;timing.totalMs=Date.now()-started;result._timing=timing;
+  return result;
 }
 function clientSafeReport_(r){
   const out={};
@@ -139,10 +154,11 @@ function clientSafeReport_(r){
   return out;
 }
 function saveReport(token,d){
-  const user=session_(token),ss=SpreadsheetApp.getActive();
+  const _started=Date.now(),_timing={};let _mark=Date.now();
+  const user=session_(token),ss=SpreadsheetApp.getActive();_timing.sessionMs=Date.now()-_mark;_mark=Date.now();
   const sh=ss.getSheetByName(CFG.REPORTS);
   if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');
-  const schema=reportSchema_(sh),ix=schema.index;
+  const schema=reportSchema_(sh),ix=schema.index;_timing.schemaMs=Date.now()-_mark;_mark=Date.now();
   if(!d||!/^[0-9]{4}\/[0-9]{2}\/[0-9]{2}$/.test(String(d.date||'')))throw new Error('تاریخ شمسی معتبر را از تقویم انتخاب کنید.');
   const requestedId=String(d.id||'').trim();let at=0,old=null;
   if(requestedId){const idCol=ix['شناسه گزارش']+1,lastRow=sh.getLastRow();if(idCol<1)throw new Error('ستون شناسه گزارش در ساختار شیت پیدا نشد.');if(lastRow>=schema.dataStart){const ids=sh.getRange(schema.dataStart,idCol,lastRow-schema.dataStart+1,1).getDisplayValues();for(let i=0;i<ids.length;i++)if(String(ids[i][0])===requestedId){at=schema.dataStart+i;old=sh.getRange(at,1,1,schema.headers.length).getValues()[0];break;}}}
@@ -152,7 +168,7 @@ function saveReport(token,d){
   if(old){if(user.role!=='admin'&&String(oldValue('کاربر ثبت‌کننده'))!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(oldValue('زمان حذف'))throw new Error('این گزارش در بایگانی است.');}
   const code=old?String(oldValue('کد بازرس')||''):String(user.inspectorCode||'');
   if(!code)throw new Error('برای این حساب کاربری کد بازرس تعریف نشده است. از بخش مدیریت کاربران، حساب را به یک بازرس در اطلاعات پایه متصل کنید.');
-  const base=readBase_(),ins=(base.inspectors||[]).find(x=>String(x.code)===code);
+  const base=readBase_(),ins=(base.inspectors||[]).find(x=>String(x.code)===code);_timing.baseReadMs=Date.now()-_mark;_mark=Date.now();
   const inspectorName=old?String(oldValue('نام بازرس')||''):(ins?String(ins.title||''):'');
   if(!inspectorName)throw new Error('کد بازرس متصل به حساب در اطلاعات پایه وجود ندارد؛ اطلاعات پایه یا تنظیم حساب کاربری را بررسی کنید.');
   const oldDefs={};schema.defectNames.forEach(name=>oldDefs[name]=old?Math.max(0,Number(old[ix[name]])||0):0);
@@ -193,7 +209,8 @@ function saveReport(token,d){
     }
     sh.setRowHeight(targetRow,28);
   }
-  return{id,total,percentage:pct*100};
+  _timing.sheetWriteMs=Date.now()-_mark;_timing.serverTotalMs=Date.now()-_started;
+  return{id,total,percentage:pct*100,_timing};
 }
 function deleteReport(token,id){
   const user=session_(token),ss=SpreadsheetApp.getActive();ensureReportSchemas_();
