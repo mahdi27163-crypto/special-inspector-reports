@@ -444,11 +444,18 @@ function ensureOneReportSchema_(sh,baseNames){
  if(!oldSchema)oldHeaders.forEach((h,i)=>{if(h)oldIndex[h]=i;});
  const oldStart=oldSchema?oldSchema.dataStart:2;
  const oldRows=sh.getLastRow()>=oldStart?sh.getRange(oldStart,1,sh.getLastRow()-oldStart+1,oldWidth).getValues():[];
+ // ترتیب اطلاعات پایه، ترتیب مرجع انواع عیب در برنامه است.
+ // ابتدا ستون‌ها دقیقاً با همین ترتیب ساخته می‌شوند؛ انواع قدیمیِ خارج از فهرست
+ // نیز در انتها حفظ می‌شوند تا داده‌های تاریخی حذف نشوند.
  const names=[];
+ (baseNames||[]).forEach(n=>{
+   n=String(n||'').trim();
+   if(n&&n!=='تاریخ'&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);
+ });
  (oldSchema?oldSchema.defectNames:oldHeaders).forEach(n=>{
+   n=String(n||'').trim();
    if(n&&n!=='تاریخ'&&!REPORT_MAIN_HEADERS.includes(n)&&!REPORT_SYSTEM_HEADERS.includes(n)&&!REPORT_TAIL_HEADERS.includes(n)&&!REPORT_CORE_HEADERS.includes(n)&&!/^ردیف$/.test(n)&&!/^اپراتور /.test(n)&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);
  });
- (baseNames||[]).forEach(n=>{n=String(n||'').trim();if(n&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
  const stages=reportStages_(),counts={};stages.forEach((stage,i)=>counts[stage]=[1,1,1,2,2][i]);
  const oldOpsByRow={};
  oldRows.forEach((r,rowNo)=>{
