@@ -453,6 +453,16 @@ function ensureOneReportSchema_(sh,baseNames){
      if(!list.length&&oldSchema&&oldSchema.operatorColumns&&oldSchema.operatorColumns[stage]){
        list=oldSchema.operatorColumns[stage].map(p=>r[p.code]).filter(v=>v!==''&&v!==null);
      }
+     if(!list.length&&!oldSchema){
+       const legacyByStage={
+         'کلینج اول':['کلینج اول - کد'],
+         'کلینج دوم':['کلینج دوم - کد'],
+         'ناخنی':['ناخنی - کد'],
+         'تست نشتی خشک/اتک':['تست نشتی خشک/اتک - اپراتور ۱ - کد','تست نشتی خشک/اتک - اپراتور ۲ - کد'],
+         'تست نشتی غوطه‌وری در آب':['تست نشتی غوطه‌وری - اپراتور ۱ - کد','تست نشتی غوطه‌وری - اپراتور ۲ - کد']
+       };
+       list=(legacyByStage[stage]||[]).map(h=>oldIndex[h]!==undefined?r[oldIndex[h]]:'').filter(v=>v!==''&&v!==null);
+     }
      rowOps[stage]=list.map(v=>String(v||'').trim()).filter(Boolean);
      counts[stage]=Math.max(counts[stage],rowOps[stage].length);
    });
