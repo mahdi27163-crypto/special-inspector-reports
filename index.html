@@ -368,31 +368,52 @@ async function toggleUser(username,active){if(!confirm(active?'حساب کارب
 async function resetPassword(username){const p=prompt('رمز جدید بازرس را دقیقاً به‌صورت ۴ رقم عددی وارد کنید:');if(p===null)return;if(!/^\d{4}$/.test(p)){alert('رمز باید دقیقاً ۴ رقم عددی باشد.');return;}try{await call('resetUserPassword',token,username,p);alert('رمز عبور با موفقیت تغییر کرد.');}catch(e){alert(e.message);}}
 async function editUser(username){const u=users.find(x=>String(x.username)===String(username));if(!u||u.role==='admin')return;const newUsername=prompt('نام کاربری جدید:',u.username||'');if(newUsername===null)return;if(!newUsername.trim()){alert('نام کاربری نمی‌تواند خالی باشد.');return;}const name=prompt('نام نمایشی کاربر:',u.displayName||'');if(name===null)return;const code=prompt('کد بازرس مرتبط:',u.inspectorCode||'');if(code===null)return;try{await call('editInspectorUser',token,username,newUsername.trim(),name,code);await loadUsers();await loadLoginUsers();alert('اطلاعات کاربر و نام کاربری با موفقیت ویرایش شد. بازرس باید با نام کاربری جدید دوباره وارد شود.');}catch(e){alert(e.message);}}
 async function deleteUser(username){const u=users.find(x=>String(x.username)===String(username));if(!u||u.role==='admin')return;if(!confirm('حساب کاربری «'+username+'» حذف شود؟ سوابق ثبت‌شده این بازرس حذف نخواهد شد.'))return;try{await call('deleteInspectorUser',token,username);await loadUsers();await loadLoginUsers();alert('حساب کاربری حذف شد.');}catch(e){alert(e.message);}}
-function exportExcel(){
- if(!data)return;
+function exportRowsForDownload(){
+ if(!data)return null;
  const q=val('recordSearch').trim().toLowerCase(),shift=val('recordShift'),from=val('recordFrom')||'',to=val('recordTo')||'';
  const rows=(data.reports||[]).filter(r=>(!q||[displayReportDate(r.dateISO||r.date),r.inspectorName,r.inspectorCode,r.product,r.customer].join(' ').toLowerCase().includes(q))&&(!shift||r.shift===shift)&&(!from||String(r.dateISO)>=from)&&(!to||String(r.dateISO)<=to));
- const defs=allDefectNames(),lead=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'],tail=['جمع کل عیوب','درصد عیوب'],counts=stages.map(s=>Math.max(1,...rows.map(r=>operatorList(r,s).length)));
- const h1=lead.map(x=>'<th rowspan="3">'+esc(x)+'</th>').join()+(defs.length?'<th colspan="'+defs.length+'">اطلاعات عیوب</th>':'')+tail.map(x=>'<th rowspan="3">'+esc(x)+'</th>').join()+stages.map((s,i)=>'<th colspan="'+(counts[i]*2)+'">'+esc(s)+'</th>').join();
- const h2=defs.map(x=>'<th rowspan="2">'+esc(x)+'</th>').join()+stages.map((s,i)=>Array.from({length:counts[i]},(_,j)=>'<th colspan="2">اپراتور '+(j+1)+'</th>').join()).join('');
- const h3=stages.map((s,i)=>Array.from({length:counts[i]},()=>'<th>کد</th><th>نام</th>').join()).join(''),header='<tr>'+h1+'</tr><tr>'+h2+'</tr><tr>'+h3+'</tr>';
- const opCells=r=>stages.map((s,i)=>{const a=operatorList(r,s);return Array.from({length:counts[i]},(_,j)=>{const c=a[j]||'';return '<td>'+esc(c)+'</td><td>'+esc(c?operatorNameByCode(c):'')+'</td>';}).join('');}).join('');
- const body=rows.map((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(x=>c.push(defectValue(r.defects,x)));c.push(defectTotal(r.defects),num(r.inspectedCount)?defectTotal(r.defects)/num(r.inspectedCount):0);return '<tr>'+c.map((v,j)=>'<td class="'+(j===c.length-1?'percent':(j===0||j===8||j>=9?'num':''))+'">'+esc(v??'')+'</td>').join('')+opCells(r)+'</tr>';}).join('');
- const inspected=rows.reduce((a,r)=>a+num(r.inspectedCount),0),totals=defs.map(k=>rows.reduce((a,r)=>a+defectValue(r.defects,k),0)),all=rows.reduce((a,r)=>a+defectTotal(r.defects),0),pct=inspected?all/inspected:0;
- const total='<tr class="total-row"><td colspan="8">جمع کل :</td><td>'+esc(inspected)+'</td>'+totals.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+esc(all)+'</td><td class="percent">'+pct+'</td>'+counts.map(n=>Array.from({length:n*2},()=>'<td></td>').join('')).join('')+'</tr>';
- const book='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5}thead tr:first-child th{background:#dce5f1}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+total+'</tbody></table></body></html>';
- const blob=new Blob(['\\ufeff',book],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.xls';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const defs=allDefectNames(),lead=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'];
+ const operatorCounts=stages.map(stage=>Math.max(1,...rows.map(r=>operatorList(r,stage).length)));
+ const operatorColumnCount=operatorCounts.reduce((sum,n)=>sum+n*2,0);
+ const operatorCells=r=>stages.map((stage,i)=>{const codes=operatorList(r,stage);return Array.from({length:operatorCounts[i]},(_,j)=>{const code=codes[j]||'';return [code,code?operatorNameByCode(code):''];}).flat();}).flat();
+ const defectTotals=defs.map(k=>rows.reduce((sum,r)=>sum+defectValue(r.defects,k),0));
+ const inspectedTotal=rows.reduce((sum,r)=>sum+num(r.inspectedCount),0);
+ const allDefects=rows.reduce((sum,r)=>sum+defectTotal(r.defects),0);
+ const totalPercent=inspectedTotal?allDefects/inspectedTotal:0;
+ return {rows,defs,lead,operatorCounts,operatorColumnCount,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent};
+}
+function exportExcel(){
+ const x=exportRowsForDownload();if(!x)return;
+ const {rows,defs,lead,operatorCounts,operatorCells,operatorColumnCount,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
+ const leadHtml=lead.map(v=>'<th rowspan="3">'+esc(v)+'</th>').join('');
+ const defectGroup=defs.length?'<th colspan="'+defs.length+'">اطلاعات عیوب</th>':'';
+ const tailHtml='<th rowspan="3">جمع کل عیوب</th><th rowspan="3">درصد عیوب</th>';
+ const stageGroup=stages.map((stage,i)=>'<th colspan="'+(operatorCounts[i]*2)+'">'+esc(stage)+'</th>').join('');
+ const operatorNames=stages.map((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>'<th colspan="2">اپراتور '+(j+1)+'</th>').join('')).join('');
+ const defectSubs=defs.map(v=>'<th rowspan="2">'+esc(v)+'</th>').join('');
+ const operatorSubs=stages.map((stage,i)=>Array.from({length:operatorCounts[i]},()=>'<th>کد</th><th>نام</th>').join('')).join('');
+ const header='<tr>'+leadHtml+defectGroup+tailHtml+stageGroup+'</tr><tr>'+defectSubs+operatorNames+'</tr><tr>'+operatorSubs+'</tr>';
+ const body=rows.map((r,i)=>{
+  const cells=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];
+  defs.forEach(k=>cells.push(defectValue(r.defects,k)));
+  cells.push(defectTotal(r.defects),num(r.inspectedCount)?defectTotal(r.defects)/num(r.inspectedCount):0);
+  cells.push(...operatorCells(r));
+  return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
+ }).join('');
+ const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
+ const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+ const blob=new Blob(['\\ufeff',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.xls';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function exportCSV(){
- if(!data)return;
- const q=val('recordSearch').trim().toLowerCase(),shift=val('recordShift'),from=val('recordFrom')||'',to=val('recordTo')||'';
- const rows=(data.reports||[]).filter(r=>(!q||[displayReportDate(r.dateISO||r.date),r.inspectorName,r.inspectorCode,r.product,r.customer].join(' ').toLowerCase().includes(q))&&(!shift||r.shift===shift)&&(!from||String(r.dateISO)>=from)&&(!to||String(r.dateISO)<=to));
- const defs=allDefectNames(),head=['ردیف','تاریخ','کد بازرس','نام بازرس','شیفت','خط بازرسی','مشتری','محصول','تعداد بازرسی‌شده'],counts=stages.map(s=>Math.max(1,...rows.map(r=>operatorList(r,s).length)));
- stages.forEach((s,i)=>{for(let j=1;j<=counts[i];j++)head.push(s+' - اپراتور '+j+' - کد',s+' - اپراتور '+j+' - نام');});
- defs.forEach(x=>head.push(x));head.push('جمع کل عیوب','درصد عیوب');
+ const x=exportRowsForDownload();if(!x)return;
+ const {rows,defs,lead,operatorCounts,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
+ const head=[...lead];
+ stages.forEach((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>head.push(stage+' - اپراتور '+(j+1)+' - کد',stage+' - اپراتور '+(j+1)+' - نام')));
+ head.push(...defs,'جمع کل عیوب','درصد عیوب');
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[head.map(quote).join(',')];
- rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];stages.forEach((s,j)=>{const a=operatorList(r,s);for(let k=0;k<counts[j];k++){const code=a[k]||'';c.push(code,code?operatorNameByCode(code):'');}});defs.forEach(x=>c.push(defectValue(r.defects,x)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');lines.push(c.map(quote).join(','));});
- const inspected=rows.reduce((a,r)=>a+num(r.inspectedCount),0),totals=defs.map(k=>rows.reduce((a,r)=>a+defectValue(r.defects,k),0)),all=rows.reduce((a,r)=>a+defectTotal(r.defects),0),pct=inspected?all/inspected*100:0,t=['جمع کل','','','','','','','',''+inspected];counts.forEach(n=>{for(let k=0;k<n*2;k++)t.push('');});totals.forEach(v=>t.push(v));t.push(all,pct.toFixed(2)+'%');lines.push(t.map(quote).join(','));
+ rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(k=>c.push(defectValue(r.defects,k)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');c.push(...operatorCells(r));lines.push(c.map(quote).join(','));});
+ const t=['جمع کل','','','','','','','',''+inspectedTotal];defectTotals.forEach(v=>t.push(v));t.push(allDefects,(totalPercent*100).toFixed(2)+'%');for(let i=0;i<operatorCounts.reduce((s,n)=>s+n*2,0);i++)t.push('');lines.push(t.map(quote).join(','));
  const blob=new Blob(['\\ufeff'+lines.join('\\r\\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function updateLiveClocks(){
