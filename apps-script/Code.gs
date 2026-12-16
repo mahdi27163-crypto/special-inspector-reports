@@ -425,6 +425,16 @@ function formatReportLayout_(sh){
 }
 function reportStages_(){return ['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک','تست نشتی غوطه‌وری در آب'];}
 function dynamicOperatorHeader_(stage,n,kind){return stage+' - اپراتور '+n+' - '+kind;}
+function backupReportSheetBeforeSchemaChange_(sh){
+ if(!sh||sh.getLastRow()<1||sh.getLastColumn()<1)return '';
+ const ss=sh.getParent(),stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd_HHmmss');
+ const safe=String(sh.getName()).replace(/[\\\\/?*\\[\\]:]/g,'_').slice(0,35);
+ let name='پشتیبان_'+safe+'_'+stamp,seq=1;
+ while(ss.getSheetByName(name))name='پشتیبان_'+safe+'_'+stamp+'_'+(seq++);
+ const copy=sh.copyTo(ss).setName(name);
+ copy.hideSheet();
+ return name;
+}
 function ensureOneReportSchema_(sh,baseNames){
  const grouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف';
  const oldSchema=grouped?reportSchema_(sh):null;
@@ -478,6 +488,8 @@ function ensureOneReportSchema_(sh,baseNames){
  const headers=REPORT_MAIN_HEADERS.concat(names,['جمع کل عیوب','درصد عیوب'],operatorHeaders,REPORT_SYSTEM_HEADERS);
  const alreadyCanonical=oldSchema&&oldSchema.canonical&&oldSchema.headers.length===headers.length&&headers.every((h,i)=>oldSchema.headers[i]===h);
  if(alreadyCanonical)return;
+ // پیش از هر بازسازی مخرب، یک کپی کامل و مخفی از شیت نگه‌داری می‌شود.
+ backupReportSheetBeforeSchemaChange_(sh);
  const rows=[];
  oldRows.forEach((old,rowNo)=>{
    if(oldSchema&&oldSchema.index['شناسه گزارش']!==undefined&&!old[oldSchema.index['شناسه گزارش']])return;
