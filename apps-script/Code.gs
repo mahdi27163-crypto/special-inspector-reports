@@ -440,7 +440,7 @@ function ensureOneReportSchema_(sh,baseNames){
  });
  (baseNames||[]).forEach(n=>{n=String(n||'').trim();if(n&&!names.includes(n))names.push(n==='دفرگی'?'دفرمگی':n);});
  const stages=reportStages_(),counts={};stages.forEach((stage,i)=>counts[stage]=[1,1,1,2,2][i]);
- const oldOps=[];
+ const oldOpsByRow={};
  oldRows.forEach((r,rowNo)=>{
    if(oldSchema&&oldSchema.index['شناسه گزارش']!==undefined&&!r[oldSchema.index['شناسه گزارش']])return;
    let parsed={};
@@ -466,7 +466,7 @@ function ensureOneReportSchema_(sh,baseNames){
      rowOps[stage]=list.map(v=>String(v||'').trim()).filter(Boolean);
      counts[stage]=Math.max(counts[stage],rowOps[stage].length);
    });
-   oldOps.push(rowOps);
+   oldOpsByRow[rowNo]=rowOps;
  });
  const operatorHeaders=[],operatorPositions={};stages.forEach(stage=>{
    operatorPositions[stage]=[];
@@ -494,7 +494,7 @@ function ensureOneReportSchema_(sh,baseNames){
      const value=(direct!==''&&direct!==null)?direct:(Object.prototype.hasOwnProperty.call(defectJson,name)?defectJson[name]:0);
      put(name,Number(value)||0);
    });
-   const ops=oldOps[oldRows.indexOf(old)]||{};
+   const ops=oldOpsByRow[rowNo]||{};
    stages.forEach(stage=>{
      const pairs=operatorPositions[stage];
      pairs.forEach((p,i)=>{
