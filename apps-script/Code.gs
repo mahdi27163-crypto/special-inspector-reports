@@ -379,7 +379,7 @@ function repairVisiblePercentColumn_(sh){
   }
   const percentRange=sh.getRange(1,percentCol,3,1);
   percentRange.breakApart();percentRange.merge();
-  percentRange.setValue('درصد عیوب').setFontFamily('Arial').setFontSize(11).setFontWeight('bold')
+  percentRange.setValue('درصد عیوب').setFontFamily('Calibri').setFontSize(11).setFontWeight('bold')
     .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true)
     .setBackground('#24476b').setFontColor('#ffffff');
   sh.showColumns(percentCol);sh.setColumnWidth(percentCol,95);
@@ -448,6 +448,8 @@ function formatReportLayout_(sh){
 }
 function ensureOneReportSchema_(sh,baseNames){
  const oldGrouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف',oldSchema=oldGrouped?reportSchema_(sh):null;
+ // افزودن ستون مخفی JSON اپراتورها بدون بازسازی یا پاک‌کردن شیت و بدون جابه‌جایی داده‌های قبلی.
+ if(oldGrouped&&oldSchema&&!sh.getRange(3,1,1,Math.max(1,sh.getLastColumn())).getDisplayValues()[0].includes('اپراتورها (JSON)')){const lastCol=Math.max(1,sh.getLastColumn());sh.insertColumnAfter(lastCol);sh.getRange(3,lastCol+1).setValue('اپراتورها (JSON)');}
  const oldWidth=Math.max(1,sh.getLastColumn()),oldHeaders=oldGrouped?oldSchema.headers:sh.getRange(1,1,1,oldWidth).getDisplayValues()[0].map(x=>String(x||'').trim()),oldIndex={};
  oldHeaders.forEach((h,i)=>{if(h)oldIndex[h]=i;});
  const oldStart=oldGrouped?4:2,oldRows=sh.getLastRow()>=oldStart?sh.getRange(oldStart,1,sh.getLastRow()-oldStart+1,oldHeaders.length).getValues():[];
