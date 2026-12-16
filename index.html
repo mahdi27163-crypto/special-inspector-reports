@@ -236,16 +236,16 @@ function clearForm(){reportEditState=null;document.getElementById('reportMainPan
 function goPage(name,btn){if(name==='entry'&&data?.user?.role==='admin'&&!val('rid'))name='records';document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));const m={entry:['ثبت گزارش بازرسی','فرم ثبت اطلاعات و نتایج بازرسی ویژه','✚'],records:['سوابق ثبت','مشاهده و مدیریت گزارش‌های ثبت‌شده','▤'],reports:['گزارش‌گیری','تحلیل آماری بر اساس فیلترهای انتخابی','▥'],dashboard:['داشبورد مدیریتی','نمای کلی شاخص‌های کلیدی کیفیت','▦'],management:['مدیریت کاربران','مدیریت حساب‌ها و سطح دسترسی','⚙'],base:['اطلاعات پایه','مدیریت فهرست‌های مرجع سامانه','◫'],archive:['بایگانی','مدیریت گزارش‌های حذف‌شده','▣']}[name];document.getElementById('headingTitle').textContent=m[0];document.getElementById('headingSub').textContent=m[1];document.getElementById('headingIcon').textContent=m[2];}
 function allDefectNames(){return [...new Set((data?.base?.defects||[]).map(x=>x.title))];}
 function groupedReportHead(lead,defs,tail,operatorsLast=false){
-  const leadHtml=lead.map(x=>{const cls=x==='ردیف'?'record-index-heading':(x==='تعداد بازرسی‌شده'?'record-inspected-heading':(x==='خط بازرسی'?'record-line-heading':''));const rotated=cls==='record-inspected-heading'||cls==='record-line-heading';return `<th rowspan="3" class="${cls}">${rotated?`<span class="record-rotated-heading">${esc(x)}</span>`:esc(x)}</th>`;}).join('');
+  const leadHtml=lead.map(x=>{const cls=x==='ردیف'?'record-index-heading':(x==='تعداد بازرسی‌شده'?'record-inspected-heading':(x==='خط بازرسی'?'record-line-heading':''));const rotated=cls==='record-inspected-heading'||cls==='record-line-heading';return `<th rowspan="${operatorsLast?2:3}" class="${cls}">${rotated?`<span class="record-rotated-heading">${esc(x)}</span>`:esc(x)}</th>`;}).join('');
   const stageHtml=stages.map(x=>`<th colspan="2">${esc(x)}</th>`).join('');
   const defectGroup=defs.length?`<th colspan="${defs.length}">اطلاعات عیوب</th>`:'';
-  const tailHtml=tail.map(x=>`<th rowspan="3">${esc(x)}</th>`).join('');
+  const tailHtml=tail.map(x=>`<th rowspan="${operatorsLast?2:3}">${esc(x)}</th>`).join('');
   const row1=operatorsLast?`<tr>${leadHtml}${defectGroup}${tailHtml}${stageHtml}</tr>`:`<tr>${leadHtml}${stageHtml}${defectGroup}${tailHtml}</tr>`;
-  const defectSubs=defs.map(x=>`<th rowspan="2" class="record-defect-heading"><span class="record-rotated-heading">${esc(x)}</span></th>`).join('');
+  const defectSubs=defs.map(x=>`<th ${operatorsLast?'':'rowspan="2"'} class="record-defect-heading"><span class="record-rotated-heading">${esc(x)}</span></th>`).join('');
   const stageSubs=stages.map(()=>'<th>کدها</th><th>نام‌ها</th>').join('');
   const row2=operatorsLast?`<tr>${defectSubs}${stageSubs}</tr>`:`<tr>${stageSubs}${defectSubs}</tr>`;
   const row3='<tr></tr>';
-  return row1+row2+row3;
+  return operatorsLast?row1+row2:row1+row2+row3;
 }
 function displayReportDate(value){if(value===null||value===undefined||value==='')return '';const s=String(value).trim();const m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);if(!m)return s;const y=Number(m[1]);if(y>=1200&&y<=1600)return `${m[1]}/${m[2]}/${m[3]}`;return isoToJalali(`${m[1]}-${m[2]}-${m[3]}`)||s;}
 function operatorNameByCode(code){const key=normalizeInspectorCode(code);const found=(data?.base?.operators||[]).find(x=>normalizeInspectorCode(x.code)===key);return found?found.title:'';} function renderRecords(){
