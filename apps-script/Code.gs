@@ -95,17 +95,35 @@ function isoToJalaliString_(iso,fallback){
 function ensureSupport_(ss,name,headers){let sh=ss.getSheetByName(name);if(!sh)sh=ss.insertSheet(name);if(sh.getLastRow()===0){sh.getRange(1,1,1,headers.length).setValues([headers]);return sh;}const old=sh.getRange(1,1,1,Math.max(1,sh.getLastColumn())).getDisplayValues()[0];if(name===CFG.ARCHIVE&&old[0]==='ردیف')return sh;if(old[0]!==headers[0]){if(sh.getLastRow()>1)throw new Error('ساختار برگه '+name+' متفاوت است؛ برای جلوگیری از حذف داده، مهاجرت خودکار متوقف شد.');sh.clear();sh.getRange(1,1,1,headers.length).setValues([headers]);}return sh;}
 function createOrResetUser_(username,password,displayName,role,inspectorCode){const userRole=normalizeRole_(role||'inspector');if(!username||!password)throw new Error('نام کاربری و رمز عبور الزامی است.');if(userRole==='inspector'&&!/^\d{4}$/.test(String(password)))throw new Error('رمز بازرس باید دقیقاً ۴ رقم عددی باشد.');if(userRole==='admin'&&String(password).length<8)throw new Error('رمز مدیر باید حداقل ۸ نویسه باشد.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('ابتدا setupProject را اجرا کنید.');const u=String(username).trim(),v=sh.getDataRange().getValues();let at=0;for(let i=1;i<v.length;i++)if(String(v[i][0])===u){at=i+1;break;}const salt=Utilities.getUuid(),hash=hash_(password,salt),row=[u,displayName||u,userRole,salt,hash,true,String(inspectorCode||'')];if(at)sh.getRange(at,1,1,row.length).setValues([row]);else sh.appendRow(row);return 'کاربر ذخیره شد: '+u;}
 function isUserActive_(value){return [true,1].includes(value)||['true','1','بله','فعال','yes'].includes(String(value??'').trim().toLowerCase());}
-function listLoginUsers(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];return sh.getDataRange().getValues().slice(1).filter(r=>r[0]&&isUserActive_(r[5])).map(r=>({username:String(r[0]),displayName:String(r[1]||r[0])}));}
+function listLoginUsers(){
+  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];
+  const last=sh.getLastRow();if(last<2)return[];
+  const rows=sh.getRange(2,1,last-1,7).getValues(),cache=CacheService.getScriptCache(),out=[];
+  rows.forEach((r,i)=>{
+    const username=String(r[0]||'').trim();if(!username)return;
+    try{cache.put('sir_user_row_'+hash_(username,'sir-user-index'),String(i+2),60);}catch(e){}
+    if(isUserActive_(r[5]))out.push({username,displayName:String(r[1]||username)});
+  });
+  return out;
+}
 function normalizeRole_(value){const r=String(value||'').trim().toLowerCase();return ['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(r)?'admin':'inspector';}
 function findUserRowWithIndex_(sh,username){
   if(!sh)return null;
   const target=String(username||'').trim(),last=sh.getLastRow();
   if(!target||last<2)return null;
-  // Exact-match search in the username column avoids reading the entire Users sheet.
+  const cache=CacheService.getScriptCache(),cacheKey='sir_user_row_'+hash_(target,'sir-user-index');
+  let cachedRow=0;try{cachedRow=Number(cache.get(cacheKey)||0);}catch(e){}
+  if(cachedRow>=2&&cachedRow<=last){
+    const values=sh.getRange(cachedRow,1,1,7).getValues()[0];
+    if(String(values[0]||'').trim()===target)return{values,row:cachedRow};
+    try{cache.remove(cacheKey);}catch(e){}
+  }
+  // Verified fallback handles row moves, deletions, and usernames not in the login-list cache.
   const cell=sh.getRange(2,1,last-1,1).createTextFinder(target).matchEntireCell(true).matchCase(true).findNext();
   if(!cell)return null;
   const row=cell.getRow(),values=sh.getRange(row,1,1,7).getValues()[0];
   if(String(values[0]||'').trim()!==target)return null;
+  try{cache.put(cacheKey,String(row),60);}catch(e){}
   return{values,row};
 }
 function findUserRowByUsername_(sh,username){const found=findUserRowWithIndex_(sh,username);return found?found.values:null;}
