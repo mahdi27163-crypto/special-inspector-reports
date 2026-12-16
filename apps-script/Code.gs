@@ -97,15 +97,16 @@ function createOrResetUser_(username,password,displayName,role,inspectorCode){co
 function isUserActive_(value){return [true,1].includes(value)||['true','1','بله','فعال','yes'].includes(String(value??'').trim().toLowerCase());}
 function listLoginUsers(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];return sh.getDataRange().getValues().slice(1).filter(r=>r[0]&&isUserActive_(r[5])).map(r=>({username:String(r[0]),displayName:String(r[1]||r[0])}));}
 function normalizeRole_(value){const r=String(value||'').trim().toLowerCase();return ['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(r)?'admin':'inspector';}
-function findUserRowByUsername_(sh,username){if(!sh)return null;const last=sh.getLastRow();if(last<2)return null;const cell=sh.getRange(2,1,last-1,1).createTextFinder(String(username||'').trim()).matchEntireCell(true).matchCase(true).findNext();return cell?sh.getRange(cell.getRow(),1,1,Math.max(7,sh.getLastColumn())).getValues()[0]:null;}
+function findUserRowWithIndex_(sh,username){if(!sh)return null;const last=sh.getLastRow();if(last<2)return null;const width=Math.max(7,sh.getLastColumn()),rows=sh.getRange(2,1,last-1,width).getValues(),target=String(username||'').trim();for(let i=0;i<rows.length;i++)if(String(rows[i][0]||'').trim()===target)return{values:rows[i],row:i+2};return null;}
+function findUserRowByUsername_(sh,username){const found=findUserRowWithIndex_(sh,username);return found?found.values:null;}
 function login(username,password){
   const started=Date.now(),timing={};let mark=Date.now();
   const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)throw new Error('برگه کاربران پیدا نشد.');
-  const u=findUserRowByUsername_(sh,username);timing.userLookupMs=Date.now()-mark;mark=Date.now();
+  const found=findUserRowWithIndex_(sh,username),u=found&&found.values;timing.userLookupMs=Date.now()-mark;mark=Date.now();
   const active=u&&isUserActive_(u[5]);if(!u||!active)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
   const role=normalizeRole_(u[2]);if(role==='inspector'&&!/^\d{4}$/.test(String(password||'')))throw new Error('رمز بازرس باید دقیقاً ۴ رقم عددی باشد.');
   if(hash_(password,u[3])!==String(u[4]).trim())throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
-  const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||'')};
+  const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||''),userRow:found.row};
   saveSession_(token,obj);timing.sessionWriteMs=Date.now()-mark;mark=Date.now();
   const appData=getAppDataForUser_(obj);timing.appDataMs=Date.now()-mark;
   timing.serverTotalMs=Date.now()-started;appData._timing={...(appData._timing||{}),...timing};
@@ -391,6 +392,7 @@ function normalizeDefects_(input){
   Object.keys(defects).forEach(k=>{const n=Number(defects[k]);defects[k]=Number.isFinite(n)?Math.max(0,n):0;});return defects;
 }
 function ensureReportSchemas_(){
+  invalidateReportSchemaCache_();
   const ss=SpreadsheetApp.getActive(),base=readBase_();let reports=ss.getSheetByName(CFG.REPORTS),archive=ss.getSheetByName(CFG.ARCHIVE);
   if(!reports)reports=ss.insertSheet(CFG.REPORTS);if(!archive)archive=ss.insertSheet(CFG.ARCHIVE);
   const names=(base.defects||[]).map(x=>String(x.title||'').trim()).filter(Boolean).map(x=>x==='دفرگی'?'دفرمگی':x);
@@ -398,6 +400,7 @@ function ensureReportSchemas_(){
   formatAndRepairReportSheet_(reports);formatAndRepairReportSheet_(archive);
   formatReportLayout_(reports);formatReportLayout_(archive);
   repairVisiblePercentColumn_(reports);repairVisiblePercentColumn_(archive);
+  invalidateReportSchemaCache_();
 }
 
 // ترمیم مستقل و قطعی ستون درصد؛ مستقل از تشخیص schema و ستون‌های مخفی
@@ -594,6 +597,18 @@ function ensureOneReportSchema_(sh,baseNames){
  if(rows.length)sh.getRange(4,1,rows.length,n).setValues(rows);
 }
 function reportSchema_(sh){
+ if(!sh)throw new Error('برگه گزارش پیدا نشد.');
+ const cache=CacheService.getScriptCache(),cacheKey='sir_report_schema_'+sh.getSheetId(),cached=cache.get(cacheKey);
+ if(cached){try{return JSON.parse(cached);}catch(e){cache.remove(cacheKey);}}
+ const schema=reportSchemaUncached_(sh);
+ try{cache.put(cacheKey,JSON.stringify(schema),120);}catch(e){}
+ return schema;
+}
+function invalidateReportSchemaCache_(){
+ const cache=CacheService.getScriptCache(),ss=SpreadsheetApp.getActive();
+ [CFG.REPORTS,CFG.ARCHIVE].forEach(name=>{const sh=ss&&ss.getSheetByName(name);if(sh)cache.remove('sir_report_schema_'+sh.getSheetId());});
+}
+function reportSchemaUncached_(sh){
  const grouped=sh.getLastRow()>=3&&sh.getRange(1,1).getDisplayValue()==='ردیف';
  if(!grouped){
    const headers=sh.getRange(1,1,1,Math.max(1,sh.getLastColumn())).getDisplayValues()[0].map(x=>String(x||'').trim()),index={};
@@ -676,7 +691,7 @@ function readReports_(sh,user,archived){
 }
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
 function saveSession_(token,user){const now=Date.now();PropertiesService.getScriptProperties().setProperty('sess_'+token,JSON.stringify({user:user,expiresAt:now+CFG.SESSION_SECONDS*1000}));}
-function session_(token){if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');const props=PropertiesService.getScriptProperties(),key='sess_'+token;let raw=props.getProperty(key),record=null;if(raw){try{record=JSON.parse(raw);}catch(e){props.deleteProperty(key);throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}else{const legacy=CacheService.getScriptCache().get(key);if(legacy){try{record={user:JSON.parse(legacy),expiresAt:Date.now()+CFG.SESSION_SECONDS*1000};}catch(e){throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}}if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');}const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!users)throw new Error('برگه کاربران پیدا نشد.');const current=findUserRowByUsername_(users,record.user.username);if(!current||!isUserActive_(current[5])){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');}const user=record.user;user.role=normalizeRole_(current[2]);user.displayName=String(current[1]||user.username);user.inspectorCode=String(current[6]||'');return user;}
+function session_(token){if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');const props=PropertiesService.getScriptProperties(),key='sess_'+token;let raw=props.getProperty(key),record=null;if(raw){try{record=JSON.parse(raw);}catch(e){props.deleteProperty(key);throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}else{const legacy=CacheService.getScriptCache().get(key);if(legacy){try{record={user:JSON.parse(legacy),expiresAt:Date.now()+CFG.SESSION_SECONDS*1000};}catch(e){throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}}if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');}const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!users)throw new Error('برگه کاربران پیدا نشد.');let current=null,rowNumber=Number(record.userRow||record.user.userRow||0);if(rowNumber>=2&&rowNumber<=users.getLastRow()){const candidate=users.getRange(rowNumber,1,1,Math.max(7,users.getLastColumn())).getValues()[0];if(String(candidate[0]||'').trim()===String(record.user.username).trim())current=candidate;}if(!current){const found=findUserRowWithIndex_(users,record.user.username);if(found){current=found.values;record.userRow=found.row;props.setProperty(key,JSON.stringify(record));}}if(!current||!isUserActive_(current[5])){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');}const user=record.user;user.userRow=Number(record.userRow||rowNumber||0);user.role=normalizeRole_(current[2]);user.displayName=String(current[1]||user.username);user.inspectorCode=String(current[6]||'');return user;}
 function hash_(p,s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(s)+'|'+String(p),Utilities.Charset.UTF_8).map(b=>(b+256).toString(16).slice(-2)).join('');}
 function jalaliToIso_(s){const v=String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();const m=v.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)throw new Error('تاریخ شمسی را از تقویم انتخاب کنید.');const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>31)throw new Error('تاریخ شمسی نامعتبر است.');const g=jalaliToGregorian_(jy,jm,jd);return Utilities.formatDate(new Date(Date.UTC(g.gy,g.gm-1,g.gd)),'GMT','yyyy-MM-dd');}
 function jalaliToGregorian_(jy,jm,jd){const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),parts={};fmt.formatToParts(d).forEach(p=>{if(p.type==='year'||p.type==='month'||p.type==='day')parts[p.type]=Number(p.value);});if(parts.year===jy&&parts.month===jm&&parts.day===jd)return{gy:d.getUTCFullYear(),gm:d.getUTCMonth()+1,gd:d.getUTCDate()};}throw new Error('این روز در تقویم شمسی وجود ندارد.');}
