@@ -108,7 +108,7 @@ function login(username,password){
   const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||'')};
   saveSession_(token,obj);timing.sessionWriteMs=Date.now()-mark;mark=Date.now();
   const appData=getAppDataForUser_(obj);timing.appDataMs=Date.now()-mark;
-  timing.serverTotalMs=Date.now()-started;appData._timing=timing;
+  timing.serverTotalMs=Date.now()-started;appData._timing={...(appData._timing||{}),...timing};
   return{token,displayName:obj.displayName,role:obj.role,appData:appData};
 }
 // Endpoint اختصاصی نسخه ۲؛ برای جلوگیری از تداخل احتمالی با تابع هم‌نام در فایل‌های قدیمی پروژه
@@ -194,6 +194,7 @@ function saveReport(token,d){
   });
   put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
   put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');put('اپراتورها (JSON)',JSON.stringify(ops));
+  _timing.prepareMs=Date.now()-_mark;_mark=Date.now();
   let targetRow=at;
   if(at){
     // ویرایش فقط مقادیر ردیف موجود را تغییر می‌دهد؛ قالب‌بندی قبلی حفظ می‌شود.
