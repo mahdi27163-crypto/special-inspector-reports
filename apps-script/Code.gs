@@ -98,12 +98,11 @@ function isUserActive_(value){return [true,1].includes(value)||['true','1','بل
 function listLoginUsers(){
   const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];
   const last=sh.getLastRow();if(last<2)return[];
-  const rows=sh.getRange(2,1,last-1,7).getValues(),cache=CacheService.getScriptCache(),out=[];
-  rows.forEach((r,i)=>{
-    const username=String(r[0]||'').trim();if(!username)return;
-    try{cache.put('sir_user_row_'+hash_(username,'sir-user-index'),String(i+2),60);}catch(e){}
-    if(isUserActive_(r[5]))out.push({username,displayName:String(r[1]||username)});
-  });
+  const rows=sh.getRange(2,1,last-1,7).getValues(),out=[];
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i],username=String(r[0]||'').trim();
+    if(username&&isUserActive_(r[5]))out.push({username,displayName:String(r[1]||username)});
+  }
   return out;
 }
 function normalizeRole_(value){const r=String(value||'').trim().toLowerCase();return ['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(r)?'admin':'inspector';}
@@ -111,19 +110,10 @@ function findUserRowWithIndex_(sh,username){
   if(!sh)return null;
   const target=String(username||'').trim(),last=sh.getLastRow();
   if(!target||last<2)return null;
-  const cache=CacheService.getScriptCache(),cacheKey='sir_user_row_'+hash_(target,'sir-user-index');
-  let cachedRow=0;try{cachedRow=Number(cache.get(cacheKey)||0);}catch(e){}
-  if(cachedRow>=2&&cachedRow<=last){
-    const values=sh.getRange(cachedRow,1,1,7).getValues()[0];
-    if(String(values[0]||'').trim()===target)return{values,row:cachedRow};
-    try{cache.remove(cacheKey);}catch(e){}
-  }
-  // Verified fallback handles row moves, deletions, and usernames not in the login-list cache.
   const cell=sh.getRange(2,1,last-1,1).createTextFinder(target).matchEntireCell(true).matchCase(true).findNext();
   if(!cell)return null;
   const row=cell.getRow(),values=sh.getRange(row,1,1,7).getValues()[0];
   if(String(values[0]||'').trim()!==target)return null;
-  try{cache.put(cacheKey,String(row),60);}catch(e){}
   return{values,row};
 }
 function findUserRowByUsername_(sh,username){const found=findUserRowWithIndex_(sh,username);return found?found.values:null;}
