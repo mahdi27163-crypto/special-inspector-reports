@@ -76,7 +76,7 @@ async function derive(password,salt){
 }
 async function remoteCall(fn,...args){
  if(!API_URL)throw new TypeError('نشانی API سرویس تنظیم نشده است.');
- let response;
+ const _started=performance.now();let response;
  try{
   response=await fetch(API_URL,{
    method:'POST',
@@ -93,12 +93,16 @@ async function remoteCall(fn,...args){
  let payload;
  try{payload=await response.json();}
  catch(error){throw new Error('پاسخ API معتبر نیست؛ نسخه Web App را بررسی کنید.');}
+ const _clientTotalMs=Math.round(performance.now()-_started);
  if(!response.ok||!payload||payload.ok!==true){
   const e=new Error(payload&&payload.error?payload.error:'درخواست در Apps Script ناموفق بود.');
   e.remote=true;
   throw e;
  }
- return payload.data;
+ const _data=payload.data;
+ const _serverTiming=fn==='login'?_data?.appData?._timing:_data?._timing;
+ console.info('[SIR performance]',fn,{clientTotalMs:_clientTotalMs,serverTiming:_serverTiming||null});
+ return _data;
 }
 async function cacheSnapshot(snapshot){if(snapshot&&snapshot.user)await put(STORES.meta,snapshot,'snapshot');}
 async function getSnapshot(){return get(STORES.meta,'snapshot');}
