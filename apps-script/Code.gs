@@ -97,7 +97,17 @@ function createOrResetUser_(username,password,displayName,role,inspectorCode){co
 function isUserActive_(value){return [true,1].includes(value)||['true','1','بله','فعال','yes'].includes(String(value??'').trim().toLowerCase());}
 function listLoginUsers(){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!sh)return[];return sh.getDataRange().getValues().slice(1).filter(r=>r[0]&&isUserActive_(r[5])).map(r=>({username:String(r[0]),displayName:String(r[1]||r[0])}));}
 function normalizeRole_(value){const r=String(value||'').trim().toLowerCase();return ['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(r)?'admin':'inspector';}
-function findUserRowWithIndex_(sh,username){if(!sh)return null;const last=sh.getLastRow();if(last<2)return null;const width=Math.max(7,sh.getLastColumn()),rows=sh.getRange(2,1,last-1,width).getValues(),target=String(username||'').trim();for(let i=0;i<rows.length;i++)if(String(rows[i][0]||'').trim()===target)return{values:rows[i],row:i+2};return null;}
+function findUserRowWithIndex_(sh,username){
+  if(!sh)return null;
+  const target=String(username||'').trim(),last=sh.getLastRow();
+  if(!target||last<2)return null;
+  // Exact-match search in the username column avoids reading the entire Users sheet.
+  const cell=sh.getRange(2,1,last-1,1).createTextFinder(target).matchEntireCell(true).matchCase(true).findNext();
+  if(!cell)return null;
+  const row=cell.getRow(),values=sh.getRange(row,1,1,7).getValues()[0];
+  if(String(values[0]||'').trim()!==target)return null;
+  return{values,row};
+}
 function findUserRowByUsername_(sh,username){const found=findUserRowWithIndex_(sh,username);return found?found.values:null;}
 function login(username,password){
   const started=Date.now(),timing={};let mark=Date.now();
@@ -690,8 +700,48 @@ function readReports_(sh,user,archived){
  }return out;
 }
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
-function saveSession_(token,user){const now=Date.now();PropertiesService.getScriptProperties().setProperty('sess_'+token,JSON.stringify({user:user,expiresAt:now+CFG.SESSION_SECONDS*1000}));}
-function session_(token){if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');const props=PropertiesService.getScriptProperties(),key='sess_'+token;let raw=props.getProperty(key),record=null;if(raw){try{record=JSON.parse(raw);}catch(e){props.deleteProperty(key);throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}else{const legacy=CacheService.getScriptCache().get(key);if(legacy){try{record={user:JSON.parse(legacy),expiresAt:Date.now()+CFG.SESSION_SECONDS*1000};}catch(e){throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}}if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');}const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!users)throw new Error('برگه کاربران پیدا نشد.');let current=null,rowNumber=Number(record.userRow||record.user.userRow||0);if(rowNumber>=2){try{const candidate=users.getRange(rowNumber,1,1,7).getValues()[0];if(String(candidate[0]||'').trim()===String(record.user.username).trim())current=candidate;}catch(e){}}if(!current){const found=findUserRowWithIndex_(users,record.user.username);if(found){current=found.values;record.userRow=found.row;props.setProperty(key,JSON.stringify(record));}}if(!current||!isUserActive_(current[5])){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');}const user=record.user;user.userRow=Number(record.userRow||rowNumber||0);user.role=normalizeRole_(current[2]);user.displayName=String(current[1]||user.username);user.inspectorCode=String(current[6]||'');return user;}
+function saveSession_(token,user){
+  const now=Date.now(),key='sess_'+token,record={user:user,expiresAt:now+CFG.SESSION_SECONDS*1000},raw=JSON.stringify(record);
+  // Cache is the fast path; ScriptProperties remains the durable fallback.
+  try{CacheService.getScriptCache().put(key,raw,Math.min(CFG.SESSION_SECONDS,21600));}catch(e){}
+  PropertiesService.getScriptProperties().setProperty(key,raw);
+}
+function session_(token){
+  if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');
+  const props=PropertiesService.getScriptProperties(),cache=CacheService.getScriptCache(),key='sess_'+token;
+  let raw=null,record=null;
+  try{raw=cache.get(key);}catch(e){}
+  if(!raw)raw=props.getProperty(key);
+  if(raw){
+    try{record=JSON.parse(raw);}catch(e){props.deleteProperty(key);cache.remove(key);throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}
+  }else{
+    throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');
+  }
+  if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){
+    props.deleteProperty(key);cache.remove(key);throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');
+  }
+  const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);
+  if(!users)throw new Error('برگه کاربران پیدا نشد.');
+  let current=null,rowNumber=Number(record.userRow||record.user.userRow||0);
+  if(rowNumber>=2){
+    try{
+      const candidate=users.getRange(rowNumber,1,1,7).getValues()[0];
+      if(String(candidate[0]||'').trim()===String(record.user.username).trim())current=candidate;
+    }catch(e){}
+  }
+  if(!current){
+    const found=findUserRowWithIndex_(users,record.user.username);
+    if(found){current=found.values;record.userRow=found.row;const updated=JSON.stringify(record);props.setProperty(key,updated);try{cache.put(key,updated,Math.min(Math.max(1,Math.floor((record.expiresAt-Date.now())/1000)),21600));}catch(e){}}
+  }
+  // Active status is still read from the Users sheet on every request.
+  if(!current||!isUserActive_(current[5])){
+    props.deleteProperty(key);cache.remove(key);throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');
+  }
+  const user=record.user;
+  user.userRow=Number(record.userRow||rowNumber||0);
+  user.role=normalizeRole_(current[2]);user.displayName=String(current[1]||user.username);user.inspectorCode=String(current[6]||'');
+  return user;
+}
 function hash_(p,s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(s)+'|'+String(p),Utilities.Charset.UTF_8).map(b=>(b+256).toString(16).slice(-2)).join('');}
 function jalaliToIso_(s){const v=String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();const m=v.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)throw new Error('تاریخ شمسی را از تقویم انتخاب کنید.');const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>31)throw new Error('تاریخ شمسی نامعتبر است.');const g=jalaliToGregorian_(jy,jm,jd);return Utilities.formatDate(new Date(Date.UTC(g.gy,g.gm-1,g.gd)),'GMT','yyyy-MM-dd');}
 function jalaliToGregorian_(jy,jm,jd){const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),parts={};fmt.formatToParts(d).forEach(p=>{if(p.type==='year'||p.type==='month'||p.type==='day')parts[p.type]=Number(p.value);});if(parts.year===jy&&parts.month===jm&&parts.day===jd)return{gy:d.getUTCFullYear(),gm:d.getUTCMonth()+1,gd:d.getUTCDate()};}throw new Error('این روز در تقویم شمسی وجود ندارد.');}
