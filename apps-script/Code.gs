@@ -424,10 +424,11 @@ function editBaseItem(token,group,rowNumber,code,title){
     }
     // Snapshot of the master data, users, live reports and archive before changing any historical value.
     backupBaseEditSheets_(ss);
-    syncBaseEditToHistory_(ss,group,oldCode,oldTitle,code,title);
+    const syncResult=syncBaseEditToHistory_(ss,group,oldCode,oldTitle,code,title);
     if(cfg.cols.length===2)sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);
     else sh.getRange(row,cfg.cols[0]).setValue(title);
-    return {success:true,updatedHistory:true,backupCreated:true};
+    SpreadsheetApp.flush();
+    return {success:true,updatedHistory:true,backupCreated:true,synchronizedRows:syncResult};
   }finally{lock.releaseLock();}
 }
 function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<2||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
