@@ -198,21 +198,16 @@ function saveReport(token,d){
   put('تعداد بازرسی‌شده',inspected);schema.defectNames.forEach(name=>put(name,Math.max(0,Number(defs[name])||0)));
   put('جمع کل عیوب',total);put('درصد عیوب',pct);put('زمان ثبت',old?oldValue('زمان ثبت'):new Date());put('آخرین ویرایش',new Date());put('زمان حذف','');put('اپراتورها (JSON)',JSON.stringify(ops));
   _timing.prepareMs=Date.now()-_mark;_mark=Date.now();
-  let targetRow=at;
-  if(at){
-    // ویرایش فقط مقادیر ردیف موجود را تغییر می‌دهد؛ قالب‌بندی قبلی حفظ می‌شود.
-    sh.getRange(at,1,1,row.length).setValues([row]);
-  }else{
-    sh.appendRow(row);targetRow=sh.getLastRow();
-    // قالب ردیف جدید از ردیف قبلی کپی می‌شود تا قالب‌بندی با یک عملیات حفظ شود.
-    if(targetRow>schema.dataStart){
-      sh.getRange(targetRow-1,1,1,row.length).copyTo(
-        sh.getRange(targetRow,1,1,row.length),
-        SpreadsheetApp.CopyPasteType.PASTE_FORMAT,false
-      );
-    }
-    sh.setRowHeight(targetRow,28);
+  if(targetRow>schema.dataStart&&!at){
+    // قالب ردیف جدید پیش از نوشتن کپی می‌شود تا تاریخ شمسی به تاریخ میلادی تبدیل نشود.
+    sh.getRange(targetRow-1,1,1,row.length).copyTo(
+      sh.getRange(targetRow,1,1,row.length),
+      SpreadsheetApp.CopyPasteType.PASTE_FORMAT,false
+    );
   }
+  if(ix['تاریخ شمسی']!==undefined)sh.getRange(targetRow,ix['تاریخ شمسی']+1).setNumberFormat('@');
+  sh.getRange(targetRow,1,1,row.length).setValues([row]);
+  if(!at)sh.setRowHeight(targetRow,28);
   _timing.sheetWriteMs=Date.now()-_mark;_timing.serverTotalMs=Date.now()-_started;
   return{id,total,percentage:pct*100,_timing};
 }
