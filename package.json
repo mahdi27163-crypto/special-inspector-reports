@@ -23,7 +23,8 @@
     },
     "files": [
       "electron-main.cjs",
-      "package.json"
+      "package.json",
+      "native-web/**/*"
     ],
     "win": {
       "target": [
