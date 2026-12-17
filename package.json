@@ -34,7 +34,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "artifactName": "Special-Inspector-Reports-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
