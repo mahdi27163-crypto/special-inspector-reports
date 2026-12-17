@@ -411,13 +411,34 @@ function repairVisiblePercentColumn_(sh){
   sh.getRange(schema.dataStart,ix['جمع کل عیوب']+1,count,1).setValues(totals).setNumberFormat('#,##0');
   sh.getRange(schema.dataStart,ix['درصد عیوب']+1,count,1).setValues(percentages).setNumberFormat('0.00%');
 }
+// ترمیم کنترل‌شده شماره ردیف و تاریخ شمسی؛ قبل از تغییر از هر دو شیت پشتیبان می‌گیرد.
+function repairReportSheetsOnce(){
+  const ss=SpreadsheetApp.getActive(),reports=ss.getSheetByName(CFG.REPORTS),archive=ss.getSheetByName(CFG.ARCHIVE);
+  if(!reports)throw new Error('برگه مرجع ثبت پیدا نشد.');
+  if(reports.getLastRow()>=4)backupReportSheetBeforeSchemaChange_(reports);
+  if(archive&&archive.getLastRow()>=4)backupReportSheetBeforeSchemaChange_(archive);
+  invalidateReportSchemaCache_();
+  [reports,archive].forEach(sh=>{
+    if(!sh||sh.getLastRow()<4)return;
+    formatAndRepairReportSheet_(sh);
+    formatReportLayout_(sh);
+  });
+  invalidateReportSchemaCache_();
+  return 'ترمیم شماره ردیف و تاریخ شمسی انجام شد؛ نسخه پشتیبان هر شیت نیز ساخته شد.';
+}
+
 function formatAndRepairReportSheet_(sh){
  if(!sh||sh.getLastRow()<4)return;
  const schema=reportSchema_(sh),ix=schema.index,start=schema.dataStart,last=sh.getLastRow(),width=schema.headers.length;
  const rows=sh.getRange(start,1,last-start+1,width).getValues();
  const base=readBase_(),byCode={};(base.operators||[]).forEach(x=>{byCode[String(x.code||'').trim()]=String(x.title||'').trim();});
+ let reportSequence=0;
  rows.forEach((r,i)=>{
-   r[ix['ردیف']]=i+1;
+   if(ix['شناسه گزارش']!==undefined&&!r[ix['شناسه گزارش']])return;
+   r[ix['ردیف']]=++reportSequence;
+   if(ix['تاریخ شمسی']!==undefined&&ix['تاریخ میلادی ISO']!==undefined){
+     r[ix['تاریخ شمسی']]=isoToJalaliString_(r[ix['تاریخ میلادی ISO']],r[ix['تاریخ شمسی']]);
+   }
    Object.keys(schema.operatorColumns).forEach(stage=>{
      schema.operatorColumns[stage].forEach(pair=>{
        const code=String(r[pair.code]||'').trim();
@@ -427,6 +448,7 @@ function formatAndRepairReportSheet_(sh){
    const total=schema.defectNames.reduce((v,n)=>v+(Number(r[ix[n]])||0),0),count=Number(r[ix['تعداد بازرسی‌شده']])||0;
    r[ix['جمع کل عیوب']]=total;r[ix['درصد عیوب']]=count?total/count:0;
  });
+ if(ix['تاریخ شمسی']!==undefined)sh.getRange(start,ix['تاریخ شمسی']+1,rows.length,1).setNumberFormat('@');
  sh.getRange(start,1,rows.length,width).setValues(rows);
  ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(n=>{if(ix[n]!==undefined)sh.getRange(start,ix[n]+1,rows.length,1).setNumberFormat('#,##0');});
  sh.getRange(start,ix['درصد عیوب']+1,rows.length,1).setNumberFormat('0.00%');
