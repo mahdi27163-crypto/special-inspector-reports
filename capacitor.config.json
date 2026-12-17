@@ -1,16 +1,7 @@
 {
   "appId": "ir.specialinspector.reports",
   "appName": "گزارش بازرسان ویژه",
-  "webDir": ".",
-  "server": {
-    "url": "https://mahdi27163-crypto.github.io/special-inspector-reports/",
-    "cleartext": false,
-    "allowNavigation": [
-      "mahdi27163-crypto.github.io",
-      "script.google.com",
-      "script.googleusercontent.com"
-    ]
-  },
+  "webDir": "native-web",
   "android": {
     "allowMixedContent": false
   }
