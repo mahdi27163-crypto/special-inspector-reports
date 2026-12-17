@@ -370,11 +370,15 @@ function syncBaseEditToHistory_(ss,group,oldCode,oldTitle,newCode,newTitle){
     if(group==='مشتری')replaceColumn('نام مشتری',oldTitle,newTitle);
     if(group==='محصول')replaceColumn('نام محصول',oldTitle,newTitle);
   });
-  if(group==='بازرس'&&String(oldCode)!==String(newCode)){
+  if(group==='بازرس'){
     const users=ss.getSheetByName(CFG.USERS);
     if(users&&users.getLastRow()>=2){
-      const rg=users.getRange(2,7,users.getLastRow()-1,1),v=rg.getDisplayValues();let changed=false;
-      for(let i=0;i<v.length;i++)if(String(v[i][0]).trim()===String(oldCode)){v[i][0]=newCode;changed=true;}
+      const rg=users.getRange(2,1,users.getLastRow()-1,7),v=rg.getValues();let changed=false;
+      for(let i=0;i<v.length;i++)if(String(v[i][6]||'').trim()===String(oldCode)){
+        v[i][1]=newTitle;
+        v[i][6]=newCode;
+        changed=true;
+      }
       if(changed)rg.setValues(v);
     }
   }
