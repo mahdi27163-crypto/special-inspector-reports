@@ -411,47 +411,91 @@ function repairVisiblePercentColumn_(sh){
   sh.getRange(schema.dataStart,ix['جمع کل عیوب']+1,count,1).setValues(totals).setNumberFormat('#,##0');
   sh.getRange(schema.dataStart,ix['درصد عیوب']+1,count,1).setValues(percentages).setNumberFormat('0.00%');
 }
-// ترمیم کنترل‌شده شماره ردیف و تاریخ شمسی؛ قبل از تغییر از هر دو شیت پشتیبان می‌گیرد.
+// ترمیم ایمن و محدود به «مرجع ثبت»؛ ابتدا اعتبارسنجی، سپس پشتیبان و در پایان بازنویسی فشرده.
 function repairReportSheetsOnce(){
-  const ss=SpreadsheetApp.getActive(),reports=ss.getSheetByName(CFG.REPORTS),archive=ss.getSheetByName(CFG.ARCHIVE);
-  if(!reports)throw new Error('برگه مرجع ثبت پیدا نشد.');
-  if(reports.getLastRow()>=4)backupReportSheetBeforeSchemaChange_(reports);
-  if(archive&&archive.getLastRow()>=4)backupReportSheetBeforeSchemaChange_(archive);
-  invalidateReportSchemaCache_();
-  [reports,archive].forEach(sh=>{
-    if(!sh||sh.getLastRow()<4)return;
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error('سامانه در حال ذخیره گزارش است؛ چند لحظه بعد دوباره اجرا کنید.');
+  try{
+    const ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.REPORTS);
+    if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');
+    if(sh.getLastRow()<4)return 'برگه مرجع ثبت گزارش قابل ترمیمی ندارد.';
+    invalidateReportSchemaCache_();
+    const schema=reportSchema_(sh),ix=schema.index;
+    if(ix['شناسه گزارش']===undefined||ix['ردیف']===undefined||ix['تاریخ شمسی']===undefined)
+      throw new Error('ستون‌های شناسه گزارش، ردیف یا تاریخ شمسی شناسایی نشدند؛ هیچ تغییری انجام نشد.');
+    const backupName=backupReportSheetBeforeSchemaChange_(sh);
     formatAndRepairReportSheet_(sh);
     formatReportLayout_(sh);
-  });
-  invalidateReportSchemaCache_();
-  return 'ترمیم شماره ردیف و تاریخ شمسی انجام شد؛ نسخه پشتیبان هر شیت نیز ساخته شد.';
+    invalidateReportSchemaCache_();
+    return 'ترمیم فقط برگه مرجع ثبت انجام شد. گزارش‌های معتبر حفظ و فشرده‌سازی شدند؛ نسخه پشتیبان: '+backupName;
+  }finally{lock.releaseLock();}
 }
 
 function formatAndRepairReportSheet_(sh){
  if(!sh||sh.getLastRow()<4)return;
  const schema=reportSchema_(sh),ix=schema.index,start=schema.dataStart,last=sh.getLastRow(),width=schema.headers.length;
- const rows=sh.getRange(start,1,last-start+1,width).getValues();
- const base=readBase_(),byCode={};(base.operators||[]).forEach(x=>{byCode[String(x.code||'').trim()]=String(x.title||'').trim();});
- let reportSequence=0;
- rows.forEach((r,i)=>{
-   if(ix['شناسه گزارش']!==undefined&&!r[ix['شناسه گزارش']])return;
-   r[ix['ردیف']]=++reportSequence;
-   if(ix['تاریخ شمسی']!==undefined&&ix['تاریخ میلادی ISO']!==undefined){
-     r[ix['تاریخ شمسی']]=isoToJalaliString_(r[ix['تاریخ میلادی ISO']],r[ix['تاریخ شمسی']]);
+ const source=sh.getRange(start,1,last-start+1,width);
+ const values=source.getValues(),display=source.getDisplayValues();
+ const idCol=ix['شناسه گزارش'],rowCol=ix['ردیف'],dateCol=ix['تاریخ شمسی'],isoCol=ix['تاریخ میلادی ISO'];
+ if(idCol===undefined||rowCol===undefined||dateCol===undefined)throw new Error('ساختار ستون‌های اصلی معتبر نیست؛ ترمیم متوقف شد.');
+ const kept=[],base=readBase_(),byCode={};
+ (base.operators||[]).forEach(x=>{byCode[String(x.code||'').trim()]=String(x.title||'').trim();});
+ const allowedGarbageCols=new Set([rowCol,dateCol]);
+ if(isoCol!==undefined)allowedGarbageCols.add(isoCol);
+ for(let i=0;i<values.length;i++){
+   const r=values[i],id=String(r[idCol]===null?'':r[idCol]).trim();
+   if(!id){
+     const unexpected=[];
+     for(let j=0;j<r.length;j++){
+       const v=r[j];
+       if(v!==''&&v!==null&&v!==undefined&&!allowedGarbageCols.has(j))unexpected.push(schema.headers[j]||('ستون '+(j+1)));
+     }
+     if(unexpected.length)throw new Error('در ردیف '+(start+i)+' اطلاعاتی بدون شناسه گزارش در ستون «'+unexpected.slice(0,4).join('، ')+'» پیدا شد. برای جلوگیری از حذف احتمالی اطلاعات، هیچ تغییری انجام نشد.');
+     continue;
    }
-   Object.keys(schema.operatorColumns).forEach(stage=>{
+   r[rowCol]=kept.length+1;
+   if(isoCol!==undefined){
+     const iso=r[isoCol],s=(iso instanceof Date)?Utilities.formatDate(iso,'GMT','yyyy-MM-dd'):String(iso||'').trim();
+     const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+     let valid=false;
+     if(m){
+       const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),dt=new Date(Date.UTC(y,mo-1,d));
+       valid=dt.getUTCFullYear()===y&&dt.getUTCMonth()+1===mo&&dt.getUTCDate()===d&&y>=1900&&y<=2200;
+     }
+     if(valid){
+       const dt=new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3])));
+       const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'});
+       const p={};fmt.formatToParts(dt).forEach(x=>{if(x.type==='year'||x.type==='month'||x.type==='day')p[x.type]=x.value;});
+       r[dateCol]=String(p.year)+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0');
+     }else{
+       const shown=String(display[i][dateCol]||'').trim();
+       const existing=String(r[dateCol]||'').trim();
+       const candidate=/^\d{4}[\/-]\d{1,2}[\/-]\d{1,2}$/.test(shown)?shown:existing;
+       if(/^\d{4}[\/-]\d{1,2}[\/-]\d{1,2}$/.test(candidate))
+         r[dateCol]=candidate.replace(/-/g,'/').replace(/^(\d{4})\/(\d)\/(\d)$/,'$1/0$2/0$3').replace(/^(\d{4})\/(\d{2})\/(\d)$/,'$1/$2/0$3');
+       // اگر ISO نامعتبر باشد، تاریخ موجود دست‌نخورده می‌ماند.
+     }
+   }
+   Object.keys(schema.operatorColumns||{}).forEach(stage=>{
      schema.operatorColumns[stage].forEach(pair=>{
        const code=String(r[pair.code]||'').trim();
        if(code&&byCode[code])r[pair.name]=byCode[code];
      });
    });
    const total=schema.defectNames.reduce((v,n)=>v+(Number(r[ix[n]])||0),0),count=Number(r[ix['تعداد بازرسی‌شده']])||0;
-   r[ix['جمع کل عیوب']]=total;r[ix['درصد عیوب']]=count?total/count:0;
- });
- if(ix['تاریخ شمسی']!==undefined)sh.getRange(start,ix['تاریخ شمسی']+1,rows.length,1).setNumberFormat('@');
- sh.getRange(start,1,rows.length,width).setValues(rows);
- ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(n=>{if(ix[n]!==undefined)sh.getRange(start,ix[n]+1,rows.length,1).setNumberFormat('#,##0');});
- sh.getRange(start,ix['درصد عیوب']+1,rows.length,1).setNumberFormat('0.00%');
+   if(ix['جمع کل عیوب']!==undefined)r[ix['جمع کل عیوب']]=total;
+   if(ix['درصد عیوب']!==undefined)r[ix['درصد عیوب']]=count?total/count:0;
+   kept.push(r);
+ }
+ // پاک‌کردن محتوای محدوده قبلی، سپس نوشتن پیوسته فقط گزارش‌های دارای شناسه.
+ source.clearContent();
+ if(kept.length)sh.getRange(start,1,kept.length,width).setValues(kept);
+ const written=kept.length;
+ if(written){
+   sh.getRange(start,dateCol+1,written,1).setNumberFormat('@');
+   ['تعداد بازرسی‌شده','جمع کل عیوب'].concat(schema.defectNames).forEach(n=>{if(ix[n]!==undefined)sh.getRange(start,ix[n]+1,written,1).setNumberFormat('#,##0');});
+   if(ix['درصد عیوب']!==undefined)sh.getRange(start,ix['درصد عیوب']+1,written,1).setNumberFormat('0.00%');
+ }
 }
 function formatReportLayout_(sh){
  if(!sh||sh.getLastColumn()<1)return;
