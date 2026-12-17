@@ -304,7 +304,7 @@ function addBaseItem(token,group,code,title){
 }
 
 function backupBaseEditSheets_(ss){
-  const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd_HHmmss');
+  const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd_HHmmss')+'_'+Utilities.getUuid().slice(0,6);
   [CFG.BASE,CFG.USERS,CFG.REPORTS,CFG.ARCHIVE].forEach(name=>{
     const source=ss.getSheetByName(name);if(!source)return;
     const copy=source.copyTo(ss);
