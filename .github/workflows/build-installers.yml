@@ -1,0 +1,96 @@
+name: Build Android APK and Windows EXE
+
+on:
+  push:
+    branches:
+      - offline-pwa-development
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install dependencies
+        run: npm install
+      - name: Prepare bundled app files
+        shell: bash
+        run: |
+          mkdir -p native-web/icons
+          cp index.html config.js pwa-runtime.js manifest.webmanifest sw.js native-web/
+          cp icons/icon-192.png icons/icon-512.png native-web/icons/
+      - name: Create Android project
+        run: npx cap add android
+      - name: Sync Android project
+        run: npx cap sync android
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Rename APK
+        run: |
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/Special-Inspector-Reports-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: release-assets/Special-Inspector-Reports-Android.apk
+          retention-days: 30
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Prepare bundled app files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force native-web/icons | Out-Null
+          Copy-Item index.html,config.js,pwa-runtime.js,manifest.webmanifest,sw.js native-web/
+          Copy-Item icons/icon-192.png,icons/icon-512.png native-web/icons/
+      - name: Build Windows installer
+        run: npm run build:windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/*.exe
+          retention-days: 30
+
+  publish-installers:
+    runs-on: ubuntu-latest
+    needs:
+      - build-android
+      - build-windows
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-exe
+          path: release-assets
+      - name: Publish latest installers
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: native-installers-latest
+          name: Latest native installers
+          prerelease: true
+          make_latest: true
+          files: |
+            release-assets/Special-Inspector-Reports-Android.apk
+            release-assets/*.exe
+          fail_on_unmatched_files: true
