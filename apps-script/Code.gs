@@ -314,16 +314,26 @@ function backupBaseEditSheets_(ss){
   });
 }
 function syncBaseEditToHistory_(ss,group,oldCode,oldTitle,newCode,newTitle){
-  const names=[CFG.REPORTS,CFG.ARCHIVE];
-  names.forEach(sheetName=>{
-    const sh=ss.getSheetByName(sheetName);if(!sh||sh.getLastRow()<4)return;
-    const schema=reportSchema_(sh),ix=schema.index,start=schema.dataStart,last=sh.getLastRow(),count=last-start+1;
+  // Always read the live sheet structure; do not use a possibly stale 120-second schema cache.
+  const normalizeDigits=value=>String(value===null||value===undefined?'':value)
+    .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const norm=value=>normalizeDigits(value).trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+  const updated={reports:0,archive:0};
+  [CFG.REPORTS,CFG.ARCHIVE].forEach(sheetName=>{
+    const sh=ss.getSheetByName(sheetName);
+    if(!sh||sh.getLastRow()<4)return;
+    const schema=reportSchemaUncached_(sh),ix=schema.index;
+    const start=schema.dataStart||4,last=sh.getLastRow(),count=last-start+1;
     if(count<=0)return;
+    let changedRows=new Set();
     const replaceColumn=(header,from,to)=>{
       const col=ix[header];if(col===undefined)return;
       const rg=sh.getRange(start,col+1,count,1),values=rg.getValues(),display=rg.getDisplayValues();
       let changed=false;
-      for(let i=0;i<count;i++)if(String(display[i][0]??'')===String(from)){values[i][0]=to;changed=true;}
+      for(let i=0;i<count;i++)if(norm(display[i][0])===norm(from)){
+        values[i][0]=to;changed=true;changedRows.add(i);
+      }
       if(changed)rg.setValues(values);
     };
     if(group==='شیفت')replaceColumn('شیفت کاری',oldTitle,newTitle);
@@ -334,12 +344,16 @@ function syncBaseEditToHistory_(ss,group,oldCode,oldTitle,newCode,newTitle){
     if(group==='اپراتور'){
       (schema.operatorColumns?Object.keys(schema.operatorColumns):[]).forEach(stage=>{
         (schema.operatorColumns[stage]||[]).forEach(pair=>{
-          const codeRange=sh.getRange(start,pair.code+1,count,1),nameRange=sh.getRange(start,pair.name+1,count,1);
-          const codes=codeRange.getDisplayValues(),names=nameRange.getValues();let changed=false;
-          for(let i=0;i<count;i++)if(String(codes[i][0]??'').trim()===String(oldCode)){
-            codes[i][0]=newCode;names[i][0]=newTitle;changed=true;
+          const codeRange=sh.getRange(start,pair.code+1,count,1);
+          const nameRange=sh.getRange(start,pair.name+1,count,1);
+          const codes=codeRange.getDisplayValues(),names=nameRange.getValues();
+          let nameChanged=false,codeChanged=false;
+          for(let i=0;i<count;i++)if(norm(codes[i][0])===norm(oldCode)){
+            if(String(names[i][0]??'')!==String(newTitle)){names[i][0]=newTitle;nameChanged=true;changedRows.add(i);}
+            if(norm(oldCode)!==norm(newCode)){codes[i][0]=newCode;codeChanged=true;changedRows.add(i);}
           }
-          if(changed){codeRange.setValues(codes);nameRange.setValues(names);}
+          if(nameChanged)nameRange.setValues(names);
+          if(codeChanged)codeRange.setValues(codes);
         });
       });
       const jsonCol=ix['اپراتورها (JSON)'];
@@ -351,10 +365,10 @@ function syncBaseEditToHistory_(ss,group,oldCode,oldTitle,newCode,newTitle){
             const parsed=JSON.parse(raw);let rowChanged=false;
             Object.keys(parsed||{}).forEach(stage=>{
               const list=Array.isArray(parsed[stage])?parsed[stage]:(parsed[stage]?[parsed[stage]]:[]);
-              const next=list.map(v=>{if(String(v).trim()===String(oldCode)){rowChanged=true;return newCode;}return v;});
+              const next=list.map(v=>{if(norm(v)===norm(oldCode)){rowChanged=true;return newCode;}return v;});
               parsed[stage]=Array.isArray(parsed[stage])?next:(next[0]||'');
             });
-            if(rowChanged){values[i][0]=JSON.stringify(parsed);changed=true;}
+            if(rowChanged){values[i][0]=JSON.stringify(parsed);changed=true;changedRows.add(i);}
           }catch(e){throw new Error('به‌روزرسانی سوابق اپراتور متوقف شد؛ JSON گزارش در برگه «'+sheetName+'» و ردیف '+(start+i)+' معتبر نیست.');}
         }
         if(changed)rg.setValues(values);
@@ -363,26 +377,27 @@ function syncBaseEditToHistory_(ss,group,oldCode,oldTitle,newCode,newTitle){
     if(group==='عیب'){
       const col=ix[oldTitle];
       if(col!==undefined){
-        const headerRow=schema.dataStart===4?2:1;
-        sh.getRange(headerRow,col+1).setValue(newTitle);
+        const headerRow=4; // defect labels are in row 2; row 4 is not used as a header
+        const targetRow=schema.dataStart===4?2:1;
+        sh.getRange(targetRow,col+1).setValue(newTitle);
       }
     }
     if(group==='مشتری')replaceColumn('نام مشتری',oldTitle,newTitle);
     if(group==='محصول')replaceColumn('نام محصول',oldTitle,newTitle);
+    updated[sheetName===CFG.REPORTS?'reports':'archive']=changedRows.size;
   });
   if(group==='بازرس'){
     const users=ss.getSheetByName(CFG.USERS);
     if(users&&users.getLastRow()>=2){
       const rg=users.getRange(2,1,users.getLastRow()-1,7),v=rg.getValues();let changed=false;
-      for(let i=0;i<v.length;i++)if(String(v[i][6]||'').trim()===String(oldCode)){
-        v[i][1]=newTitle;
-        v[i][6]=newCode;
-        changed=true;
+      for(let i=0;i<v.length;i++)if(norm(v[i][6])===norm(oldCode)){
+        v[i][1]=newTitle;v[i][6]=newCode;changed=true;
       }
       if(changed)rg.setValues(v);
     }
   }
   invalidateReportSchemaCache_();
+  return updated;
 }
 function editBaseItem(token,group,rowNumber,code,title){
   if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');
