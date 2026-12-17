@@ -124,10 +124,14 @@ async function syncPending(token){if(!navigator.onLine||!token)return{sent:0,pen
 async function loginUsers(){try{const users=await remoteCall('listLoginUsers');await put(STORES.meta,users,'loginUsers');return users;}catch(e){const users=await get(STORES.meta,'loginUsers');if(users&&users.length)return users;throw e;}}
 function setToken(t){sessionToken=t||'';}function setActiveUser(username){activeSnapshotUser=String(username||'');}
 async function updateStatus(){const el=document.getElementById('pwaStatus');if(!el)return;const n=(await getQueue().catch(()=>[])).length,needLogin=!!(navigator.onLine&&n&&!sessionToken),btn=document.getElementById('syncLoginBtn');if(btn)btn.classList.toggle('hidden',!needLogin);el.className='pill '+(!navigator.onLine?'offline':n?'pending':'online');el.textContent=!navigator.onLine?'آفلاین'+(n?' • '+n+' معوق':''):needLogin?'آنلاین • ورود مجدد برای همگام‌سازی':n?'آنلاین • '+n+' معوق':'آنلاین • همگام';el.title=n+' عملیات در صف همگام‌سازی';}
-async function install(){if(!installPrompt)return false;installPrompt.prompt();const r=await installPrompt.userChoice;installPrompt=null;const b=document.getElementById('installPwaBtn');if(b)b.classList.add('hidden');return r.outcome==='accepted';}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;const b=document.getElementById('installPwaBtn');if(b)b.classList.remove('hidden');});
+function appIsInstalled(){return window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;}
+function showInstallButton(){const b=document.getElementById('installPwaBtn');if(b)b.classList.toggle('hidden',appIsInstalled());}
+async function install(){if(appIsInstalled()){alert('این برنامه قبلاً نصب شده است.');showInstallButton();return false;}if(!installPrompt){alert('برای نصب برنامه در Chrome، از منوی سه‌نقطه مرورگر گزینه «Cast, save, and share» و سپس «Install page as app» را انتخاب کنید. اگر این گزینه را نمی‌بینید، صفحه را یک بار تازه‌سازی کنید و دوباره امتحان کنید.');return false;}const promptEvent=installPrompt;installPrompt=null;await promptEvent.prompt();const r=await promptEvent.userChoice;const b=document.getElementById('installPwaBtn');if(b&&r.outcome==='accepted')b.classList.add('hidden');return r.outcome==='accepted';}
+window.installPwa=install;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;showInstallButton();});
+window.addEventListener('appinstalled',()=>{installPrompt=null;const b=document.getElementById('installPwaBtn');if(b)b.classList.add('hidden');});
 window.addEventListener('online',()=>{updateStatus();if(sessionToken)syncPending(sessionToken).then(()=>window.refresh&&window.refresh()).catch(e=>console.warn('Sync pending failed',e));});
 window.addEventListener('offline',updateStatus);
-window.addEventListener('load',updateStatus);
+window.addEventListener('load',()=>{updateStatus();showInstallButton();});
 window.PWA={call,remoteCall,setToken,setActiveUser,cacheSnapshot,getSnapshot,rememberOfflineAccess,offlineLogin,syncPending,updateStatus,loginUsers,install};
 })();
