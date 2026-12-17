@@ -77,7 +77,7 @@ function ensureBaseHeaders_(){const sh=SpreadsheetApp.getActive().getSheetByName
 
 function isoToJalaliString_(iso,fallback){
   // ISO معتبر، مبنای تبدیل میلادی به شمسی است.
-  const s=(iso instanceof Date)?'':String(iso||'').trim();
+  const s=(iso instanceof Date)?Utilities.formatDate(iso,'GMT','yyyy-MM-dd'):String(iso||'').trim();
   const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if(m){
     const d=new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3])));
@@ -183,6 +183,8 @@ function saveReport(token,d){
   const operatorByCode={};(base.operators||[]).forEach(x=>{operatorByCode[normalizeCode(x.code)]=String(x.title||'').trim();});
   const ops={};stages.forEach(stage=>{let list=Array.isArray(rawOps[stage])?rawOps[stage]:(rawOps[stage]?[rawOps[stage]]:[]);if(!list.length)list=(legacyKeys[stage]||[]).map(k=>rawOps[k]).filter(Boolean);ops[stage]=list.map(normalizeCode).filter(Boolean);ops[stage].forEach(c=>{if(!Object.prototype.hasOwnProperty.call(operatorByCode,c))throw new Error('کد اپراتور «'+c+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});});
   const row=new Array(schema.headers.length).fill(''),put=(name,value)=>{if(ix[name]!==undefined)row[ix[name]]=value;};
+  const targetRow=at||sh.getLastRow()+1;
+  put('ردیف',targetRow-schema.dataStart+1);
   put('شناسه گزارش',id);put('کاربر ثبت‌کننده',old?oldValue('کاربر ثبت‌کننده'):user.username);put('کد بازرس',code);put('نام بازرس',inspectorName);
   put('تاریخ شمسی',String(d.date));put('تاریخ میلادی ISO',jalaliToIso_(d.date));put('شیفت کاری',String(d.shift||''));put('خط بازرسی',String(d.line||''));
   put('نام مشتری',String(d.customer||''));put('نام محصول',String(d.product||''));
