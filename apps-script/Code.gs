@@ -303,25 +303,113 @@ function addBaseItem(token,group,code,title){
   }finally{lock.releaseLock();}
 }
 
+function backupBaseEditSheets_(ss){
+  const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd_HHmmss');
+  [CFG.BASE,CFG.USERS,CFG.REPORTS,CFG.ARCHIVE].forEach(name=>{
+    const source=ss.getSheetByName(name);if(!source)return;
+    const copy=source.copyTo(ss);
+    const safe=('پشتیبان_'+name+'_'+stamp).slice(0,95);
+    copy.setName(safe);
+    copy.hideSheet();
+  });
+}
+function syncBaseEditToHistory_(ss,group,oldCode,oldTitle,newCode,newTitle){
+  const names=[CFG.REPORTS,CFG.ARCHIVE];
+  names.forEach(sheetName=>{
+    const sh=ss.getSheetByName(sheetName);if(!sh||sh.getLastRow()<4)return;
+    const schema=reportSchema_(sh),ix=schema.index,start=schema.dataStart,last=sh.getLastRow(),count=last-start+1;
+    if(count<=0)return;
+    const replaceColumn=(header,from,to)=>{
+      const col=ix[header];if(col===undefined)return;
+      const rg=sh.getRange(start,col+1,count,1),values=rg.getValues(),display=rg.getDisplayValues();
+      let changed=false;
+      for(let i=0;i<count;i++)if(String(display[i][0]??'')===String(from)){values[i][0]=to;changed=true;}
+      if(changed)rg.setValues(values);
+    };
+    if(group==='شیفت')replaceColumn('شیفت کاری',oldTitle,newTitle);
+    if(group==='بازرس'){
+      replaceColumn('کد بازرس',oldCode,newCode);
+      replaceColumn('نام بازرس',oldTitle,newTitle);
+    }
+    if(group==='اپراتور'){
+      (schema.operatorColumns?Object.keys(schema.operatorColumns):[]).forEach(stage=>{
+        (schema.operatorColumns[stage]||[]).forEach(pair=>{
+          const codeRange=sh.getRange(start,pair.code+1,count,1),nameRange=sh.getRange(start,pair.name+1,count,1);
+          const codes=codeRange.getDisplayValues(),names=nameRange.getValues();let changed=false;
+          for(let i=0;i<count;i++)if(String(codes[i][0]??'').trim()===String(oldCode)){
+            codes[i][0]=newCode;names[i][0]=newTitle;changed=true;
+          }
+          if(changed){codeRange.setValues(codes);nameRange.setValues(names);}
+        });
+      });
+      const jsonCol=ix['اپراتورها (JSON)'];
+      if(jsonCol!==undefined){
+        const rg=sh.getRange(start,jsonCol+1,count,1),values=rg.getValues();let changed=false;
+        for(let i=0;i<count;i++){
+          const raw=String(values[i][0]||'');if(!raw)continue;
+          try{
+            const parsed=JSON.parse(raw);let rowChanged=false;
+            Object.keys(parsed||{}).forEach(stage=>{
+              const list=Array.isArray(parsed[stage])?parsed[stage]:(parsed[stage]?[parsed[stage]]:[]);
+              const next=list.map(v=>{if(String(v).trim()===String(oldCode)){rowChanged=true;return newCode;}return v;});
+              parsed[stage]=Array.isArray(parsed[stage])?next:(next[0]||'');
+            });
+            if(rowChanged){values[i][0]=JSON.stringify(parsed);changed=true;}
+          }catch(e){throw new Error('به‌روزرسانی سوابق اپراتور متوقف شد؛ JSON گزارش در برگه «'+sheetName+'» و ردیف '+(start+i)+' معتبر نیست.');}
+        }
+        if(changed)rg.setValues(values);
+      }
+    }
+    if(group==='عیب'){
+      const col=ix[oldTitle];
+      if(col!==undefined){
+        const headerRow=schema.dataStart===4?2:1;
+        sh.getRange(headerRow,col+1).setValue(newTitle);
+      }
+    }
+    if(group==='مشتری')replaceColumn('نام مشتری',oldTitle,newTitle);
+    if(group==='محصول')replaceColumn('نام محصول',oldTitle,newTitle);
+  });
+  if(group==='بازرس'&&String(oldCode)!==String(newCode)){
+    const users=ss.getSheetByName(CFG.USERS);
+    if(users&&users.getLastRow()>=2){
+      const rg=users.getRange(2,7,users.getLastRow()-1,1),v=rg.getDisplayValues();let changed=false;
+      for(let i=0;i<v.length;i++)if(String(v[i][0]).trim()===String(oldCode)){v[i][0]=newCode;changed=true;}
+      if(changed)rg.setValues(v);
+    }
+  }
+  invalidateReportSchemaCache_();
+}
 function editBaseItem(token,group,rowNumber,code,title){
   if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');
-  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];
+  const ss=SpreadsheetApp.getActive(),sh=ss.getSheetByName(CFG.BASE);
+  if(!sh)throw new Error('برگه اطلاعات پایه پیدا نشد.');
+  const row=Number(rowNumber),map={شیفت:{cols:[1]},بازرس:{cols:[2,3]},اپراتور:{cols:[4,5]},عیب:{cols:[6]},مشتری:{cols:[7]},محصول:{cols:[8]}},cfg=map[group];
   if(!cfg||!Number.isInteger(row)||row<2||row>sh.getLastRow())throw new Error('ردیف اطلاعات پایه معتبر نیست.');
   title=String(title||'').trim();if(!title)throw new Error('عنوان نمی‌تواند خالی باشد.');
-  if(cfg.cols.length===2){
-    code=String(code||'').trim();if(!code)throw new Error('کد الزامی است.');
-    const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.');
-    try{
-      const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
-      for(let r=2;r<=sh.getLastRow();r++){
-        if(r===row)continue;
-        const existing=String(sh.getRange(r,cfg.cols[0]).getDisplayValue());
-        if(norm(existing)&&norm(existing)===norm(code))throw new Error('این کد قبلاً به شخص دیگری اختصاص داده شده است.');
-      }
-      sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);
-    }finally{lock.releaseLock();}
-  }else sh.getRange(row,cfg.cols[0]).setValue(title);
-  return true;
+  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.');
+  try{
+    const old=sh.getRange(row,cfg.cols[0],1,cfg.cols.length).getDisplayValues()[0];
+    const oldCode=cfg.cols.length===2?String(old[0]||'').trim():'';
+    const oldTitle=String(old[cfg.cols.length===2?1:0]||'').trim();
+    if(!oldTitle)throw new Error('رکورد اطلاعات پایه خالی است.');
+    code=cfg.cols.length===2?String(code||'').trim():'';
+    if(cfg.cols.length===2&&!code)throw new Error('کد الزامی است.');
+    const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();
+    for(let r=2;r<=sh.getLastRow();r++){
+      if(r===row)continue;
+      const other=sh.getRange(r,cfg.cols[0],1,cfg.cols.length).getDisplayValues()[0];
+      if(cfg.cols.length===2){
+        if(norm(other[0])&&norm(other[0])===norm(code))throw new Error('این کد قبلاً به شخص دیگری اختصاص داده شده است.');
+      }else if(norm(other[0])&&norm(other[0])===norm(title))throw new Error('این عنوان قبلاً در اطلاعات پایه ثبت شده است.');
+    }
+    // Snapshot of the master data, users, live reports and archive before changing any historical value.
+    backupBaseEditSheets_(ss);
+    syncBaseEditToHistory_(ss,group,oldCode,oldTitle,code,title);
+    if(cfg.cols.length===2)sh.getRange(row,cfg.cols[0],1,2).setValues([[code,title]]);
+    else sh.getRange(row,cfg.cols[0]).setValue(title);
+    return {success:true,updatedHistory:true,backupCreated:true};
+  }finally{lock.releaseLock();}
 }
 function deleteBaseItem(token,group,rowNumber){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),row=Number(rowNumber),map={شیفت:[1],بازرس:[2,3],اپراتور:[4,5],عیب:[6],مشتری:[7],محصول:[8]},cols=map[group];if(!cols||!Number.isInteger(row)||row<2||row>sh.getLastRow())throw new Error('رکورد اطلاعات پایه معتبر نیست.');const current=sh.getRange(row,cols[0],1,cols.length).getDisplayValues()[0];if(!current.some(v=>String(v).trim()))throw new Error('این رکورد قبلاً حذف شده است.');sh.getRange(row,cols[0],1,cols.length).clearContent();return true;}
 function setBaseItemActive(token,group,codeOrTitle,active){if(session_(token).role!=='admin')throw new Error('فقط مدیر مجاز است.');const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE),cfg={شیفت:{col:1},بازرس:{col:2,name:3},اپراتور:{col:4,name:5},عیب:{col:6},مشتری:{col:7},محصول:{col:8}}[group];if(!cfg)throw new Error('گروه نامعتبر است.');for(let r=2;r<=sh.getLastRow();r++){const key=String(sh.getRange(r,cfg.col).getDisplayValue()),name=String(sh.getRange(r,cfg.name||cfg.col).getDisplayValue());if(key===String(codeOrTitle)||name===String(codeOrTitle)){if(active===false)sh.getRange(r,cfg.col,1,cfg.name?2:1).clearContent();return true;}}throw new Error('مورد پیدا نشد.');}
