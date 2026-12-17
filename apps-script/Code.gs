@@ -181,7 +181,19 @@ function saveReport(token,d){
   const legacyKeys={'کلینج اول':['کلینج اول'],'کلینج دوم':['کلینج دوم'],'ناخنی':['ناخنی'],'تست نشتی خشک/اتک':['تست نشتی خشک/اتک - اپراتور ۱','تست نشتی خشک/اتک - اپراتور ۲'],'تست نشتی غوطه‌وری در آب':['تست نشتی غوطه‌وری در آب - اپراتور ۱','تست نشتی غوطه‌وری در آب - اپراتور ۲']};
   const normalizeCode=value=>String(value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
   const operatorByCode={};(base.operators||[]).forEach(x=>{operatorByCode[normalizeCode(x.code)]=String(x.title||'').trim();});
-  const ops={};stages.forEach(stage=>{let list=Array.isArray(rawOps[stage])?rawOps[stage]:(rawOps[stage]?[rawOps[stage]]:[]);if(!list.length)list=(legacyKeys[stage]||[]).map(k=>rawOps[k]).filter(Boolean);ops[stage]=list.map(normalizeCode).filter(Boolean);ops[stage].forEach(c=>{if(!Object.prototype.hasOwnProperty.call(operatorByCode,c))throw new Error('کد اپراتور «'+c+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');});});
+  const ops={};stages.forEach(stage=>{
+    let list=Array.isArray(rawOps[stage])?rawOps[stage]:(rawOps[stage]?[rawOps[stage]]:[]);
+    if(!list.length)list=(legacyKeys[stage]||[]).map(k=>rawOps[k]).filter(Boolean);
+    ops[stage]=list.map(normalizeCode).filter(Boolean);
+    const seen=new Set();
+    ops[stage].forEach(c=>{
+      if(!Object.prototype.hasOwnProperty.call(operatorByCode,c))
+        throw new Error('کد اپراتور «'+c+'» برای بخش «'+stage+'» در اطلاعات پایه ثبت نشده است؛ ابتدا آن را ثبت کنید.');
+      if(seen.has(c))
+        throw new Error('کد اپراتور «'+c+'» در مرحله «'+stage+'» تکراری است. هر کد در هر مرحله فقط یک‌بار مجاز است.');
+      seen.add(c);
+    });
+  });
   const row=new Array(schema.headers.length).fill(''),put=(name,value)=>{if(ix[name]!==undefined)row[ix[name]]=value;};
   const targetRow=at||sh.getLastRow()+1;
   put('ردیف',targetRow-schema.dataStart+1);
@@ -208,6 +220,10 @@ function saveReport(token,d){
   if(ix['تاریخ شمسی']!==undefined)sh.getRange(targetRow,ix['تاریخ شمسی']+1).setNumberFormat('@');
   sh.getRange(targetRow,1,1,row.length).setValues([row]);
   if(!at)sh.setRowHeight(targetRow,28);
+  // اگر این گزارش اپراتورهای بیشتری از ظرفیت ستون‌های فعلی داشته باشد،
+  // پس از ذخیره JSON مرجع، ساختار ستون‌های نمایشی بدون حذف داده توسعه می‌یابد.
+  const needsOperatorExpansion=stages.some(stage=>ops[stage].length>((schema.operatorColumns&&schema.operatorColumns[stage])||[]).length);
+  if(needsOperatorExpansion)ensureReportSchemas_();
   _timing.sheetWriteMs=Date.now()-_mark;_timing.serverTotalMs=Date.now()-_started;
   return{id,total,percentage:pct*100,_timing};
 }
