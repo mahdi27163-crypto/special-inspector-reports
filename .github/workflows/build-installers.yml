@@ -84,13 +84,24 @@ jobs:
           name: windows-exe
           path: release-assets
       - name: Publish latest installers
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: native-installers-latest
-          name: Latest native installers
-          prerelease: true
-          make_latest: true
-          files: |
-            release-assets/Special-Inspector-Reports-Android.apk
-            release-assets/*.exe
-          fail_on_unmatched_files: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="native-installers-latest"
+          APK="release-assets/Special-Inspector-Reports-Android.apk"
+          shopt -s nullglob
+          EXES=(release-assets/*.exe)
+
+          test -s "$APK"
+          if [ "${#EXES[@]}" -eq 0 ]; then
+            echo "No Windows installer was downloaded."
+            exit 1
+          fi
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Latest native installers" --prerelease
+          fi
+
+          gh release upload "$TAG" "$APK" "${EXES[@]}" --clobber
