@@ -1,0 +1,46 @@
+{
+  "name": "special-inspector-reports",
+  "version": "1.0.0",
+  "private": true,
+  "description": "سامانه گزارش بازرسان ویژه",
+  "main": "electron-main.cjs",
+  "scripts": {
+    "build:windows": "electron-builder --win nsis --x64 --publish never",
+    "build:android": "cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/cli": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "electron": "^37.2.6",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "ir.specialinspector.reports",
+    "productName": "سامانه گزارش بازرسان ویژه",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron-main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "گزارش بازرسان ویژه"
+    }
+  }
+}
