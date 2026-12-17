@@ -744,6 +744,94 @@ function reportSchemaUncached_(sh){
  return{headers,index,defectNames,dataStart:4,operatorColumns,defectStart,totalCol:totalCol||0,percentCol:percentCol||0,canonical};
 }
 
+
+/**
+ * ابزار کنترل و اصلاح تاریخ‌های برگه «مرجع ثبت».
+ * منبع بازیابی، ستون «تاریخ میلادی ISO» است که هنگام ثبت گزارش
+ * مستقیماً از تاریخ انتخاب‌شده در برنامه ساخته می‌شود.
+ * این توابع فقط از ویرایشگر Apps Script اجرا می‌شوند و در API عمومی نیستند.
+ */
+function normalizeIsoDateCell_(value, spreadsheetTimeZone){
+  if(value instanceof Date && !isNaN(value.getTime())){
+    return Utilities.formatDate(value, spreadsheetTimeZone || Session.getScriptTimeZone() || 'GMT', 'yyyy-MM-dd');
+  }
+  const s=String(value===null||value===undefined?'':value).trim()
+    .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const m=s.match(/^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/);
+  if(!m)return '';
+  const p=m[1].split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]));
+  if(d.getUTCFullYear()!==p[0]||d.getUTCMonth()+1!==p[1]||d.getUTCDate()!==p[2])return '';
+  return m[1];
+}
+function normalizeJalaliDateCell_(value, spreadsheetTimeZone){
+  if(value instanceof Date && !isNaN(value.getTime())){
+    return Utilities.formatDate(value,spreadsheetTimeZone || Session.getScriptTimeZone() || 'GMT','yyyy/MM/dd');
+  }
+  const s=String(value===null||value===undefined?'':value).trim()
+    .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[.-]/g,'/');
+  const m=s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  return m?m[1]+'/'+String(m[2]).padStart(2,'0')+'/'+String(m[3]).padStart(2,'0'):'';
+}
+function collectReportDateMismatches_(){
+  const ss=SpreadsheetApp.getActive(),sh=ss&&ss.getSheetByName(CFG.REPORTS);
+  if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');
+  const schema=reportSchema_(sh),ix=schema.index;
+  if(ix['شناسه گزارش']===undefined||ix['تاریخ شمسی']===undefined||ix['تاریخ میلادی ISO']===undefined)
+    throw new Error('ستون‌های شناسه گزارش، تاریخ شمسی یا تاریخ میلادی ISO در مرجع ثبت کامل نیستند؛ هیچ تغییری انجام نشد.');
+  const last=sh.getLastRow(),start=schema.dataStart;
+  if(last<start)return{ss,sh,schema,start,last,changes:[],missingIso:0,invalidIso:0};
+  const width=Math.max(sh.getLastColumn(),schema.headers.length);
+  const values=sh.getRange(start,1,last-start+1,width).getValues();
+  const tz=ss.getSpreadsheetTimeZone(),changes=[];let missingIso=0,invalidIso=0;
+  values.forEach((row,i)=>{
+    const id=String(row[ix['شناسه گزارش']]||'').trim();
+    if(!id)return;
+    const iso=normalizeIsoDateCell_(row[ix['تاریخ میلادی ISO']],tz);
+    if(!iso){if(String(row[ix['تاریخ میلادی ISO']]||'').trim())invalidIso++;else missingIso++;return;}
+    let target='';
+    try{target=isoToJalaliString_(iso,'');}catch(e){target='';}
+    if(!target){invalidIso++;return;}
+    const current=normalizeJalaliDateCell_(row[ix['تاریخ شمسی']],tz);
+    if(current!==target){
+      changes.push({row:start+i,id,current:current||String(row[ix['تاریخ شمسی']]||''),target,iso});
+    }
+  });
+  return{ss,sh,schema,start,last,changes,missingIso,invalidIso};
+}
+/** فقط گزارش اختلاف؛ هیچ سلولی را تغییر نمی‌دهد. */
+function previewReportDateRepair(){
+  const a=collectReportDateMismatches_();
+  const result={sheet:CFG.REPORTS,checkedRows:Math.max(0,a.last-a.start+1),mismatches:a.changes.length,missingIso:a.missingIso,invalidIso:a.invalidIso,examples:a.changes.slice(0,30)};
+  Logger.log(JSON.stringify(result,null,2));
+  return result;
+}
+/**
+ * اصلاح کنترل‌شده تاریخ‌های شمسی با اتکا به ISO:
+ * ابتدا نسخه کامل پشتیبان می‌سازد، سپس فقط سلول‌های تاریخِ دارای ISO معتبر و مغایر را اصلاح می‌کند.
+ * ردیف‌های بدون ISO یا دارای ISO نامعتبر دست‌نخورده می‌مانند.
+ */
+function repairReportDatesFromISO(){
+  const a=collectReportDateMismatches_();
+  if(!a.changes.length){
+    const noChange={message:'هیچ اختلاف قابل اصلاحی پیدا نشد؛ شیت تغییری نکرد.',mismatches:0,missingIso:a.missingIso,invalidIso:a.invalidIso};
+    Logger.log(JSON.stringify(noChange,null,2));return noChange;
+  }
+  const stamp=Utilities.formatDate(new Date(),a.ss.getSpreadsheetTimeZone()||'GMT','yyyyMMdd_HHmmss');
+  const backupName=('پشتیبان_تاریخ_'+stamp).slice(0,99);
+  const backup=a.sh.copyTo(a.ss);
+  backup.setName(backupName);
+  const dateCol=a.schema.index['تاریخ شمسی']+1;
+  a.sh.getRange(a.start,dateCol,a.last-a.start+1,1).setNumberFormat('@');
+  a.changes.forEach(x=>a.sh.getRange(x.row,dateCol).setValue(x.target));
+  SpreadsheetApp.flush();
+  const result={message:'اصلاح تاریخ‌ها انجام شد.',backupSheet:backupName,corrected:a.changes.length,unchangedWithoutIso:a.missingIso,skippedInvalidIso:a.invalidIso,examples:a.changes.slice(0,30)};
+  Logger.log(JSON.stringify(result,null,2));
+  return result;
+}
+
 function readReports_(sh,user,archived){
  if(!sh||sh.getLastRow()<4)return[];const schema=reportSchema_(sh),ix=schema.index,values=sh.getDataRange().getValues(),out=[];
  for(let i=schema.dataStart-1;i<values.length;i++){const r=values[i];if(!r[ix['شناسه گزارش']])continue;if(!archived&&r[ix['زمان حذف']])continue;
