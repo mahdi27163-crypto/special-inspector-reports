@@ -23,6 +23,36 @@ jobs:
           java-version: '21'
       - name: Install dependencies
         run: npm install
+      - name: Patch Android printer UI-thread handling
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE="node_modules/@capgo/capacitor-printer/android/src/main/java/com/capgo/printer/Printer.java"
+          test -f "$FILE"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("node_modules/@capgo/capacitor-printer/android/src/main/java/com/capgo/printer/Printer.java")
+          source = path.read_text()
+          pattern = r"(public void printWebView\\(WebView webView, String name\\) throws Exception \\{\\s*if \\(webView == null\\) \\{\\s*throw new Exception\\(\"WebView not available\"\\);\\s*\\}\\s*)createWebPrintJob\\(webView, name\\);"
+          replacement = r"""\\1activity.runOnUiThread(
+                  new Runnable() {
+                      @Override
+                      public void run() {
+                          createWebPrintJob(webView, name);
+                      }
+                  }
+              );"""
+          updated, count = re.subn(pattern, replacement, source, count=1)
+          if count == 0:
+              if "activity.runOnUiThread" in source and "createWebPrintJob(webView, name)" in source:
+                  print("Printer UI-thread fix already present.")
+              else:
+                  raise SystemExit("Could not safely locate printWebView method for UI-thread patch.")
+          else:
+              path.write_text(updated)
+              print("Patched printWebView to execute WebView printing on Android main thread.")
+          PY
       - name: Prepare bundled app files
         shell: bash
         run: |
