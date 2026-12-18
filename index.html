@@ -549,9 +549,9 @@ async function exportCSV(){
   const {rows,defs,lead,operatorCounts,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
   const head=[...lead,...defs,'جمع کل عیوب','درصد عیوب'];
   stages.forEach((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>head.push(stage+' - اپراتور '+(j+1)+' - کد',stage+' - اپراتور '+(j+1)+' - نام')));
-  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[head.map(quote).join(',')];
-  rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(k=>c.push(defectValue(r.defects,k)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');c.push(...operatorCells(r));lines.push(c.map(quote).join(','));});
-  const t=['جمع کل','','','','','','','',''+inspectedTotal];defectTotals.forEach(v=>t.push(v));t.push(allDefects,(totalPercent*100).toFixed(2)+'%');for(let i=0;i<operatorCounts.reduce((s,n)=>s+n*2,0);i++)t.push('');lines.push(t.map(quote).join(','));
+  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[head.slice().reverse().map(quote).join(',')];
+  rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(k=>c.push(defectValue(r.defects,k)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');c.push(...operatorCells(r));lines.push(c.slice().reverse().map(quote).join(','));});
+  const t=['جمع کل','','','','','','','',''+inspectedTotal];defectTotals.forEach(v=>t.push(v));t.push(allDefects,(totalPercent*100).toFixed(2)+'%');for(let i=0;i<operatorCounts.reduce((s,n)=>s+n*2,0);i++)t.push('');lines.push(t.slice().reverse().map(quote).join(','));
   await deliverExportFile(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.csv');
  }catch(e){alert('تهیه خروجی CSV ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
