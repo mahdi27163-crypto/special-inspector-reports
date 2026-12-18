@@ -18,7 +18,8 @@
     "@capacitor/share": "^7.0.2",
     "esbuild": "^0.25.5",
     "xlsx": "^0.18.5",
-    "@capacitor-community/file-opener": "^7.0.1"
+    "@capacitor-community/file-opener": "^7.0.1",
+    "@capgo/capacitor-printer": "^7.0.14"
   },
   "build": {
     "appId": "ir.specialinspector.reports",
