@@ -1,6 +1,7 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileOpener } from '@capacitor-community/file-opener';
 import * as XLSX from 'xlsx';
+import { Printer } from '@capgo/capacitor-printer';
 
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -25,6 +26,9 @@ async function openSavedFile(path, contentType) {
 }
 
 window.NativeExportBridge = {
+  async printReport() {
+    await Printer.printWebView({ name: 'گزارش بازرسان ویژه' });
+  },
   async openBlob(blob, filename) {
     let outputBlob = blob;
     let outputName = filename;
