@@ -281,6 +281,11 @@ table td{
   box-sizing:border-box!important;
 }
 
+/* Center dashboard KPI content horizontally and vertically inside each card. */
+#page-dashboard .stat-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:166px;gap:3px;}
+#page-dashboard .stat-card .stat-icon{position:relative;z-index:1;margin:0 auto 5px;flex:0 0 auto;}
+#page-dashboard .stat-card span,#page-dashboard .stat-card b,#page-dashboard .stat-card small{position:relative;z-index:1;width:100%;text-align:center;margin-left:auto;margin-right:auto;}
+#page-dashboard .stat-card span{margin-top:0;}
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
