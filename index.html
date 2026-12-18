@@ -430,7 +430,7 @@ function reportChartHtml(list,emptyText){return list.length?list.map(g=>{const m
 function renderReports(){if(!data)return;const key=val('reportBy')||'product',rows=reportRowsForSelection(),causes=[...new Set((data.base.defects||[]).map(x=>x.title))],list=aggregateReportGroups(rows,causes,key),sum=reportSummaryValues(rows);document.getElementById('reportSummary').innerHTML=`<div><span>درصد عیوب کلی</span><b>${fa(sum.rate.toFixed(2))}٪</b></div><div><span>تعداد بازرسی‌شده</span><b>${fa(sum.inspected)}</b></div><div><span>جمع کل عیوب</span><b>${fa(sum.total)}</b></div>`;document.getElementById('managementReportHead').innerHTML='<tr>'+['ردیف',reportByLabel(key),'تعداد بازرسی‌شده',...causes,'جمع کل عیوب','درصد عیوب'].map((x,i)=>{const cls=i===0?'record-index-heading':(i===2?'report-inspected-heading':(i>=3&&i<3+causes.length?'report-defect-heading':''));const rotated=cls==='report-inspected-heading'||cls==='report-defect-heading';return `<th class="${cls}">${rotated?`<span class="record-rotated-heading">${esc(x)}</span>`:esc(x)}</th>`;}).join('')+'</tr>';const totalCells=causes.map(c=>`<th>${fa(rows.reduce((a,r)=>a+defectValue(r.defects,c),0))}</th>`).join('');document.getElementById('managementReportBody').innerHTML=reportTableHtml(list,causes,'برای فیلتر انتخاب‌شده گزارشی وجود ندارد.')+`<tr class="report-total-row"><th colspan="2">جمع کل</th><th>${fa(sum.inspected)}</th>${totalCells}<th>${fa(sum.total)}</th><th>${fa(sum.rate.toFixed(2))}٪</th></tr>`;document.getElementById('managementReportChart').innerHTML=reportChartHtml(list,'برای فیلتر انتخاب‌شده گزارشی وجود ندارد.');const from=val('reportFrom')||'ابتدا',to=val('reportTo')||'امروز',chosen=val('reportValue')||'همه موارد';document.getElementById('reportPrintMeta').textContent=`از تاریخ ${displayReportDate(from)} تا ${displayReportDate(to)} | گزارش بر اساس: ${reportByLabel(key)} | مقدار: ${chosen}`;renderShiftReport('day');renderShiftReport('night');}
 function renderShiftReport(which){const key=val('reportBy')||'product',all=reportRowsForSelection(),isDay=which==='day',rows=all.filter(r=>{const shift=String(r.shift||'').trim();return isDay?shift.includes('روز'):shift.includes('شب');}),causes=[...new Set((data.base.defects||[]).map(x=>x.title))],list=aggregateReportGroups(rows,causes,key),sum=reportSummaryValues(rows),title=isDay?'گزارش اختصاصی شیفت روز':'گزارش اختصاصی شیفت شب',prefix=isDay?'day':'night';document.getElementById(prefix+'ReportSummary').innerHTML=`<div><span>درصد عیوب</span><b>${fa(sum.rate.toFixed(2))}٪</b></div><div><span>تعداد بازرسی‌شده</span><b>${fa(sum.inspected)}</b></div><div><span>جمع کل عیوب</span><b>${fa(sum.total)}</b></div>`;document.getElementById(prefix+'ReportHead').innerHTML='<tr>'+['ردیف',reportByLabel(key),'تعداد بازرسی‌شده',...causes,'جمع کل عیوب','درصد عیوب'].map((x,i)=>{const cls=i===0?'record-index-heading':(i===2?'report-inspected-heading':(i>=3&&i<3+causes.length?'report-defect-heading':''));const rotated=cls==='report-inspected-heading'||cls==='report-defect-heading';return `<th class="${cls}">${rotated?`<span class="record-rotated-heading">${esc(x)}</span>`:esc(x)}</th>`;}).join('')+'</tr>';document.getElementById(prefix+'ReportBody').innerHTML=reportTableHtml(list,causes,'برای این شیفت و فیلترهای انتخاب‌شده گزارشی وجود ندارد.')+`<tr class="report-total-row"><th colspan="2">جمع کل</th><th>${fa(sum.inspected)}</th>${causes.map(c=>`<th>${fa(rows.reduce((a,r)=>a+defectValue(r.defects,c),0))}</th>`).join('')}<th>${fa(sum.total)}</th><th>${fa(sum.rate.toFixed(2))}٪</th></tr>`;document.getElementById(prefix+'ReportChart').innerHTML=reportChartHtml(list,'برای این شیفت داده‌ای وجود ندارد.');const from=val('reportFrom')||'ابتدا',to=val('reportTo')||'امروز';document.getElementById(prefix+'ReportMeta').textContent=`${title} | از تاریخ ${displayReportDate(from)} تا ${displayReportDate(to)} | ${reportByLabel(key)}: ${val('reportValue')||'همه موارد'}`;}
 function reportByLabel(k){return ({product:'محصول',customer:'مشتری',line:'خط بازرسی',date:'تاریخ',inspector:'بازرس'})[k]||'محصول';}
-function printManagementReport(){renderReports();window.print();}
+function printManagementReport(){try{renderReports();if(typeof window.print==='function'){window.print();}else{alert('قابلیت چاپ در این نسخه از برنامه پشتیبانی نمی‌شود. برنامه را با Chrome باز کنید و از منوی مرورگر گزینه چاپ را انتخاب کنید.');}}catch(e){alert('باز کردن پنجره چاپ ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}}
 function renderBase(){
  const b=data.base,groups=[['شیفت کاری',b.shifts,'شیفت'],['بازرسان',b.inspectors,'بازرس'],['اپراتورها',b.operators,'اپراتور'],['انواع عیب',b.defects,'عیب'],['مشتریان',b.customers,'مشتری'],['محصولات',b.products,'محصول']];
  document.getElementById('baseLists').innerHTML=groups.map(([title,items,g])=>`<div class="base-card"><h3>${title} <span class="pill">${fa(items.length)} مورد</span></h3><div class="base-add-row">${['بازرس','اپراتور'].includes(g)?`<input id="baseCode_${g}" placeholder="کد" aria-label="کد جدید ${title}">`:''}<input id="baseTitle_${g}" placeholder="${['بازرس','اپراتور'].includes(g)?'نام و نام خانوادگی':'عنوان مورد جدید'}" aria-label="عنوان جدید ${title}" oninput="const a=document.getElementById('baseFieldAlert_${g}');if(a)a.hidden=true"><button class="btn small" onclick="addBase('${g}')">＋ افزودن</button></div><div id="baseFieldAlert_${g}" class="base-field-alert ${baseNotice&&baseNotice.group===g?'success':''}" role="status" aria-live="polite" ${baseNotice&&baseNotice.group===g?'':'hidden'}>${baseNotice&&baseNotice.group===g?'✓ '+esc(baseNotice.message):''}</div><div class="table-wrap"><table class="base-edit-table"><thead><tr>${['کد','عنوان / نام','عملیات'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${items.map(x=>{
@@ -491,38 +491,50 @@ function exportRowsForDownload(){
  const totalPercent=inspectedTotal?allDefects/inspectedTotal:0;
  return {rows,defs,lead,operatorCounts,operatorColumnCount,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent};
 }
-function exportExcel(){
- const x=exportRowsForDownload();if(!x)return;
- const {rows,defs,lead,operatorCounts,operatorCells,operatorColumnCount,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
- const leadHtml=lead.map(v=>'<th rowspan="3">'+esc(v)+'</th>').join('');
- const defectGroup=defs.length?'<th colspan="'+defs.length+'">اطلاعات عیوب</th>':'';
- const tailHtml='<th rowspan="3">جمع کل عیوب</th><th rowspan="3">درصد عیوب</th>';
- const stageGroup=stages.map((stage,i)=>'<th colspan="'+(operatorCounts[i]*2)+'">'+esc(stage)+'</th>').join('');
- const operatorNames=stages.map((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>'<th colspan="2">اپراتور '+(j+1)+'</th>').join('')).join('');
- const defectSubs=defs.map(v=>'<th rowspan="2">'+esc(v)+'</th>').join('');
- const operatorSubs=stages.map((stage,i)=>Array.from({length:operatorCounts[i]},()=>'<th>کد</th><th>نام</th>').join('')).join('');
- const header='<tr>'+leadHtml+defectGroup+tailHtml+stageGroup+'</tr><tr>'+defectSubs+operatorNames+'</tr><tr>'+operatorSubs+'</tr>';
- const body=rows.map((r,i)=>{
-  const cells=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];
-  defs.forEach(k=>cells.push(defectValue(r.defects,k)));
-  cells.push(defectTotal(r.defects),num(r.inspectedCount)?defectTotal(r.defects)/num(r.inspectedCount):0);
-  cells.push(...operatorCells(r));
-  return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
- }).join('');
- const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
- const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}\n</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
- const blob=new Blob(['\\ufeff',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.xls';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+async function deliverExportFile(blob,filename){
+ const file=new File([blob],filename,{type:blob.type||'application/octet-stream'});
+ if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+  await navigator.share({files:[file],title:filename});return;
+ }
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();
+ setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},60000);
 }
-function exportCSV(){
- const x=exportRowsForDownload();if(!x)return;
- const {rows,defs,lead,operatorCounts,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
- const head=[...lead,...defs,'جمع کل عیوب','درصد عیوب'];
- stages.forEach((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>head.push(stage+' - اپراتور '+(j+1)+' - کد',stage+' - اپراتور '+(j+1)+' - نام')));
- const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[head.map(quote).join(',')];
- rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(k=>c.push(defectValue(r.defects,k)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');c.push(...operatorCells(r));lines.push(c.map(quote).join(','));});
- const t=['جمع کل','','','','','','','',''+inspectedTotal];defectTotals.forEach(v=>t.push(v));t.push(allDefects,(totalPercent*100).toFixed(2)+'%');for(let i=0;i<operatorCounts.reduce((s,n)=>s+n*2,0);i++)t.push('');lines.push(t.map(quote).join(','));
- const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='سوابق-ثبت-بازرسان-ویژه.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+async function exportExcel(){
+ try{
+  const x=exportRowsForDownload();if(!x){alert('اطلاعات گزارش برای خروجی در دسترس نیست.');return;}
+  const {rows,defs,lead,operatorCounts,operatorCells,operatorColumnCount,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
+  const leadHtml=lead.map(v=>'<th rowspan="3">'+esc(v)+'</th>').join('');
+  const defectGroup=defs.length?'<th colspan="'+defs.length+'">اطلاعات عیوب</th>':'';
+  const tailHtml='<th rowspan="3">جمع کل عیوب</th><th rowspan="3">درصد عیوب</th>';
+  const stageGroup=stages.map((stage,i)=>'<th colspan="'+(operatorCounts[i]*2)+'">'+esc(stage)+'</th>').join('');
+  const operatorNames=stages.map((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>'<th colspan="2">اپراتور '+(j+1)+'</th>').join('')).join('');
+  const defectSubs=defs.map(v=>'<th rowspan="2">'+esc(v)+'</th>').join('');
+  const operatorSubs=stages.map((stage,i)=>Array.from({length:operatorCounts[i]},()=>'<th>کد</th><th>نام</th>').join('')).join('');
+  const header='<tr>'+leadHtml+defectGroup+tailHtml+stageGroup+'</tr><tr>'+defectSubs+operatorNames+'</tr><tr>'+operatorSubs+'</tr>';
+  const body=rows.map((r,i)=>{
+   const cells=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];
+   defs.forEach(k=>cells.push(defectValue(r.defects,k)));
+   cells.push(defectTotal(r.defects),num(r.inspectedCount)?defectTotal(r.defects)/num(r.inspectedCount):0);
+   cells.push(...operatorCells(r));
+   return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
+  }).join('');
+  const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
+  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+  await deliverExportFile(new Blob(['\uFEFF',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.xls');
+ }catch(e){alert('تهیه خروجی اکسل ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
+}
+async function exportCSV(){
+ try{
+  const x=exportRowsForDownload();if(!x){alert('اطلاعات گزارش برای خروجی در دسترس نیست.');return;}
+  const {rows,defs,lead,operatorCounts,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent}=x;
+  const head=[...lead,...defs,'جمع کل عیوب','درصد عیوب'];
+  stages.forEach((stage,i)=>Array.from({length:operatorCounts[i]},(_,j)=>head.push(stage+' - اپراتور '+(j+1)+' - کد',stage+' - اپراتور '+(j+1)+' - نام')));
+  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[head.map(quote).join(',')];
+  rows.forEach((r,i)=>{const c=[i+1,displayReportDate(r.dateISO||r.date),r.inspectorCode,r.inspectorName,r.shift,r.line,r.customer,r.product,num(r.inspectedCount)];defs.forEach(k=>c.push(defectValue(r.defects,k)));c.push(defectTotal(r.defects),(num(r.inspectedCount)?(defectTotal(r.defects)/num(r.inspectedCount)*100).toFixed(2):'0.00')+'%');c.push(...operatorCells(r));lines.push(c.map(quote).join(','));});
+  const t=['جمع کل','','','','','','','',''+inspectedTotal];defectTotals.forEach(v=>t.push(v));t.push(allDefects,(totalPercent*100).toFixed(2)+'%');for(let i=0;i<operatorCounts.reduce((s,n)=>s+n*2,0);i++)t.push('');lines.push(t.map(quote).join(','));
+  await deliverExportFile(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.csv');
+ }catch(e){alert('تهیه خروجی CSV ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
 function updateLiveClocks(){
  const now=new Date(),tz='Asia/Tehran';
