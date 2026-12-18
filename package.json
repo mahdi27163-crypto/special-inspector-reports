@@ -16,7 +16,9 @@
     "electron-builder": "^26.0.12",
     "@capacitor/filesystem": "^7.1.4",
     "@capacitor/share": "^7.0.2",
-    "esbuild": "^0.25.5"
+    "esbuild": "^0.25.5",
+    "xlsx": "^0.18.5",
+    "@capacitor-community/file-opener": "^7.0.1"
   },
   "build": {
     "appId": "ir.specialinspector.reports",
