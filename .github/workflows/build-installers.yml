@@ -34,8 +34,8 @@ jobs:
           import re
           path = Path("node_modules/@capgo/capacitor-printer/android/src/main/java/com/capgo/printer/Printer.java")
           source = path.read_text()
-          pattern = r"(public void printWebView\\(WebView webView, String name\\) throws Exception \\{\\s*if \\(webView == null\\) \\{\\s*throw new Exception\\(\"WebView not available\"\\);\\s*\\}\\s*)createWebPrintJob\\(webView, name\\);"
-          replacement = r"""\\1activity.runOnUiThread(
+          pattern = r"(public void printWebView\(WebView webView, String name\) throws Exception \{\s*if \(webView == null\) \{\s*throw new Exception\(\"WebView not available\"\);\s*\}\s*)createWebPrintJob\(webView, name\);"
+          replacement = r"""\1activity.runOnUiThread(
                   new Runnable() {
                       @Override
                       public void run() {
@@ -45,13 +45,22 @@ jobs:
               );"""
           updated, count = re.subn(pattern, replacement, source, count=1)
           if count == 0:
-              if "activity.runOnUiThread" in source and "createWebPrintJob(webView, name)" in source:
-                  print("Printer UI-thread fix already present.")
+              method_start = source.find("public void printWebView(WebView webView, String name)")
+              method_end = source.find("// MARK: - Private Helper Methods", method_start)
+              method = source[method_start:method_end] if method_start >= 0 and method_end > method_start else ""
+              if "activity.runOnUiThread" in method and "createWebPrintJob(webView, name)" in method:
+                  print("Printer UI-thread fix already present in printWebView.")
               else:
-                  raise SystemExit("Could not safely locate printWebView method for UI-thread patch.")
+                  raise SystemExit("Could not safely patch printWebView; UI-thread fix is not present in that method.")
           else:
               path.write_text(updated)
-              print("Patched printWebView to execute WebView printing on Android main thread.")
+              verify = path.read_text()
+              method_start = verify.find("public void printWebView(WebView webView, String name)")
+              method_end = verify.find("// MARK: - Private Helper Methods", method_start)
+              method = verify[method_start:method_end] if method_start >= 0 and method_end > method_start else ""
+              if "activity.runOnUiThread" not in method or "createWebPrintJob(webView, name)" not in method:
+                  raise SystemExit("Post-patch verification failed: printWebView is not using the Android UI thread.")
+              print("Verified: printWebView now creates the print job on Android main thread.")
           PY
       - name: Prepare bundled app files
         shell: bash
