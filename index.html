@@ -499,7 +499,10 @@ async function deliverExportFile(blob,filename){
   if(!window.NativeExportBridge||typeof window.NativeExportBridge.shareBlob!=='function'){
    throw new Error('امکان ارتباط با بخش ذخیره‌سازی اندروید فراهم نشد. نسخه برنامه را به‌روزرسانی کنید.');
   }
-  await window.NativeExportBridge.shareBlob(blob,filename);
+  if(typeof window.NativeExportBridge.openBlob!=='function'){
+   throw new Error('امکان بازکردن مستقیم فایل در اندروید فراهم نشد. نسخه برنامه را به‌روزرسانی کنید.');
+  }
+  await window.NativeExportBridge.openBlob(blob,filename);
   return;
  }
  if(typeof File!=='undefined'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'){

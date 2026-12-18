@@ -1,5 +1,6 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { FileOpener } from '@capacitor-community/file-opener';
+import * as XLSX from 'xlsx';
 
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -15,20 +16,43 @@ function blobToBase64(blob) {
   });
 }
 
+async function openSavedFile(path, contentType) {
+  await FileOpener.open({
+    filePath: path,
+    contentType,
+    openWithDefault: true
+  });
+}
+
 window.NativeExportBridge = {
-  async shareBlob(blob, filename) {
-    const data = await blobToBase64(blob);
+  async openBlob(blob, filename) {
+    let outputBlob = blob;
+    let outputName = filename;
+    let contentType = blob.type || 'application/octet-stream';
+
+    // The existing browser export is an HTML table with an .xls suffix.
+    // Convert that table into a real Office Open XML workbook for Android Excel.
+    if (/\.xls$/i.test(filename) && !/\.xlsx$/i.test(filename)) {
+      const html = await blob.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const table = doc.querySelector('table');
+      if (!table) throw new Error('جدول خروجی اکسل پیدا نشد.');
+      const workbook = XLSX.utils.table_to_book(table, { raw: true });
+      const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+      outputBlob = new Blob([bytes], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      outputName = filename.replace(/\.xls$/i, '.xlsx');
+      contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
+
+    const data = await blobToBase64(outputBlob);
     const saved = await Filesystem.writeFile({
-      path: filename,
+      path: outputName,
       data,
-      directory: Directory.Cache,
+      directory: Directory.Documents,
       recursive: true
     });
-    await Share.share({
-      title: filename,
-      text: 'فایل خروجی سامانه گزارش بازرسان ویژه',
-      files: [saved.uri],
-      dialogTitle: 'ذخیره یا ارسال فایل خروجی'
-    });
+    await openSavedFile(saved.uri, contentType);
   }
 };
