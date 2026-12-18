@@ -42,6 +42,9 @@ window.NativeExportBridge = {
       const table = doc.querySelector('table');
       if (!table) throw new Error('جدول خروجی اکسل پیدا نشد.');
       const workbook = XLSX.utils.table_to_book(table, { raw: true });
+      // Open the worksheet with Excel's native right-to-left sheet view.
+      workbook.Workbook = workbook.Workbook || {};
+      workbook.Workbook.Views = [{ RTL: true }];
       const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
       outputBlob = new Blob([bytes], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
