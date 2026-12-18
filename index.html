@@ -492,7 +492,16 @@ function exportRowsForDownload(){
  return {rows,defs,lead,operatorCounts,operatorColumnCount,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent};
 }
 async function deliverExportFile(blob,filename){
- // File constructor is not available in every Android WebView; use native sharing only when fully supported.
+ // Capacitor Android WebView cannot reliably download blob: URLs through an anchor.
+ // Use the native Filesystem + Share bridge so Android opens its real share/save sheet.
+ const cap=window.Capacitor;
+ if(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform()){
+  if(!window.NativeExportBridge||typeof window.NativeExportBridge.shareBlob!=='function'){
+   throw new Error('امکان ارتباط با بخش ذخیره‌سازی اندروید فراهم نشد. نسخه برنامه را به‌روزرسانی کنید.');
+  }
+  await window.NativeExportBridge.shareBlob(blob,filename);
+  return;
+ }
  if(typeof File!=='undefined'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'){
   try{
    const file=new File([blob],filename,{type:blob.type||'application/octet-stream'});
@@ -502,7 +511,6 @@ async function deliverExportFile(blob,filename){
    }
   }catch(e){
    if(e&&e.name==='AbortError')return;
-   // Continue to the browser download fallback if native sharing is unavailable.
   }
  }
  if(typeof URL==='undefined'||typeof URL.createObjectURL!=='function')throw new Error('امکان ساخت لینک دانلود در این مرورگر وجود ندارد');
@@ -571,4 +579,4 @@ function initDatePicker(){['date','recordFrom','recordTo','reportFrom','reportTo
  new MutationObserver(rs=>rs.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)scan(n.parentNode);else if(n.nodeType===Node.ELEMENT_NODE)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
  document.addEventListener('input',e=>{const x=e.target;if(x&&x.matches('input:not([type="password"])'))x.value=x.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);});
 })();
-</script><script src="./config.js"></script><script src="./pwa-runtime.js"></script><script>window.addEventListener("error",function(e){const m=document.getElementById("loginMsg");if(m&&!m.textContent)m.textContent="خطای اجرای صفحه: "+(e.message||"خطای نامشخص");});if(typeof loadLoginUsers==="function")loadLoginUsers();else{const m=document.getElementById("loginMsg");if(m)m.textContent="تابع بارگذاری فهرست کاربران اجرا نشده است؛ خطای اسکریپت وجود دارد.";}if("serviceWorker" in navigator){let reloading=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading)return;reloading=true;location.reload();},{once:true});window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(reg=>reg.update()).catch(e=>console.warn("Service worker registration failed",e)));}</script></body></html>
+</script><script src="./config.js"></script><script src="./native-export-bridge.js"></script><script src="./pwa-runtime.js"></script><script>window.addEventListener("error",function(e){const m=document.getElementById("loginMsg");if(m&&!m.textContent)m.textContent="خطای اجرای صفحه: "+(e.message||"خطای نامشخص");});if(typeof loadLoginUsers==="function")loadLoginUsers();else{const m=document.getElementById("loginMsg");if(m)m.textContent="تابع بارگذاری فهرست کاربران اجرا نشده است؛ خطای اسکریپت وجود دارد.";}if("serviceWorker" in navigator){let reloading=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading)return;reloading=true;location.reload();},{once:true});window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(reg=>reg.update()).catch(e=>console.warn("Service worker registration failed",e)));}</script></body></html>

@@ -29,6 +29,8 @@ jobs:
           mkdir -p native-web/icons
           cp index.html config.js pwa-runtime.js manifest.webmanifest sw.js native-web/
           cp icons/icon-192.png icons/icon-512.png native-web/icons/
+      - name: Prepare Android native export bridge
+        run: npx esbuild native-export-bridge-entry.js --bundle --format=iife --target=es2020 --outfile=native-web/native-export-bridge.js
       - name: Create Android project
         run: npx cap add android
       - name: Sync Android project
