@@ -51,10 +51,12 @@ window.NativeExportBridge = {
     }
 
     const data = await blobToBase64(outputBlob);
+    // Save inside the app's private persistent storage. Android 10+ restricts
+    // direct writes to the public Documents folder (scoped storage / EACCES).
     const saved = await Filesystem.writeFile({
-      path: outputName,
+      path: `exports/${outputName}`,
       data,
-      directory: Directory.Documents,
+      directory: Directory.Data,
       recursive: true
     });
     await openSavedFile(saved.uri, contentType);
