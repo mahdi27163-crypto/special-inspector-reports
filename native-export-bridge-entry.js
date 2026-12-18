@@ -1,6 +1,6 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileOpener } from '@capacitor-community/file-opener';
-import * as XLSX from 'xlsx';
+import * as XLSX from 'xlsx-js-style';
 import { Printer } from '@capgo/capacitor-printer';
 
 function blobToBase64(blob) {
@@ -42,6 +42,22 @@ window.NativeExportBridge = {
       const table = doc.querySelector('table');
       if (!table) throw new Error('جدول خروجی اکسل پیدا نشد.');
       const workbook = XLSX.utils.table_to_book(table, { raw: true });
+      // Apply consistent Calibri 11 bold, centered formatting to every worksheet cell.
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet || !sheet['!ref']) continue;
+        const range = XLSX.utils.decode_range(sheet['!ref']);
+        for (let row = range.s.r; row <= range.e.r; row++) {
+          for (let col = range.s.c; col <= range.e.c; col++) {
+            const address = XLSX.utils.encode_cell({ r: row, c: col });
+            if (!sheet[address]) continue;
+            sheet[address].s = {
+              font: { name: 'Calibri', sz: 11, bold: true },
+              alignment: { horizontal: 'center', vertical: 'center' }
+            };
+          }
+        }
+      }
       // Open the worksheet with Excel's native right-to-left sheet view.
       workbook.Workbook = workbook.Workbook || {};
       workbook.Workbook.Views = [{ RTL: true }];
