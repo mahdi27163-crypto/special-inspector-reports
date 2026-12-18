@@ -42,6 +42,25 @@ window.NativeExportBridge = {
       const table = doc.querySelector('table');
       if (!table) throw new Error('جدول خروجی اکسل پیدا نشد.');
       const workbook = XLSX.utils.table_to_book(table, { raw: true });
+      // Preserve numeric percentage values as percentages in the native XLSX file.
+      // The HTML export marks these cells with class="percent" and stores ratios (0.01 = 1%).
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet) continue;
+        Array.from(table.rows).forEach((tr, rowIndex) => {
+          let columnIndex = 0;
+          Array.from(tr.cells).forEach(cell => {
+            if (cell.classList.contains('percent')) {
+              const address = XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex });
+              if (sheet[address]) {
+                sheet[address].t = 'n';
+                sheet[address].z = '0.00%';
+              }
+            }
+            columnIndex += Math.max(1, Number(cell.colSpan) || 1);
+          });
+        });
+      }
       // Apply consistent Calibri 11 bold, centered formatting to every worksheet cell.
       for (const sheetName of workbook.SheetNames) {
         const sheet = workbook.Sheets[sheetName];
