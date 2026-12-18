@@ -492,12 +492,23 @@ function exportRowsForDownload(){
  return {rows,defs,lead,operatorCounts,operatorColumnCount,operatorCells,defectTotals,inspectedTotal,allDefects,totalPercent};
 }
 async function deliverExportFile(blob,filename){
- const file=new File([blob],filename,{type:blob.type||'application/octet-stream'});
- if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-  await navigator.share({files:[file],title:filename});return;
+ // File constructor is not available in every Android WebView; use native sharing only when fully supported.
+ if(typeof File!=='undefined'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'){
+  try{
+   const file=new File([blob],filename,{type:blob.type||'application/octet-stream'});
+   if(navigator.canShare({files:[file]})){
+    await navigator.share({files:[file],title:filename});
+    return;
+   }
+  }catch(e){
+   if(e&&e.name==='AbortError')return;
+   // Continue to the browser download fallback if native sharing is unavailable.
+  }
  }
+ if(typeof URL==='undefined'||typeof URL.createObjectURL!=='function')throw new Error('امکان ساخت لینک دانلود در این مرورگر وجود ندارد');
  const url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();
+ a.href=url;a.download=filename;a.rel='noopener';a.style.position='fixed';a.style.left='-9999px';
+ document.body.appendChild(a);a.click();
  setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},60000);
 }
 async function exportExcel(){
