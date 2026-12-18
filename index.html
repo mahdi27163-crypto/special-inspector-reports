@@ -496,10 +496,7 @@ async function deliverExportFile(blob,filename){
  // Use the native Filesystem + Share bridge so Android opens its real share/save sheet.
  const cap=window.Capacitor;
  if(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform()){
-  if(!window.NativeExportBridge||typeof window.NativeExportBridge.shareBlob!=='function'){
-   throw new Error('امکان ارتباط با بخش ذخیره‌سازی اندروید فراهم نشد. نسخه برنامه را به‌روزرسانی کنید.');
-  }
-  if(typeof window.NativeExportBridge.openBlob!=='function'){
+   if(typeof window.NativeExportBridge.openBlob!=='function'){
    throw new Error('امکان بازکردن مستقیم فایل در اندروید فراهم نشد. نسخه برنامه را به‌روزرسانی کنید.');
   }
   await window.NativeExportBridge.openBlob(blob,filename);
