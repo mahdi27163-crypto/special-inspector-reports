@@ -286,6 +286,46 @@ table td{
 #page-dashboard .stat-card .stat-icon{position:relative;z-index:1;margin:0 auto 5px;flex:0 0 auto;}
 #page-dashboard .stat-card span,#page-dashboard .stat-card b,#page-dashboard .stat-card small{position:relative;z-index:1;width:100%;text-align:center;margin-left:auto;margin-right:auto;}
 #page-dashboard .stat-card span{margin-top:0;}
+
+/* Native Android: prevent report-entry controls and nested operator tables from widening the WebView. */
+@media(max-width:760px){
+ body.native-android #page-entry,
+ body.native-android #page-entry .panel,
+ body.native-android #page-entry .hero,
+ body.native-android #page-entry .field,
+ body.native-android #page-entry #operators,
+ body.native-android #page-entry #defects{min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+ body.native-android #page-entry .grid,
+ body.native-android #page-entry .grid.cols2,
+ body.native-android #page-entry .grid.cols3{grid-template-columns:minmax(0,1fr)!important}
+ body.native-android #page-entry .defect-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ body.native-android #page-entry .operator-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ body.native-android #page-entry .operator-card{width:100%!important;min-width:0!important;max-width:100%!important;overflow:hidden!important;padding:10px!important}
+ body.native-android #page-entry .operator-entry-wrap{width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important;touch-action:pan-y!important}
+ body.native-android #page-entry .operator-entry-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
+ body.native-android #page-entry .operator-entry-table th,
+ body.native-android #page-entry .operator-entry-table td{padding:6px 3px!important;font-size:10px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+ body.native-android #page-entry .operator-entry-table th:nth-child(1),
+ body.native-android #page-entry .operator-entry-table td:nth-child(1){width:11%!important}
+ body.native-android #page-entry .operator-entry-table th:nth-child(2),
+ body.native-android #page-entry .operator-entry-table td:nth-child(2){width:29%!important}
+ body.native-android #page-entry .operator-entry-table th:nth-child(3),
+ body.native-android #page-entry .operator-entry-table td:nth-child(3){width:38%!important}
+ body.native-android #page-entry .operator-entry-table th:nth-child(4),
+ body.native-android #page-entry .operator-entry-table td:nth-child(4){width:22%!important}
+ body.native-android #page-entry .operator-entry-table .operator-fields{display:table-row!important}
+ body.native-android #page-entry .operator-entry-table input{width:100%!important;min-width:0!important;max-width:100%!important;height:40px!important;padding:5px 3px!important;font-size:12px!important;box-sizing:border-box!important}
+ body.native-android #page-entry .operator-entry-table .btn{width:100%!important;min-width:0!important;padding:6px 2px!important;font-size:9px!important;white-space:normal!important}
+ body.native-android #page-entry .operator-stage-msg,
+ body.native-android #page-entry .base-field-alert{overflow-wrap:anywhere!important}
+ body.native-android #page-entry .actions{position:static!important;display:flex!important;flex-wrap:wrap!important;width:100%!important;min-width:0!important}
+ body.native-android #page-entry .actions .btn{flex:1 1 140px!important;min-width:0!important}
+ body.native-android #page-entry #entryDetailPanel .table-wrap{overflow-x:auto!important;touch-action:pan-x pan-y!important}
+ body.native-android #page-entry #entryDetailPanel table{width:max-content!important;min-width:780px!important;max-width:none!important}
+}
+@media(max-width:360px){
+ body.native-android #page-entry .defect-grid{grid-template-columns:minmax(0,1fr)!important}
+}
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
