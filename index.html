@@ -352,6 +352,32 @@ body.native-android .table-wrap:focus{outline:2px solid #0b9aab;outline-offset:2
 body.native-android .topbar-clock .clock-date,body.native-android .topbar-clock .clock-time,body.native-android .clock-widget .clock-date,body.native-android .clock-widget .clock-time{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;letter-spacing:.3px}
 body.native-android .topbar-clock .clock-date,body.native-android .clock-widget .clock-date{font-family:Arial,sans-serif!important}
 
+
+/* Android compact base-data editor and reliable mobile navigation */
+body.native-android #page-base .base-cards{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px;width:100%;min-width:0}
+body.native-android #page-base .base-card{width:100%;min-width:0;max-width:100%;padding:12px;box-sizing:border-box;overflow:hidden}
+body.native-android #page-base .base-add-row{display:flex!important;align-items:stretch;flex-wrap:nowrap;gap:7px;width:100%;min-width:0}
+body.native-android #page-base .base-add-row input{display:block;flex:1 1 0;width:1%;min-width:0;max-width:100%;height:44px;padding:8px;font-size:13px;box-sizing:border-box}
+body.native-android #page-base .base-add-row input[id^="baseCode_"]{flex:0 0 62px;width:62px}
+body.native-android #page-base .base-add-row .btn{flex:0 0 88px;min-width:0;width:88px;padding:7px 5px;font-size:12px;white-space:nowrap}
+body.native-android #page-base .base-edit-table{width:100%!important;min-width:0!important;max-width:100%;table-layout:fixed}
+body.native-android #page-base .base-edit-table th,body.native-android #page-base .base-edit-table td{padding:7px 4px;font-size:11px;overflow-wrap:anywhere}
+body.native-android #page-base .base-edit-table th:first-child,body.native-android #page-base .base-edit-table td:first-child{width:15%}
+body.native-android #page-base .base-edit-table th:nth-child(2),body.native-android #page-base .base-edit-table td:nth-child(2){width:39%}
+body.native-android #page-base .base-edit-table th:last-child,body.native-android #page-base .base-edit-table td:last-child{width:46%}
+body.native-android #page-base .base-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
+body.native-android #page-base .base-actions .btn{min-width:0;padding:7px 8px;font-size:11px}
+body.native-android #page-base .base-inline-input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;font-size:12px}
+body.native-android .sidebar .nav{display:flex;justify-content:space-between;gap:1px;overflow-x:auto;overscroll-behavior-x:contain}
+body.native-android .sidebar .nav button{flex:1 1 0;min-width:0;max-width:none;padding:5px 1px;font-size:8px;white-space:normal;line-height:1.25}
+body.native-android .sidebar .nav button .ico{width:23px;height:23px;flex:0 0 23px}
+body.native-android .topbar-clock{display:flex;flex-wrap:wrap;justify-content:center;min-width:0}
+body.native-android .topbar-clock>div:first-child{display:flex;align-items:center;gap:7px}
+body.native-android .topbar-clock .clock-day{font-size:10px}
+body.native-android .topbar-clock .clock-date{display:block!important;font-size:12px;font-weight:800;color:#24476c}
+body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;color:#173f70}
+@media(max-width:420px){body.native-android #page-base .base-card{padding:9px}body.native-android #page-base .base-add-row{gap:5px}body.native-android #page-base .base-add-row .btn{flex-basis:78px;width:78px;font-size:11px}body.native-android #page-base .base-add-row input[id^="baseCode_"]{flex-basis:54px;width:54px}body.native-android #page-base .base-edit-table th,body.native-android #page-base .base-edit-table td{font-size:10px;padding:6px 3px}}
+
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="clock-widget" id="sidebarClock" aria-live="off"><div class="clock-day">در حال دریافت روز</div><div class="clock-date">---</div><div class="clock-time">--:--:--</div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
