@@ -299,6 +299,48 @@ table td{
  .shift-report-print .report-chart-card{break-inside:avoid!important;page-break-inside:avoid!important}
  .shift-report-print .report-3d-chart{gap:4px!important}
 }
+
+/* Native Android: dedicated Pars Sahand industrial mobile skin. Web/PWA browser remains unchanged. */
+body.native-android{background:linear-gradient(160deg,#f7f9fd 0%,#e9eff8 58%,#fff7ec 100%);padding-bottom:84px}
+body.native-android .shell{padding:10px 10px 96px;max-width:760px}
+body.native-android .app{display:block}
+body.native-android .sidebar{position:fixed;z-index:1000;right:0;left:0;bottom:0;top:auto;min-height:0;height:auto;padding:8px 7px max(8px,env(safe-area-inset-bottom));margin:0;border-radius:20px 20px 0 0;background:linear-gradient(105deg,#101d3b 0%,#173f70 58%,#087e9b 100%);box-shadow:0 -8px 28px rgba(13,31,57,.2)}
+body.native-android .sidebar>.brand,body.native-android .sidebar>.clock-widget,body.native-android .sidebar>.nav-label,body.native-android .sidebar>.side-foot{display:none!important}
+body.native-android .sidebar .nav{display:flex;justify-content:space-around;gap:3px;overflow-x:auto;overflow-y:hidden;padding:0;scrollbar-width:none}
+body.native-android .sidebar .nav::-webkit-scrollbar{display:none}
+body.native-android .sidebar .nav button{display:flex;flex:1 0 64px;min-width:64px;max-width:105px;flex-direction:column;justify-content:center;gap:2px;padding:5px 3px;border-radius:12px;font-size:9px;white-space:nowrap;text-align:center}
+body.native-android .sidebar .nav button .ico{width:26px;height:25px;font-size:16px;background:#ffffff16}
+body.native-android .sidebar .nav button.active{background:linear-gradient(145deg,#ff9d16,#f07800);box-shadow:0 4px 12px #f0780045;color:#fff}
+body.native-android .main{width:100%;min-width:0}
+body.native-android .topbar{position:relative;display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;margin-bottom:12px;border-radius:17px;background:#fffffff0}
+body.native-android .page-heading{flex:1 1 48%;min-width:150px}
+body.native-android .page-heading h1{font-size:14px}
+body.native-android .topbar-clock{order:3;flex:1 1 auto;justify-content:center}
+body.native-android .user-tools{flex:1 1 100%;justify-content:space-between;gap:6px;flex-wrap:wrap}
+body.native-android #installAndroidBtn,body.native-android #installWindowsBtn{display:none!important}
+body.native-android .user-chip{order:-1;flex:1 1 auto;justify-content:flex-start}
+body.native-android .user-chip .avatar-photo-button{width:58px;height:58px;min-width:58px;flex-basis:58px;border-radius:16px}
+body.native-android .hero{padding:20px 18px;margin-bottom:12px;border-radius:19px;background:linear-gradient(110deg,#101d3b 0%,#173f70 58%,#087e9b 100%);border-bottom:5px solid #f28a08}
+body.native-android .hero h2{font-size:17px}
+body.native-android .hero .hero-tag{border-color:#ffb347;color:#ffe0ad}
+body.native-android .panel{padding:14px;margin-bottom:12px;border-radius:17px;box-shadow:0 7px 22px rgba(16,45,80,.07)}
+body.native-android .section-title{padding:8px 11px;margin:17px 0 11px;border-radius:10px;background:#f1f5fb;border-right:4px solid #f28a08;color:#173f70}
+body.native-android .btn{background:linear-gradient(110deg,#f28a08,#ffad20);box-shadow:0 5px 14px #f28a0830}
+body.native-android .btn.soft{background:#edf3fa;color:#24476c;box-shadow:none}
+body.native-android .btn.danger{background:#fff0f1;color:#c53d53;box-shadow:none}
+body.native-android .field input,body.native-android .field select,body.native-android .date-display{height:48px;border-radius:12px;font-size:14px}
+body.native-android #reportMainPanel input:not([type="hidden"]):not([readonly]):not([disabled]),body.native-android #reportMainPanel select:not([disabled]),body.native-android #reportMainPanel textarea:not([readonly]):not([disabled]){border-color:#0e9f9a}
+body.native-android .operator-card,body.native-android .defect-field,body.native-android .chart-card{border-radius:13px}
+body.native-android .actions{position:sticky;bottom:82px;z-index:20;padding:9px;border:1px solid #e4ebf3;border-radius:14px;background:#ffffffed;backdrop-filter:blur(8px)}
+body.native-android .actions .btn{min-height:45px}
+body.native-android .table-wrap{border-radius:12px}
+body.native-android .page-heading .heading-icon{background:#fff0d9;color:#d97706}
+body.native-android .login-screen{background:radial-gradient(circle at 15% 15%,#f59e0b55,transparent 30%),linear-gradient(145deg,#101d3b 0%,#173f70 65%,#087e9b 100%)}
+body.native-android .login-card{width:min(440px,100%);padding:30px 24px;border-radius:25px;border-top:5px solid #f28a08}
+body.native-android .login-logo{background:linear-gradient(145deg,#f28a08,#ffb12b);color:#142b49}
+body.native-android .login-card .btn{background:linear-gradient(110deg,#f28a08,#ffad20)}
+@media(max-width:420px){body.native-android .shell{padding-left:7px;padding-right:7px}body.native-android .topbar{padding:9px}body.native-android .user-tools>.btn{padding:7px 9px;font-size:10px}body.native-android .grid,body.native-android .grid.cols2,body.native-android .grid.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="clock-widget" id="sidebarClock" aria-live="off"><div class="clock-day">در حال دریافت روز</div><div class="clock-date">---</div><div class="clock-time">--:--:--</div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
@@ -585,4 +627,4 @@ function initDatePicker(){['date','recordFrom','recordTo','reportFrom','reportTo
  new MutationObserver(rs=>rs.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)scan(n.parentNode);else if(n.nodeType===Node.ELEMENT_NODE)scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
  document.addEventListener('input',e=>{const x=e.target;if(x&&x.matches('input:not([type="password"])'))x.value=x.value.replace(/[۰-۹٠-٩]/g,c=>map[c]);});
 })();
-</script><script src="./config.js"></script><script src="./native-export-bridge.js"></script><script src="./pwa-runtime.js"></script><script>window.addEventListener("error",function(e){const m=document.getElementById("loginMsg");if(m&&!m.textContent)m.textContent="خطای اجرای صفحه: "+(e.message||"خطای نامشخص");});if(typeof loadLoginUsers==="function")loadLoginUsers();else{const m=document.getElementById("loginMsg");if(m)m.textContent="تابع بارگذاری فهرست کاربران اجرا نشده است؛ خطای اسکریپت وجود دارد.";}if("serviceWorker" in navigator){let reloading=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading)return;reloading=true;location.reload();},{once:true});window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(reg=>reg.update()).catch(e=>console.warn("Service worker registration failed",e)));}</script></body></html>
+</script><script src="./config.js"></script><script src="./native-export-bridge.js"></script><script src="./pwa-runtime.js"></script><script>window.addEventListener("error",function(e){const m=document.getElementById("loginMsg");if(m&&!m.textContent)m.textContent="خطای اجرای صفحه: "+(e.message||"خطای نامشخص");});if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform()){document.body.classList.add("native-android");document.documentElement.classList.add("native-android");}if(typeof loadLoginUsers==="function")loadLoginUsers();else{const m=document.getElementById("loginMsg");if(m)m.textContent="تابع بارگذاری فهرست کاربران اجرا نشده است؛ خطای اسکریپت وجود دارد.";}if("serviceWorker" in navigator){let reloading=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading)return;reloading=true;location.reload();},{once:true});window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(reg=>reg.update()).catch(e=>console.warn("Service worker registration failed",e)));}</script></body></html>
