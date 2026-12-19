@@ -341,6 +341,17 @@ body.native-android .login-logo{background:linear-gradient(145deg,#f28a08,#ffb12
 body.native-android .login-card .btn{background:linear-gradient(110deg,#f28a08,#ffad20)}
 @media(max-width:420px){body.native-android .shell{padding-left:7px;padding-right:7px}body.native-android .topbar{padding:9px}body.native-android .user-tools>.btn{padding:7px 9px;font-size:10px}body.native-android .grid,body.native-android .grid.cols2,body.native-android .grid.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* Android table usability and clock typography */
+body.native-android .table-wrap{position:relative;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:#168da2 #e8eef5;border:1px solid #8da7c6}
+body.native-android .table-wrap table{min-width:900px!important;width:max-content!important;max-width:none!important}
+body.native-android .table-wrap::-webkit-scrollbar{height:9px}
+body.native-android .table-wrap::-webkit-scrollbar-track{background:#e8eef5;border-radius:8px}
+body.native-android .table-wrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#173f70,#0b9aab);border:2px solid #e8eef5;border-radius:8px}
+body.native-android .table-wrap:focus{outline:2px solid #0b9aab;outline-offset:2px}
+body.native-android .topbar-clock .clock-date,body.native-android .topbar-clock .clock-time,body.native-android .clock-widget .clock-date,body.native-android .clock-widget .clock-time{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+body.native-android .topbar-clock .clock-date,body.native-android .clock-widget .clock-date{font-family:Arial,sans-serif!important}
+
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="clock-widget" id="sidebarClock" aria-live="off"><div class="clock-day">در حال دریافت روز</div><div class="clock-date">---</div><div class="clock-time">--:--:--</div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
@@ -607,7 +618,7 @@ function updateLiveClocks(){
  const now=new Date(),tz='Asia/Tehran';
  const dateParts=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{timeZone:tz,weekday:'long',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
  const part=k=>(dateParts.find(x=>x.type===k)||{}).value||'';
- const weekday=part('weekday'),date=part('day')+'/'+part('month')+'/'+part('year');
+ const weekday=part('weekday'),date=part('year')+'.'+part('month')+'.'+part('day');
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(now);
  ['sidebarClock','topbarClock'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const d=el.querySelector('.clock-day'),dt=el.querySelector('.clock-date'),t=el.querySelector('.clock-time');if(d)d.textContent=weekday;if(dt)dt.textContent=date;if(t)t.textContent=time;});
 }
