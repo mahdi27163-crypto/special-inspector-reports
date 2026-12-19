@@ -355,6 +355,24 @@ table td{
 @media(max-width:360px){
  body.native-android #page-entry .defect-grid{grid-template-columns:minmax(0,1fr)!important}
 }
+
+/* Readable date and weekday cards in the unified header */
+#appShell #topbarClock>.clock-date-card,
+#appShell #topbarClock>.clock-time-card{min-height:60px!important;padding:10px 13px!important;gap:5px!important}
+#appShell #topbarClock .clock-day{font-size:13px!important;line-height:1.45!important;font-weight:900!important}
+#appShell #topbarClock .clock-date{font-size:14px!important;line-height:1.45!important;font-weight:900!important}
+#appShell #topbarClock .clock-time{font-size:19px!important}
+@media(max-width:760px){
+#appShell #topbarClock>.clock-date-card,#appShell #topbarClock>.clock-time-card{min-height:56px!important;padding:8px 9px!important}
+#appShell #topbarClock .clock-day{font-size:11px!important}
+#appShell #topbarClock .clock-date{font-size:12px!important}
+#appShell #topbarClock .clock-time{font-size:16px!important}
+}
+@media(max-width:380px){
+#appShell #topbarClock .clock-day{font-size:10px!important}
+#appShell #topbarClock .clock-date{font-size:11px!important}
+#appShell #topbarClock .clock-time{font-size:15px!important}
+}
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
