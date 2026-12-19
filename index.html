@@ -474,6 +474,78 @@ body.native-android .topbar-clock .clock-date{display:block!important;font-size:
 body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;color:#173f70}
 @media(max-width:420px){body.native-android #page-base .base-card{padding:9px}body.native-android #page-base .base-add-row{gap:5px}body.native-android #page-base .base-add-row .btn{flex-basis:78px;width:78px;font-size:11px}body.native-android #page-base .base-add-row input[id^="baseCode_"]{flex-basis:54px;width:54px}body.native-android #page-base .base-edit-table th,body.native-android #page-base .base-edit-table td{font-size:10px;padding:6px 3px}}
 
+
+/* Final clock layout: enforce two genuinely independent cards after all responsive/native rules. */
+#appShell .sidebar .clock-widget#sidebarClock{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+ align-items:stretch!important;gap:8px!important;width:100%!important;box-sizing:border-box!important;
+ padding:10px 8px!important;border:0!important;background:transparent!important;
+}
+#appShell #sidebarClock>.clock-date-card,
+#appShell #sidebarClock>.clock-time-card,
+#appShell #topbarClock>.clock-date-card,
+#appShell #topbarClock>.clock-time-card{
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;min-width:0!important;min-height:48px!important;margin:0!important;
+ padding:8px 7px!important;border-radius:12px!important;white-space:nowrap!important;
+ animation:clockCardFloat 4.8s ease-in-out infinite!important;
+}
+#appShell #sidebarClock>.clock-date-card{
+ background:linear-gradient(145deg,#173f70,#245b83)!important;border:1px solid #6ab5d0!important;
+ box-shadow:0 4px 13px #071c3540!important;color:#fff!important;
+}
+#appShell #sidebarClock>.clock-time-card{
+ background:linear-gradient(145deg,#075b70,#087e9b)!important;border:1px solid #65d8dc!important;
+ box-shadow:0 4px 13px #071c3540!important;color:#fff!important;animation-delay:.35s!important;
+}
+#appShell #topbarClock.topbar-clock{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+ align-items:stretch!important;justify-content:center!important;gap:7px!important;
+ width:max-content!important;max-width:100%!important;min-width:0!important;
+ padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+}
+#appShell #topbarClock>.clock-date-card{
+ background:linear-gradient(145deg,#eaf3ff,#dcecff)!important;border:1px solid #9bb9dc!important;
+ box-shadow:0 3px 10px #173f7018!important;color:#173f70!important;
+}
+#appShell #topbarClock>.clock-time-card{
+ background:linear-gradient(145deg,#e2fbfa,#c9f3f0)!important;border:1px solid #78c9c4!important;
+ box-shadow:0 3px 10px #087e9b18!important;color:#075b70!important;animation-delay:.35s!important;
+}
+#appShell #sidebarClock .clock-day,#appShell #topbarClock .clock-day{
+ display:block!important;font-size:10px!important;font-weight:800!important;line-height:1.35!important;
+}
+#appShell #sidebarClock .clock-date,#appShell #topbarClock .clock-date{
+ display:block!important;font-size:11px!important;font-weight:800!important;line-height:1.35!important;
+ direction:ltr!important;unicode-bidi:isolate!important;font-variant-numeric:tabular-nums!important;
+}
+#appShell #sidebarClock .clock-day,#appShell #sidebarClock .clock-date{color:#fff!important}
+#appShell #topbarClock .clock-day{color:#234d76!important}
+#appShell #topbarClock .clock-date{color:#173f70!important}
+#appShell #sidebarClock .clock-time,#appShell #topbarClock .clock-time{
+ display:block!important;font-size:17px!important;font-weight:900!important;line-height:1.35!important;
+ direction:ltr!important;unicode-bidi:isolate!important;font-variant-numeric:tabular-nums!important;
+ letter-spacing:.3px!important;
+}
+#appShell #sidebarClock .clock-time{color:#fff!important}
+#appShell #topbarClock .clock-time{color:#075b70!important}
+@media(max-width:760px){
+ #appShell #topbarClock.topbar-clock{gap:5px!important;width:100%!important;max-width:100%!important;flex:0 0 100%!important}
+ #appShell #topbarClock>.clock-date-card,#appShell #topbarClock>.clock-time-card{min-height:44px!important;padding:6px 5px!important}
+ #appShell #topbarClock .clock-day{font-size:9px!important;display:block!important}
+ #appShell #topbarClock .clock-date{font-size:10px!important;display:block!important}
+ #appShell #topbarClock .clock-time{font-size:14px!important}
+}
+@media(max-width:380px){
+ #appShell #topbarClock .clock-day{font-size:8px!important}
+ #appShell #topbarClock .clock-date{font-size:9px!important}
+ #appShell #topbarClock .clock-time{font-size:12px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #appShell #sidebarClock>.clock-date-card,#appShell #sidebarClock>.clock-time-card,
+ #appShell #topbarClock>.clock-date-card,#appShell #topbarClock>.clock-time-card{animation:none!important}
+}
+
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="clock-widget" id="sidebarClock" aria-live="off"><div class="clock-date-card"><div class="clock-day">در حال دریافت روز</div><div class="clock-date">---</div></div><div class="clock-time-card"><div class="clock-time">--:--:--</div></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
