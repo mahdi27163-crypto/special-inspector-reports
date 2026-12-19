@@ -546,6 +546,32 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
  #appShell #topbarClock>.clock-date-card,#appShell #topbarClock>.clock-time-card{animation:none!important}
 }
 
+
+/* Unified responsive premium header for browser PWA and native Android */
+#appShell .sidebar #sidebarClock{display:none!important}
+#appShell .main>.topbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"heading clock" "tools tools";align-items:center;gap:12px 16px;width:100%;box-sizing:border-box;padding:16px 18px;margin:0 0 16px;border:1px solid rgba(103,232,249,.34);border-bottom:5px solid #f59e0b;border-radius:20px;color:#fff;background:radial-gradient(circle at 8% 8%,rgba(56,189,248,.18),transparent 30%),linear-gradient(115deg,#101d3b 0%,#173f70 58%,#087e9b 100%);box-shadow:0 12px 28px rgba(16,45,80,.18)}
+#appShell .topbar .page-heading{grid-area:heading;min-width:0;gap:11px}
+#appShell .topbar .heading-icon{flex:0 0 42px;color:#fff;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18)}
+#appShell .topbar .page-heading h1{color:#fff;font-size:18px;font-weight:900}
+#appShell .topbar .page-heading p{color:#d3e5f4;font-size:11px;line-height:1.8}
+#appShell .topbar #topbarClock{grid-area:clock;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:0;border:0;background:transparent}
+#appShell .topbar #topbarClock .clock-date-card,#appShell .topbar #topbarClock .clock-time-card{display:flex;min-width:104px;min-height:54px;padding:8px 12px;align-items:center;justify-content:center;border-radius:13px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+#appShell .topbar #topbarClock .clock-day,#appShell .topbar #topbarClock .clock-date,#appShell .topbar #topbarClock .clock-time{display:block;color:#fff}
+#appShell .topbar #topbarClock .clock-day{font-size:10px}
+#appShell .topbar #topbarClock .clock-date{font-size:11px}
+#appShell .topbar #topbarClock .clock-time{font-size:17px;font-weight:900}
+#appShell .topbar .user-tools{grid-area:tools;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;padding-top:11px;border-top:1px solid rgba(255,255,255,.18)}
+#appShell .topbar .user-chip{order:0;min-width:0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:13px}
+#appShell .topbar .user-chip b,#appShell .topbar .user-chip small{color:#fff}
+#appShell .topbar .profile-photo-link{color:#9de8ff}
+#appShell .topbar #pwaStatus{order:1;color:#d9fff1;background:rgba(16,185,129,.18);border:1px solid rgba(110,231,183,.4)}
+#appShell .topbar #syncLoginBtn{order:2}
+#appShell .topbar #installAndroidBtn,#appShell .topbar #installWindowsBtn{display:none!important}
+#appShell .topbar .user-tools>button[onclick="refresh()"]{order:3}
+#appShell .topbar .user-tools>button[onclick="logout()"]{order:4}
+#appShell .page>.hero{display:none!important}
+@media(max-width:760px){#appShell .main>.topbar{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "clock" "tools";gap:10px;padding:12px;border-radius:16px}#appShell .topbar .page-heading h1{font-size:15px}#appShell .topbar .page-heading p{font-size:10px}#appShell .topbar #topbarClock{width:100%;justify-content:stretch}#appShell .topbar #topbarClock .clock-date-card,#appShell .topbar #topbarClock .clock-time-card{flex:1 1 0;min-width:0;min-height:44px}#appShell .topbar .user-tools{justify-content:space-between;gap:7px}#appShell .topbar .user-chip{flex:1 1 100%;min-width:0}#appShell .topbar .user-chip .avatar-photo-button{width:48px;height:48px;min-width:48px;flex-basis:48px}}
+@media(max-width:420px){#appShell .main>.topbar{padding:10px}#appShell .topbar .page-heading .heading-icon{width:36px;height:36px;flex-basis:36px}#appShell .topbar #topbarClock .clock-day{font-size:9px}#appShell .topbar #topbarClock .clock-date{font-size:10px}#appShell .topbar #topbarClock .clock-time{font-size:14px}}
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
