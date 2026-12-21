@@ -955,7 +955,98 @@ async function exportExcel(){
    return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
   }).join('');
   const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
-  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}
+/* Definitive mobile header and bottom-navigation layout (overrides legacy responsive rules). */
+@media(max-width:760px){
+  #appShell .main>.topbar{
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-template-areas:"clock clock clock clock" "android windows update logout"!important;
+    align-items:stretch!important;
+    gap:8px!important;
+    width:100%!important;
+    min-width:0!important;
+    padding:10px!important;
+    margin:0 0 12px!important;
+    overflow:visible!important;
+    flex-wrap:initial!important;
+  }
+  #appShell .main>.topbar>.page-heading{display:none!important}
+  #appShell .main>.topbar>#topbarClock{
+    grid-area:clock!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    gap:8px!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:none!important;
+    flex:none!important;
+    margin:0!important;
+    overflow:visible!important;
+  }
+  #appShell .main>.topbar>#topbarClock>.clock-date-card,
+  #appShell .main>.topbar>#topbarClock>.clock-time-card{
+    display:flex!important;
+    min-width:0!important;
+    width:100%!important;
+    min-height:52px!important;
+    padding:7px 5px!important;
+    flex:none!important;
+    align-items:center!important;
+    justify-content:center!important;
+    border-radius:11px!important;
+    white-space:normal!important;
+  }
+  #appShell .main>.topbar>#topbarClock .clock-day{display:block!important;font-size:10px!important;line-height:1.4!important}
+  #appShell .main>.topbar>#topbarClock .clock-date{display:block!important;font-size:12px!important;line-height:1.4!important}
+  #appShell .main>.topbar>#topbarClock .clock-time{display:block!important;font-size:17px!important;line-height:1.4!important}
+  #appShell .main>.topbar>.user-tools{display:contents!important}
+  #appShell .main>.topbar .user-chip,
+  #appShell .main>.topbar #pwaStatus,
+  #appShell .main>.topbar #syncLoginBtn{display:none!important}
+  #appShell .main>.topbar #installAndroidBtn{grid-area:android!important;display:flex!important}
+  #appShell .main>.topbar #installWindowsBtn{grid-area:windows!important;display:flex!important}
+  #appShell .main>.topbar .user-tools>button[onclick="refresh()"]{grid-area:update!important;display:flex!important}
+  #appShell .main>.topbar .user-tools>button[onclick="logout()"]{grid-area:logout!important;display:flex!important}
+  #appShell .main>.topbar .user-tools>button{
+    width:100%!important;min-width:0!important;min-height:42px!important;
+    padding:5px 3px!important;font-size:10px!important;line-height:1.35!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;
+    justify-content:center!important;border-radius:10px!important;
+  }
+  body.native-android{padding-bottom:104px!important}
+  body.native-android .shell{padding-bottom:116px!important}
+  body.native-android .sidebar{
+    height:calc(76px + env(safe-area-inset-bottom))!important;
+    min-height:0!important;
+    padding:5px 6px max(5px,env(safe-area-inset-bottom))!important;
+    overflow:hidden!important;
+  }
+  body.native-android .sidebar .nav{
+    height:64px!important;min-height:64px!important;
+    align-items:stretch!important;justify-content:space-between!important;
+    gap:2px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  }
+  body.native-android .sidebar .nav button{
+    height:60px!important;min-height:60px!important;
+    flex:1 1 0!important;min-width:0!important;max-width:none!important;
+    padding:3px 1px!important;gap:2px!important;font-size:9px!important;
+    line-height:1.2!important;white-space:normal!important;
+  }
+  body.native-android .sidebar .nav button .ico{
+    width:24px!important;height:23px!important;flex:0 0 23px!important;
+  }
+}
+@media(max-width:380px){
+  #appShell .main>.topbar{gap:6px!important;padding:8px!important}
+  #appShell .main>.topbar>#topbarClock>.clock-date-card,
+  #appShell .main>.topbar>#topbarClock>.clock-time-card{min-height:48px!important}
+  #appShell .main>.topbar>#topbarClock .clock-day{font-size:9px!important}
+  #appShell .main>.topbar>#topbarClock .clock-date{font-size:11px!important}
+  #appShell .main>.topbar>#topbarClock .clock-time{font-size:15px!important}
+  #appShell .main>.topbar .user-tools>button{font-size:9px!important}
+}
+</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
   await deliverExportFile(new Blob(['\uFEFF',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.xls');
  }catch(e){alert('تهیه خروجی اکسل ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
