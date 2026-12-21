@@ -631,7 +631,21 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
 #appShell .page>.hero{display:none!important}
 @media(max-width:760px){#appShell .main>.topbar{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "clock" "tools";gap:10px;padding:12px;border-radius:16px}#appShell .topbar .page-heading h1{font-size:15px}#appShell .topbar .page-heading p{font-size:10px}#appShell .topbar #topbarClock{width:100%;justify-content:stretch}#appShell .topbar #topbarClock .clock-date-card,#appShell .topbar #topbarClock .clock-time-card{flex:1 1 0;min-width:0;min-height:44px}#appShell .topbar .user-tools{justify-content:space-between;gap:7px}#appShell .topbar .user-chip{flex:1 1 100%;min-width:0}#appShell .topbar .user-chip .avatar-photo-button{width:48px;height:48px;min-width:48px;flex-basis:48px}}
 @media(max-width:420px){#appShell .main>.topbar{padding:10px}#appShell .topbar .page-heading .heading-icon{width:36px;height:36px;flex-basis:36px}#appShell .topbar #topbarClock .clock-day{font-size:9px}#appShell .topbar #topbarClock .clock-date{font-size:10px}#appShell .topbar #topbarClock .clock-time{font-size:14px}}
-</style></head><body>
+
+/* Compact unified toolbar: one action row on phones */
+@media(max-width:760px){
+#appShell .main>.topbar{display:flex!important;flex-direction:row!important;align-items:center!important;gap:7px!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;padding:8px 10px!important}
+#appShell .main>.topbar>.page-heading{display:none!important}
+#appShell .main>.topbar>.topbar-clock{display:flex!important;align-items:center!important;gap:5px!important;flex:0 0 auto!important;margin:0!important}
+#appShell .clock-date-card,#appShell .clock-time-card{padding:5px 7px!important;min-height:36px!important}
+#appShell .clock-day,#appShell .clock-date,#appShell .clock-time{font-size:11px!important;line-height:1.3!important}
+#appShell .main>.topbar>.user-tools{display:contents!important}
+#appShell .user-tools>.btn,#appShell .user-tools>button{flex:0 0 auto!important;white-space:nowrap!important;padding:6px 8px!important;font-size:10px!important;min-height:32px!important}
+#appShell .user-chip{display:flex!important;align-items:center!important;gap:5px!important;flex:0 0 auto!important;padding:3px 6px!important;margin:0!important}
+#appShell .user-chip .avatar{width:42px!important;height:42px!important;flex:0 0 42px!important}
+#appShell .user-chip b,#appShell .user-chip small,#appShell .user-chip .profile-photo-link{font-size:10px!important;line-height:1.25!important}
+#appShell #pwaStatus{font-size:9px!important;padding:3px 5px!important;white-space:nowrap!important}
+}</style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
 <main class="main"><header class="topbar"><div class="page-heading"><div class="heading-icon" id="headingIcon">✚</div><div><h1 id="headingTitle">ثبت گزارش بازرسی</h1><p id="headingSub">فرم ثبت اطلاعات و نتایج بازرسی ویژه</p></div></div><div class="topbar-clock" id="topbarClock" aria-live="off"><div class="clock-date-card"><div class="clock-day">---</div><div class="clock-date">---</div></div><div class="clock-time-card"><div class="clock-time">--:--:--</div></div></div><div class="user-tools"><span id="pwaStatus" class="pill" title="وضعیت اتصال و همگام‌سازی">در حال آماده‌سازی</span><button id="syncLoginBtn" class="btn soft small hidden" type="button" onclick="reauthForSync()">ورود برای همگام‌سازی</button><button id="installAndroidBtn" class="btn soft small" type="button" onclick="window.location.href='https://github.com/mahdi27163-crypto/special-inspector-reports/releases/download/native-installers-latest/Special-Inspector-Reports-Android.apk'">نصب اندروید</button><button id="installWindowsBtn" class="btn soft small" type="button" onclick="window.location.href='https://github.com/mahdi27163-crypto/special-inspector-reports/releases/download/native-installers-latest/Special-Inspector-Reports-Setup-1.0.0.exe'">نصب ویندوز</button><div class="user-chip"><button type="button" class="avatar avatar-photo-button" id="avatar" onclick="chooseProfilePhoto()" title="تغییر عکس پروفایل" aria-label="تغییر عکس پروفایل">ک</button><div><b id="who">کاربر</b><small id="roleLabel">بازرس</small><button type="button" class="profile-photo-link" onclick="chooseProfilePhoto()">تغییر عکس</button></div><input id="profilePhotoInput" type="file" accept="image/*" hidden onchange="handleProfilePhoto(event)"></div><button class="btn soft small" onclick="refresh()">⟳ به‌روزرسانی</button><button class="btn danger small" onclick="logout()">خروج</button></div></header>
@@ -879,48 +893,7 @@ async function exportExcel(){
    return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
   }).join('');
   const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
-  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}
-/* Compact unified toolbar: one action row on phones and desktop */
-#appShell .main>.topbar{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;padding:11px 13px!important;margin-bottom:12px!important}
-#appShell .main>.topbar>.page-heading{min-height:30px!important;gap:8px!important}
-#appShell .main>.topbar>.page-heading .heading-icon{width:30px!important;height:30px!important;border-radius:9px!important;font-size:14px!important}
-#appShell .main>.topbar>.page-heading h1{font-size:14px!important;line-height:1.35!important}
-#appShell .main>.topbar>.user-tools{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;flex-wrap:nowrap!important;width:100%!important;min-width:0!important}
-#appShell .main>.topbar .user-chip{display:flex!important;align-items:center!important;gap:6px!important;flex:0 1 auto!important;min-width:0!important;padding:4px 6px!important;border-radius:11px!important;background:#ffffff16!important;border:1px solid #ffffff35!important;color:#fff!important}
-#appShell .main>.topbar .user-chip .avatar-photo-button{width:46px!important;height:46px!important;min-width:46px!important;flex:0 0 46px!important;border-radius:13px!important}
-#appShell .main>.topbar .user-chip-info{min-width:0!important}
-#appShell .main>.topbar .user-chip b{font-size:10px!important;color:#fff!important;white-space:nowrap!important}
-#appShell .main>.topbar .user-chip small{display:none!important}
-#appShell .main>.topbar .user-chip .profile-photo-link{font-size:9px!important;color:#a9e8f5!important;white-space:nowrap!important}
-#appShell .main>.topbar #pwaStatus{display:inline-flex!important;white-space:nowrap!important;font-size:9px!important;padding:4px 6px!important;margin:0!important}
-#appShell .main>.topbar #topbarClock{display:flex!important;align-items:center!important;gap:4px!important;flex:0 0 auto!important;padding:0!important;margin:0!important}
-#appShell .main>.topbar #topbarClock .clock-date-card,#appShell .main>.topbar #topbarClock .clock-time-card{min-height:42px!important;padding:4px 6px!important;gap:1px!important;border-radius:9px!important;animation:none!important}
-#appShell .main>.topbar #topbarClock .clock-day{font-size:9px!important;line-height:1.2!important}
-#appShell .main>.topbar #topbarClock .clock-date{font-size:10px!important;line-height:1.2!important}
-#appShell .main>.topbar #topbarClock .clock-time{font-size:12px!important;line-height:1.2!important}
-#appShell .main>.topbar .user-tools>.btn{flex:0 0 auto!important;min-width:0!important;padding:6px 8px!important;font-size:9px!important;gap:3px!important;white-space:nowrap!important;border-radius:9px!important}
-#appShell .main>.topbar #installAndroidBtn,#appShell .main>.topbar #installWindowsBtn{padding:6px 7px!important}
-@media(max-width:760px){
- #appShell .main>.topbar{padding:9px!important;gap:7px!important}
- #appShell .main>.topbar>.user-tools{gap:4px!important}
- #appShell .main>.topbar .user-chip{gap:4px!important;padding:3px 4px!important}
- #appShell .main>.topbar .user-chip .avatar-photo-button{width:43px!important;height:43px!important;min-width:43px!important;flex-basis:43px!important}
- #appShell .main>.topbar #pwaStatus{font-size:8px!important;padding:3px 4px!important}
- #appShell .main>.topbar #topbarClock{gap:3px!important}
- #appShell .main>.topbar #topbarClock .clock-date-card,#appShell .main>.topbar #topbarClock .clock-time-card{min-height:39px!important;padding:3px 4px!important}
- #appShell .main>.topbar #topbarClock .clock-day{font-size:8px!important}
- #appShell .main>.topbar #topbarClock .clock-date{font-size:9px!important}
- #appShell .main>.topbar #topbarClock .clock-time{font-size:10px!important}
- #appShell .main>.topbar .user-tools>.btn{font-size:8px!important;padding:5px 5px!important}
-}
-@media(max-width:390px){
- #appShell .main>.topbar .user-chip .avatar-photo-button{width:37px!important;height:37px!important;min-width:37px!important;flex-basis:37px!important}
- #appShell .main>.topbar .user-chip b{font-size:8px!important}
- #appShell .main>.topbar .user-chip .profile-photo-link{font-size:8px!important}
- #appShell .main>.topbar #topbarClock .clock-date{font-size:8px!important}
- #appShell .main>.topbar .user-tools>.btn{padding:4px 4px!important;font-size:7px!important}
-}
-</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
   await deliverExportFile(new Blob(['\uFEFF',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.xls');
  }catch(e){alert('تهیه خروجی اکسل ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
