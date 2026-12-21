@@ -840,104 +840,64 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
 #appShell .user-chip b,#appShell .user-chip small,#appShell .user-chip .profile-photo-link{font-size:10px!important;line-height:1.25!important}
 #appShell #pwaStatus{font-size:9px!important;padding:3px 5px!important;white-space:nowrap!important}
 }</style><style>
-
-/* Mobile header: profile, date and time in one RTL row; four actions in the row below. */
+/* Clean, single mobile header layout: profile/date/time above four actions. */
 @media screen and (max-width:760px){
-  #appShell>.app>.main>header.topbar{
-    display:grid!important;
-    direction:rtl!important;
+  #appShell .main>header.topbar{
+    display:grid!important;direction:rtl!important;
     grid-template-columns:repeat(12,minmax(0,1fr))!important;
     grid-template-rows:auto auto!important;
     grid-template-areas:
       "profile profile profile profile date date date date time time time time"
       "android android android windows windows windows update update update logout logout logout"!important;
-    align-items:stretch!important;
-    gap:7px!important;
-    width:100%!important;min-width:0!important;
-    padding:9px!important;box-sizing:border-box!important;
-    overflow:visible!important;
+    gap:7px!important;align-items:stretch!important;width:100%!important;min-width:0!important;
+    padding:8px!important;box-sizing:border-box!important;overflow:visible!important;
   }
-  #appShell>.app>.main>header.topbar>.page-heading{display:none!important}
-  #appShell>.app>.main>header.topbar>#topbarClock{display:contents!important}
-  #appShell>.app>.main>header.topbar>#topbarClock>.clock-date-card{
-    grid-area:date!important;display:flex!important;flex-direction:column!important;
-    width:100%!important;min-width:0!important;min-height:58px!important;
-    padding:5px 3px!important;align-items:center!important;justify-content:center!important;
-    white-space:normal!important;
-  }
-  #appShell>.app>.main>header.topbar>#topbarClock>.clock-time-card{
-    grid-area:time!important;display:flex!important;flex-direction:column!important;
-    width:100%!important;min-width:0!important;min-height:58px!important;
-    padding:5px 3px!important;align-items:center!important;justify-content:center!important;
-    white-space:normal!important;
-  }
-  #appShell>.app>.main>header.topbar>#topbarClock .clock-day{display:block!important;font-size:9px!important;line-height:1.2!important}
-  #appShell>.app>.main>header.topbar>#topbarClock .clock-date{display:block!important;font-size:10px!important;line-height:1.2!important}
-  #appShell>.app>.main>header.topbar>#topbarClock .clock-time{display:block!important;font-size:13px!important;line-height:1.2!important}
-  #appShell>.app>.main>header.topbar>.user-tools{display:contents!important}
-  #appShell>.app>.main>header.topbar>.user-tools>.user-chip{
-    grid-area:profile!important;display:flex!important;visibility:visible!important;opacity:1!important;
-    order:0!important;width:100%!important;min-width:0!important;min-height:58px!important;
-    padding:4px 5px!important;gap:5px!important;align-items:center!important;justify-content:flex-start!important;
-    box-sizing:border-box!important;border-radius:11px!important;
-  }
-  #appShell>.app>.main>header.topbar>.user-tools>.user-chip>.avatar-photo-button{
-    display:grid!important;visibility:visible!important;opacity:1!important;place-items:center!important;
-    width:40px!important;height:40px!important;min-width:40px!important;flex:0 0 40px!important;border-radius:11px!important;
-  }
-  #appShell>.app>.main>header.topbar>.user-tools>.user-chip b{font-size:9px!important;line-height:1.2!important}
-  #appShell>.app>.main>header.topbar>.user-tools>.user-chip small,
-  #appShell>.app>.main>header.topbar>.user-tools>.user-chip .profile-photo-link{font-size:8px!important;line-height:1.2!important}
-  #appShell>.app>.main>header.topbar>.user-tools>.user-chip .profile-photo-link{display:block!important;visibility:visible!important;opacity:1!important}
-  #appShell>.app>.main>header.topbar>.user-tools>#pwaStatus,
-  #appShell>.app>.main>header.topbar>.user-tools>#syncLoginBtn{display:none!important}
-  #appShell>.app>.main>header.topbar>.user-tools>#installAndroidBtn,
-  #appShell>.app>.main>header.topbar>.user-tools>#installWindowsBtn,
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="refresh()"],
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="logout()"]{
-    display:flex!important;visibility:visible!important;opacity:1!important;
-    width:100%!important;min-width:0!important;max-width:none!important;min-height:42px!important;
-    margin:0!important;padding:4px 2px!important;box-sizing:border-box!important;
-    align-items:center!important;justify-content:center!important;text-align:center!important;
-    white-space:normal!important;overflow-wrap:anywhere!important;
-    font-size:clamp(7px,2.35vw,9px)!important;line-height:1.2!important;border-radius:9px!important;
-  }
-  #appShell>.app>.main>header.topbar>.user-tools>#installAndroidBtn{grid-area:android!important}
-  #appShell>.app>.main>header.topbar>.user-tools>#installWindowsBtn{grid-area:windows!important}
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="refresh()"]{grid-area:update!important}
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="logout()"]{grid-area:logout!important}
-}
-@media screen and (max-width:380px){
-  #appShell>.app>.main>header.topbar{gap:5px!important;padding:6px!important}
-  #appShell>.app>.main>header.topbar>.user-tools>.user-chip>.avatar-photo-button{width:36px!important;height:36px!important;min-width:36px!important;flex-basis:36px!important}
-  #appShell>.app>.main>header.topbar>#topbarClock .clock-day{font-size:8px!important}
-  #appShell>.app>.main>header.topbar>#topbarClock .clock-date{font-size:9px!important}
-  #appShell>.app>.main>header.topbar>#topbarClock .clock-time{font-size:12px!important}
-}
-<style>
-
-/* Explicit mobile action positions: reserve one quarter for each action, including Windows. */
-@media screen and (max-width:760px){
-  #appShell>.app>.main>header.topbar>.user-tools>#installAndroidBtn,
-  #appShell>.app>.main>header.topbar>.user-tools>#installWindowsBtn,
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="refresh()"],
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="logout()"]{
-    display:flex!important;visibility:visible!important;opacity:1!important;
-    position:relative!important;grid-area:auto!important;grid-row:2!important;
-    min-width:0!important;width:100%!important;max-width:none!important;
-    min-height:42px!important;height:auto!important;
-    padding:4px 1px!important;margin:0!important;box-sizing:border-box!important;
+  #appShell .main>header.topbar>.page-heading{display:none!important}
+  #appShell .main>header.topbar>#topbarClock{display:contents!important}
+  #appShell .main>header.topbar>#topbarClock>.clock-date-card{
+    grid-area:date!important;display:flex!important;flex-direction:column!important;width:100%!important;
+    min-width:0!important;min-height:56px!important;padding:5px 2px!important;box-sizing:border-box!important;
     align-items:center!important;justify-content:center!important;
-    text-align:center!important;white-space:nowrap!important;
-    font-size:clamp(6px,2.1vw,8px)!important;line-height:1.15!important;
-    overflow:visible!important;border-radius:9px!important;
   }
-  #appShell>.app>.main>header.topbar>.user-tools>#installAndroidBtn{grid-column:1 / 4!important}
-  #appShell>.app>.main>header.topbar>.user-tools>#installWindowsBtn{grid-column:4 / 7!important}
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="refresh()"]{grid-column:7 / 10!important}
-  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="logout()"]{grid-column:10 / 13!important}
+  #appShell .main>header.topbar>#topbarClock>.clock-time-card{
+    grid-area:time!important;display:flex!important;flex-direction:column!important;width:100%!important;
+    min-width:0!important;min-height:56px!important;padding:5px 2px!important;box-sizing:border-box!important;
+    align-items:center!important;justify-content:center!important;
+  }
+  #appShell .main>header.topbar>#topbarClock .clock-day{display:block!important;font-size:9px!important;line-height:1.2!important}
+  #appShell .main>header.topbar>#topbarClock .clock-date{display:block!important;font-size:10px!important;line-height:1.2!important}
+  #appShell .main>header.topbar>#topbarClock .clock-time{display:block!important;font-size:13px!important;line-height:1.2!important}
+  #appShell .main>header.topbar>.user-tools{display:contents!important}
+  #appShell .main>header.topbar>.user-tools>.user-chip{
+    grid-area:profile!important;display:flex!important;visibility:visible!important;opacity:1!important;
+    width:100%!important;min-width:0!important;min-height:56px!important;padding:4px!important;gap:4px!important;
+    box-sizing:border-box!important;align-items:center!important;justify-content:flex-start!important;border-radius:11px!important;
+  }
+  #appShell .main>header.topbar>.user-tools>.user-chip>.avatar-photo-button{
+    display:grid!important;visibility:visible!important;opacity:1!important;width:36px!important;height:36px!important;
+    min-width:36px!important;flex:0 0 36px!important;border-radius:10px!important;
+  }
+  #appShell .main>header.topbar>.user-tools>.user-chip b{font-size:8px!important;line-height:1.2!important}
+  #appShell .main>header.topbar>.user-tools>.user-chip small,
+  #appShell .main>header.topbar>.user-tools>.user-chip .profile-photo-link{font-size:7px!important;line-height:1.2!important}
+  #appShell .main>header.topbar>.user-tools>.user-chip .profile-photo-link{display:block!important}
+  #appShell .main>header.topbar>.user-tools>#pwaStatus,
+  #appShell .main>header.topbar>.user-tools>#syncLoginBtn{display:none!important}
+  #appShell .main>header.topbar>.user-tools>#installAndroidBtn,
+  #appShell .main>header.topbar>.user-tools>#installWindowsBtn,
+  #appShell .main>header.topbar>.user-tools>button[onclick="refresh()"],
+  #appShell .main>header.topbar>.user-tools>button[onclick="logout()"]{
+    display:flex!important;visibility:visible!important;opacity:1!important;position:static!important;grid-area:auto!important;
+    width:100%!important;min-width:0!important;max-width:none!important;min-height:40px!important;height:auto!important;
+    margin:0!important;padding:3px 1px!important;box-sizing:border-box!important;align-items:center!important;
+    justify-content:center!important;text-align:center!important;white-space:normal!important;overflow-wrap:anywhere!important;
+    font-size:clamp(7px,2.25vw,9px)!important;line-height:1.2!important;border-radius:9px!important;
+  }
+  #appShell .main>header.topbar>.user-tools>#installAndroidBtn{grid-area:android!important}
+  #appShell .main>header.topbar>.user-tools>#installWindowsBtn{grid-area:windows!important}
+  #appShell .main>header.topbar>.user-tools>button[onclick="refresh()"]{grid-area:update!important}
+  #appShell .main>header.topbar>.user-tools>button[onclick="logout()"]{grid-area:logout!important}
 }
-
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
