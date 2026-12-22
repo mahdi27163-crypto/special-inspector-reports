@@ -108,6 +108,7 @@ function login(username,password){
   const role=normalizeRole_(u[2]);if(role==='inspector'&&!/^\d{4}$/.test(String(password||'')))throw new Error('رمز بازرس باید دقیقاً ۴ رقم عددی باشد.');
   if(hash_(password,u[3])!==String(u[4]).trim())throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
   const token=Utilities.getUuid()+Utilities.getUuid(),obj={username:u[0],displayName:u[1],role:role,inspectorCode:String(u[6]||''),profilePhoto:String(u[7]||''),userRow:found.row};
+  clearLegacySessionProperties_();
   saveSession_(token,obj);timing.sessionWriteMs=Date.now()-mark;mark=Date.now();
   const appData=getAppDataForUser_(obj);timing.appDataMs=Date.now()-mark;
   timing.serverTotalMs=Date.now()-started;appData._timing={...(appData._timing||{}),...timing};
@@ -967,8 +968,65 @@ function readReports_(sh,user,archived){
  }return out;
 }
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
-function saveSession_(token,user){const now=Date.now();PropertiesService.getScriptProperties().setProperty('sess_'+token,JSON.stringify({user:user,expiresAt:now+CFG.SESSION_SECONDS*1000}));}
-function session_(token){if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');const props=PropertiesService.getScriptProperties(),key='sess_'+token;let raw=props.getProperty(key),record=null;if(raw){try{record=JSON.parse(raw);}catch(e){props.deleteProperty(key);throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}else{const legacy=CacheService.getScriptCache().get(key);if(legacy){try{record={user:JSON.parse(legacy),expiresAt:Date.now()+CFG.SESSION_SECONDS*1000};}catch(e){throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');}}}if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');}const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);if(!users)throw new Error('برگه کاربران پیدا نشد.');let current=null,rowNumber=Number(record.userRow||record.user.userRow||0);if(rowNumber>=2){try{const candidate=users.getRange(rowNumber,1,1,Math.max(8,users.getLastColumn())).getValues()[0];if(String(candidate[0]||'').trim()===String(record.user.username).trim())current=candidate;}catch(e){}}if(!current){const found=findUserRowWithIndex_(users,record.user.username);if(found){current=found.values;record.userRow=found.row;props.setProperty(key,JSON.stringify(record));}}if(!current||!isUserActive_(current[5])){props.deleteProperty(key);CacheService.getScriptCache().remove(key);throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');}const user=record.user;user.userRow=Number(record.userRow||rowNumber||0);user.role=normalizeRole_(current[2]);user.displayName=String(current[1]||user.username);user.inspectorCode=String(current[6]||'');user.profilePhoto=String(current[7]||'');return user;}
+// نشست‌ها فقط در CacheService نگهداری می‌شوند تا Properties سهمیه دائمی مصرف نکند.
+function clearLegacySessionProperties_(){
+  const props=PropertiesService.getScriptProperties();
+  const all=props.getProperties();
+  Object.keys(all).forEach(key=>{
+    if(key.indexOf('sess_')===0) props.deleteProperty(key);
+  });
+}
+function saveSession_(token,user){
+  const record={user:user,expiresAt:Date.now()+CFG.SESSION_SECONDS*1000};
+  CacheService.getScriptCache().put('sess_'+token,JSON.stringify(record),CFG.SESSION_SECONDS);
+}
+function session_(token){
+  if(!token||typeof token!=='string')throw new Error('نشست ورود ارسال نشده است؛ لطفاً دوباره وارد شوید.');
+  const cache=CacheService.getScriptCache(),key='sess_'+token;
+  let raw=cache.get(key),record=null,fromLegacy=false;
+  if(!raw){
+    // پشتیبانی موقت از نشست‌های قدیمی و انتقال آن‌ها به Cache.
+    const props=PropertiesService.getScriptProperties();
+    raw=props.getProperty(key);
+    if(raw){fromLegacy=true;props.deleteProperty(key);}
+  }
+  if(raw){
+    try{record=JSON.parse(raw);}catch(e){
+      if(fromLegacy)PropertiesService.getScriptProperties().deleteProperty(key);
+      throw new Error('اطلاعات نشست خراب است؛ لطفاً دوباره وارد شوید.');
+    }
+  }
+  if(!record||!record.user||!record.user.username||Number(record.expiresAt)<=Date.now()){
+    if(fromLegacy)PropertiesService.getScriptProperties().deleteProperty(key);
+    cache.remove(key);
+    throw new Error('نشست منقضی شده است؛ دوباره وارد شوید.');
+  }
+  if(fromLegacy)cache.put(key,JSON.stringify(record),Math.max(1,Math.ceil((Number(record.expiresAt)-Date.now())/1000)));
+  const users=SpreadsheetApp.getActive().getSheetByName(CFG.USERS);
+  if(!users)throw new Error('برگه کاربران پیدا نشد.');
+  let current=null,rowNumber=Number(record.userRow||record.user.userRow||0);
+  if(rowNumber>=2){
+    try{
+      const candidate=users.getRange(rowNumber,1,1,Math.max(8,users.getLastColumn())).getValues()[0];
+      if(String(candidate[0]||'').trim()===String(record.user.username).trim())current=candidate;
+    }catch(e){}
+  }
+  if(!current){
+    const found=findUserRowWithIndex_(users,record.user.username);
+    if(found){current=found.values;record.userRow=found.row;cache.put(key,JSON.stringify(record),Math.max(1,Math.ceil((Number(record.expiresAt)-Date.now())/1000)));}
+  }
+  if(!current||!isUserActive_(current[5])){
+    cache.remove(key);
+    throw new Error('دسترسی این حساب غیرفعال شده است؛ دوباره با مدیر سامانه تماس بگیرید.');
+  }
+  const user=record.user;
+  user.userRow=Number(record.userRow||rowNumber||0);
+  user.role=normalizeRole_(current[2]);
+  user.displayName=String(current[1]||user.username);
+  user.inspectorCode=String(current[6]||'');
+  user.profilePhoto=String(current[7]||'');
+  return user;
+}
 function hash_(p,s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(s)+'|'+String(p),Utilities.Charset.UTF_8).map(b=>(b+256).toString(16).slice(-2)).join('');}
 function jalaliToIso_(s){const v=String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();const m=v.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)throw new Error('تاریخ شمسی را از تقویم انتخاب کنید.');const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);if(jy<1200||jy>1600||jm<1||jm>12||jd<1||jd>31)throw new Error('تاریخ شمسی نامعتبر است.');const g=jalaliToGregorian_(jy,jm,jd);return Utilities.formatDate(new Date(Date.UTC(g.gy,g.gm-1,g.gd)),'GMT','yyyy-MM-dd');}
 function jalaliToGregorian_(jy,jm,jd){const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),parts={};fmt.formatToParts(d).forEach(p=>{if(p.type==='year'||p.type==='month'||p.type==='day')parts[p.type]=Number(p.value);});if(parts.year===jy&&parts.month===jm&&parts.day===jd)return{gy:d.getUTCFullYear(),gm:d.getUTCMonth()+1,gd:d.getUTCDate()};}throw new Error('این روز در تقویم شمسی وجود ندارد.');}
