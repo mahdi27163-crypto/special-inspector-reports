@@ -945,26 +945,26 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
  #appShell>.app>.main>header.topbar>.user-tools>button[onclick="logout()"]{order:4!important}
 }
 
-/* MOBILE BOTTOM NAV: each menu icon gets its own circular frame. */
+/* MOBILE BOTTOM NAV v157: larger independent circular icon frames and readable labels. */
 @media screen and (max-width:760px){
  body.native-android .sidebar .nav{
   display:flex!important;align-items:flex-start!important;justify-content:space-around!important;
-  gap:3px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  gap:4px!important;padding:5px 3px 7px!important;overflow-x:auto!important;overflow-y:hidden!important;
  }
  body.native-android .sidebar .nav button{
   display:flex!important;flex:1 1 0!important;min-width:0!important;max-width:none!important;
   flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
-  gap:4px!important;padding:4px 1px 5px!important;border:0!important;
+  gap:5px!important;padding:5px 1px 6px!important;border:0!important;
   border-radius:0!important;background:transparent!important;box-shadow:none!important;
-  color:#d9e7f6!important;font-size:9px!important;line-height:1.2!important;
+  color:#d9e7f6!important;font-size:10px!important;line-height:1.25!important;
   white-space:normal!important;text-align:center!important;
  }
  body.native-android .sidebar .nav button .ico{
-  display:grid!important;place-items:center!important;flex:0 0 38px!important;
-  width:38px!important;height:38px!important;min-width:38px!important;
-  border-radius:50%!important;border:1.5px solid rgba(220,240,255,.55)!important;
-  background:rgba(255,255,255,.10)!important;color:#f4fbff!important;
-  font-size:17px!important;box-shadow:0 2px 7px rgba(0,0,0,.12)!important;
+  display:grid!important;place-items:center!important;flex:0 0 48px!important;
+  width:48px!important;height:48px!important;min-width:48px!important;
+  border-radius:50%!important;border:1.7px solid rgba(220,240,255,.65)!important;
+  background:rgba(255,255,255,.12)!important;color:#f4fbff!important;
+  font-size:21px!important;box-shadow:0 2px 8px rgba(0,0,0,.14)!important;
  }
  body.native-android .sidebar .nav button.active{
   background:transparent!important;color:#fff!important;box-shadow:none!important;
@@ -972,7 +972,7 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
  body.native-android .sidebar .nav button.active .ico{
   border:2px solid #ffd28a!important;
   background:linear-gradient(145deg,#ffad24,#f07800)!important;
-  color:#fff!important;box-shadow:0 3px 11px rgba(240,120,0,.42)!important;
+  color:#fff!important;box-shadow:0 3px 12px rgba(240,120,0,.44)!important;
  }
 }
 }</style></head><body>
