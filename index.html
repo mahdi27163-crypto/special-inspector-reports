@@ -852,6 +852,66 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
  #appShell .main>header.topbar>.user-tools>#installWindowsBtn{grid-area:windows!important}
  #appShell .main>header.topbar>.user-tools>button[onclick="refresh()"]{grid-area:update!important}
  #appShell .main>header.topbar>.user-tools>button[onclick="logout()"]{grid-area:logout!important}
+
+/* FINAL MOBILE TOOLBAR FIX v154: keep meta and action rows as separate grid containers. */
+@media screen and (max-width:760px){
+ #appShell>.app>.main>header.topbar{
+  display:flex!important;flex-direction:column!important;direction:rtl!important;
+  align-items:stretch!important;justify-content:flex-start!important;
+  gap:8px!important;width:100%!important;min-width:0!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  overflow:visible!important;padding:9px!important;box-sizing:border-box!important;
+ }
+ #appShell>.app>.main>header.topbar>.page-heading{display:none!important}
+ #appShell>.app>.main>header.topbar>.topbar-meta{
+  display:grid!important;grid-template-columns: minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr)!important;
+  grid-template-areas:none!important;direction:rtl!important;align-items:stretch!important;
+  gap:6px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;
+ }
+ #appShell>.app>.main>header.topbar>.topbar-meta>.user-chip{
+  grid-column:1!important;grid-row:1!important;display:flex!important;visibility:visible!important;
+  opacity:1!important;min-width:0!important;width:100%!important;min-height:58px!important;
+  padding:4px!important;gap:4px!important;overflow:hidden!important;box-sizing:border-box!important;
+ }
+ #appShell>.app>.main>header.topbar>.topbar-meta>#topbarClock{display:contents!important}
+ #appShell>.app>.main>header.topbar>.topbar-meta>#topbarClock>.clock-date-card{
+  grid-column:2!important;grid-row:1!important;display:flex!important;min-width:0!important;
+  width:100%!important;min-height:58px!important;padding:4px 2px!important;box-sizing:border-box!important;
+ }
+ #appShell>.app>.main>header.topbar>.topbar-meta>#topbarClock>.clock-time-card{
+  grid-column:3!important;grid-row:1!important;display:flex!important;min-width:0!important;
+  width:100%!important;min-height:58px!important;padding:4px 2px!important;box-sizing:border-box!important;
+ }
+ #appShell>.app>.main>header.topbar>.topbar-meta .clock-day{font-size:9px!important;line-height:1.2!important}
+ #appShell>.app>.main>header.topbar>.topbar-meta .clock-date{font-size:10px!important;line-height:1.2!important;white-space:nowrap!important}
+ #appShell>.app>.main>header.topbar>.topbar-meta .clock-time{font-size:clamp(11px,3.2vw,15px)!important;line-height:1.2!important;white-space:nowrap!important}
+ #appShell>.app>.main>header.topbar>.user-tools{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-areas:"android windows update logout"!important;direction:rtl!important;
+  flex:0 0 auto!important;flex-wrap:nowrap!important;align-items:stretch!important;
+  justify-content:stretch!important;gap:5px!important;width:100%!important;min-width:0!important;
+  height:auto!important;min-height:44px!important;margin:0!important;padding:0!important;
+  border:0!important;box-sizing:border-box!important;overflow:visible!important;
+ }
+ #appShell>.app>.main>header.topbar>.user-tools>#pwaStatus,
+ #appShell>.app>.main>header.topbar>.user-tools>#syncLoginBtn{display:none!important}
+ #appShell>.app>.main>header.topbar>.user-tools>#installAndroidBtn,
+ #appShell>.app>.main>header.topbar>.user-tools>#installWindowsBtn,
+ #appShell>.app>.main>header.topbar>.user-tools>button[onclick="refresh()"],
+ #appShell>.app>.main>header.topbar>.user-tools>button[onclick="logout()"]{
+  display:flex!important;position:static!important;visibility:visible!important;opacity:1!important;
+  grid-row:1!important;min-width:0!important;max-width:none!important;width:100%!important;
+  height:auto!important;min-height:42px!important;margin:0!important;padding:3px 1px!important;
+  box-sizing:border-box!important;align-items:center!important;justify-content:center!important;
+  text-align:center!important;white-space:normal!important;overflow-wrap:anywhere!important;
+  overflow:hidden!important;font-size:clamp(8px,2.4vw,10px)!important;
+  line-height:1.2!important;border-radius:8px!important;
+ }
+ #appShell>.app>.main>header.topbar>.user-tools>#installAndroidBtn{grid-column:1!important}
+ #appShell>.app>.main>header.topbar>.user-tools>#installWindowsBtn{grid-column:2!important}
+ #appShell>.app>.main>header.topbar>.user-tools>button[onclick="refresh()"]{grid-column:3!important}
+ #appShell>.app>.main>header.topbar>.user-tools>button[onclick="logout()"]{grid-column:4!important}
+}
 }</style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span>ثبت گزارش</button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span>سوابق ثبت</button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span>گزارش‌گیری</button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span>داشبورد</button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span>مدیریت کاربران</button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span>اطلاعات پایه</button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span>بایگانی</button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
