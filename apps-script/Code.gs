@@ -53,19 +53,31 @@ function bridgeCall(action,args){
     resetUserPassword:resetUserPassword,
     editInspectorUser:editInspectorUser,
     deleteInspectorUser:deleteInspectorUser,
-    setUserProfilePhoto:setUserProfilePhoto
+    setUserProfilePhoto:setUserProfilePhoto,
+    requestReportEdit:requestReportEdit,
+    reviewReportEditRequest:reviewReportEditRequest
   };
   action=String(action||'');
   if(!Object.prototype.hasOwnProperty.call(allowed,action)) throw new Error('عملیات درخواستی مجاز نیست.');
   if(!Array.isArray(args)) args=[];
   return allowed[action].apply(null,args);
 }
+const EDIT_REQUEST_SHEET='درخواست‌های ویرایش',EDIT_AUDIT_SHEET='تاریخچه ویرایش';
+const EDIT_REQUEST_HEADERS=['شناسه درخواست','شناسه گزارش','نام کاربری درخواست‌کننده','نام بازرس','زمان درخواست','دلیل درخواست','وضعیت','بررسی‌کننده','زمان بررسی','یادداشت مدیر','مهلت مجوز ویرایش'];
+const EDIT_AUDIT_HEADERS=['زمان رویداد','شناسه گزارش','شناسه درخواست','نام کاربری','نقش','نوع رویداد','شرح','اطلاعات قبل','اطلاعات بعد'];
+function ensureEditWorkflowSheets_(){const ss=SpreadsheetApp.getActive();ensureSupport_(ss,EDIT_REQUEST_SHEET,EDIT_REQUEST_HEADERS);ensureSupport_(ss,EDIT_AUDIT_SHEET,EDIT_AUDIT_HEADERS);[EDIT_REQUEST_SHEET,EDIT_AUDIT_SHEET].forEach(n=>{const s=ss.getSheetByName(n);s.setRightToLeft(true);s.setFrozenRows(1);s.getRange(1,1,1,s.getLastColumn()).setFontWeight('bold').setWrap(true);});}
+function reportRowById_(id){const sh=SpreadsheetApp.getActive().getSheetByName(CFG.REPORTS);if(!sh)throw new Error('برگه مرجع ثبت پیدا نشد.');const schema=reportSchema_(sh),ix=schema.index,last=sh.getLastRow();if(last<schema.dataStart)return null;const ids=sh.getRange(schema.dataStart,ix['شناسه گزارش']+1,last-schema.dataStart+1,1).getDisplayValues();for(let i=0;i<ids.length;i++)if(String(ids[i][0])===String(id)){const row=schema.dataStart+i,values=sh.getRange(row,1,1,schema.headers.length).getValues()[0];return{sheet:sh,schema,row,values};}return null;}
+function editRequestRowsForUser_(u){ensureEditWorkflowSheets_();const v=SpreadsheetApp.getActive().getSheetByName(EDIT_REQUEST_SHEET).getDataRange().getValues(),out=[];for(let i=1;i<v.length;i++){const r=v[i];if(!r[0]||(u.role!=='admin'&&String(r[2])!==String(u.username)))continue;const iso=x=>x instanceof Date?x.toISOString():String(x||'');out.push({id:String(r[0]),reportId:String(r[1]),username:String(r[2]),displayName:String(r[3]),requestedAt:iso(r[4]),reason:String(r[5]||''),status:String(r[6]||''),reviewer:String(r[7]||''),reviewedAt:iso(r[8]),note:String(r[9]||''),grantUntil:iso(r[10])});}return out.reverse();}
+function appendEditAudit_(e){ensureEditWorkflowSheets_();SpreadsheetApp.getActive().getSheetByName(EDIT_AUDIT_SHEET).appendRow([new Date(),String(e.reportId||''),String(e.requestId||''),String(e.username||''),String(e.role||''),String(e.type||''),String(e.description||''),JSON.stringify(e.before||{}),JSON.stringify(e.after||{})]);}
+function requestReportEdit(token,reportId,reason){const u=session_(token);if(u.role==='admin')throw new Error('مدیر سامانه نیازی به ثبت درخواست ویرایش ندارد.');reason=String(reason||'').trim();if(reason.length<8)throw new Error('دلیل درخواست باید حداقل ۸ نویسه باشد.');ensureEditWorkflowSheets_();const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه مشغول است؛ دوباره تلاش کنید.');try{const f=reportRowById_(reportId);if(!f)throw new Error('گزارش پیدا نشد.');const ix=f.schema.index;if(String(f.values[ix['کاربر ثبت‌کننده']])!==String(u.username))throw new Error('فقط صاحب گزارش می‌تواند درخواست ثبت کند.');if(f.values[ix['زمان حذف']])throw new Error('گزارش بایگانی‌شده قابل درخواست ویرایش نیست.');const c=f.values[ix['زمان ثبت']],ms=c instanceof Date?c.getTime():Date.parse(c);if(!Number.isFinite(ms)||Date.now()-ms<3600000)throw new Error('هنوز مهلت ویرایش مستقیم یک‌ساعته تمام نشده است.');const sh=SpreadsheetApp.getActive().getSheetByName(EDIT_REQUEST_SHEET),rows=sh.getDataRange().getValues();for(let i=1;i<rows.length;i++)if(String(rows[i][1])===String(reportId)&&String(rows[i][2])===String(u.username)&&String(rows[i][6])==='در انتظار')throw new Error('برای این گزارش درخواست در انتظار بررسی دارید.');const id=Utilities.getUuid();sh.appendRow([id,String(reportId),u.username,u.displayName||u.username,new Date(),reason,'در انتظار','','','','']);appendEditAudit_({reportId,requestId:id,username:u.username,role:u.role,type:'ثبت درخواست',description:reason});return{id,status:'در انتظار'};}finally{lock.releaseLock();}}
+function reviewReportEditRequest(token,requestId,decision,note){const u=session_(token);if(u.role!=='admin')throw new Error('فقط مدیر سامانه مجاز به بررسی درخواست‌هاست.');if(!['تأیید','رد'].includes(String(decision)))throw new Error('تصمیم بررسی معتبر نیست.');note=String(note||'').trim();if(decision==='رد'&&note.length<3)throw new Error('برای رد درخواست، علت را وارد کنید.');ensureEditWorkflowSheets_();const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه مشغول است؛ دوباره تلاش کنید.');try{const sh=SpreadsheetApp.getActive().getSheetByName(EDIT_REQUEST_SHEET),v=sh.getDataRange().getValues();let row=0,r;for(let i=1;i<v.length;i++)if(String(v[i][0])===String(requestId)){row=i+1;r=v[i];break;}if(!row)throw new Error('درخواست پیدا نشد.');if(String(r[6])!=='در انتظار')throw new Error('این درخواست قبلاً بررسی شده است.');const grant=decision==='تأیید'?new Date(Date.now()+30*60000):'';sh.getRange(row,7,1,5).setValues([[decision==='تأیید'?'تأیید شد':'رد شد',u.username,new Date(),note,grant]]);appendEditAudit_({reportId:r[1],requestId,username:u.username,role:u.role,type:decision==='تأیید'?'تأیید درخواست':'رد درخواست',description:note});return{status:decision==='تأیید'?'تأیید شد':'رد شد'};}finally{lock.releaseLock();}}
+function approvedEditGrant_(u,id){ensureEditWorkflowSheets_();const sh=SpreadsheetApp.getActive().getSheetByName(EDIT_REQUEST_SHEET),v=sh.getDataRange().getValues();for(let i=v.length-1;i>=1;i--){const r=v[i],until=r[10] instanceof Date?r[10].getTime():Date.parse(r[10]);if(String(r[1])===String(id)&&String(r[2])===String(u.username)&&String(r[6])==='تأیید شد'&&Number.isFinite(until)&&until>=Date.now())return{sheet:sh,row:i+1,id:String(r[0])};}return null;}
 function setupProject_(){
   const ss=SpreadsheetApp.getActive();
   ensureSupport_(ss,CFG.USERS,UH);
   ensureSupport_(ss,CFG.ARCHIVE,REPORT_CORE_HEADERS.concat(REPORT_TAIL_HEADERS));
   if(!ss.getSheetByName(CFG.BASE))throw new Error('برگه اطلاعات پایه پیدا نشد. ابتدا فایل اکسل اصلی را وارد کنید.');
-  ensureBaseHeaders_();ensureReportSchemas_();
+  ensureBaseHeaders_();ensureReportSchemas_();ensureEditWorkflowSheets_();
   [CFG.REPORTS,CFG.USERS,CFG.ARCHIVE].forEach(n=>{
     const sh=ss.getSheetByName(n);sh.setFrozenRows((n===CFG.REPORTS||n===CFG.ARCHIVE)?3:1);sh.setRightToLeft(true);
     sh.getRange(1,1,1,sh.getLastColumn()).setFontWeight('bold').setWrap(true);
@@ -133,7 +145,8 @@ function getAppDataForUser_(user){
     base:base||{shifts:[],inspectors:[],operators:[],defects:[],customers:[],products:[]},
     reports:safeReports,
     archived:safeArchived,
-    stats:stats_(safeReports)
+    stats:stats_(safeReports),
+     editRequests:editRequestRowsForUser_(user)
   };
   timing.serializeMs=Date.now()-mark;timing.totalMs=Date.now()-started;result._timing=timing;
   return result;
@@ -168,7 +181,7 @@ function saveReport(token,d){
   if(requestedId&&!old)throw new Error('گزارشی با این شناسه پیدا نشد؛ برای جلوگیری از ثبت تکراری، ویرایش انجام نشد.');
   if(user.role==='admin'&&!old)throw new Error('مدیر سامانه اجازه ثبت گزارش جدید ندارد؛ فقط می‌تواند سوابق موجود را مشاهده یا ویرایش کند.');
   const oldValue=name=>old?old[ix[name]]:'',id=old?String(oldValue('شناسه گزارش')):String(Utilities.getUuid());
-  if(old){if(user.role!=='admin'&&String(oldValue('کاربر ثبت‌کننده'))!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(oldValue('زمان حذف'))throw new Error('این گزارش در بایگانی است.');if(user.role!=='admin'){const created=oldValue('زمان ثبت'),createdMs=created instanceof Date?created.getTime():Date.parse(created);if(!Number.isFinite(createdMs)||Date.now()-createdMs>=60*60*1000)throw new Error('مهلت ویرایش یک‌ساعته این گزارش به پایان رسیده است. برای اصلاح اطلاعات، درخواست ویرایش برای مدیر سامانه ثبت کنید.');}}
+  if(old){if(user.role!=='admin'&&String(oldValue('کاربر ثبت‌کننده'))!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(oldValue('زمان حذف'))throw new Error('این گزارش در بایگانی است.');if(user.role!=='admin'){const created=oldValue('زمان ثبت'),createdMs=created instanceof Date?created.getTime():Date.parse(created),expired=!Number.isFinite(createdMs)||Date.now()-createdMs>=3600000;if(expired&&!approvedEditGrant_(user,id))throw new Error('مهلت ویرایش یک‌ساعته این گزارش به پایان رسیده است. ابتدا درخواست ویرایش را ثبت کنید و منتظر تأیید مدیر بمانید.');}}
   const code=old?String(oldValue('کد بازرس')||''):String(user.inspectorCode||'');
   if(!code)throw new Error('برای این حساب کاربری کد بازرس تعریف نشده است. از بخش مدیریت کاربران، حساب را به یک بازرس در اطلاعات پایه متصل کنید.');
   const base=readBase_(),ins=(base.inspectors||[]).find(x=>String(x.code)===code);_timing.baseReadMs=Date.now()-_mark;_mark=Date.now();
@@ -221,6 +234,7 @@ function saveReport(token,d){
   }
   if(ix['تاریخ شمسی']!==undefined)sh.getRange(targetRow,ix['تاریخ شمسی']+1).setNumberFormat('@');
   sh.getRange(targetRow,1,1,row.length).setValues([row]);
+  if(old){const grant=user.role==='admin'?null:approvedEditGrant_(user,id);if(grant){grant.sheet.getRange(grant.row,7).setValue('استفاده شد');grant.sheet.getRange(grant.row,11).clearContent();}const before={},after={};schema.headers.forEach((k,j)=>{const a=old[j],b=row[j];before[k]=a instanceof Date?a.toISOString():a;after[k]=b instanceof Date?b.toISOString():b;});appendEditAudit_({reportId:id,requestId:grant?grant.id:'',username:user.username,role:user.role,type:'ویرایش گزارش',description:user.role==='admin'?'ویرایش مستقیم مدیر':'ویرایش پس از تأیید مدیر',before,after});}else appendEditAudit_({reportId:id,username:user.username,role:user.role,type:'ثبت گزارش',description:'ثبت اولیه گزارش'});
   if(!at)sh.setRowHeight(targetRow,28);
   // اگر این گزارش اپراتورهای بیشتری از ظرفیت ستون‌های فعلی داشته باشد،
   // پس از ذخیره JSON مرجع، ساختار ستون‌های نمایشی بدون حذف داده توسعه می‌یابد.
