@@ -168,7 +168,7 @@ function saveReport(token,d){
   if(requestedId&&!old)throw new Error('گزارشی با این شناسه پیدا نشد؛ برای جلوگیری از ثبت تکراری، ویرایش انجام نشد.');
   if(user.role==='admin'&&!old)throw new Error('مدیر سامانه اجازه ثبت گزارش جدید ندارد؛ فقط می‌تواند سوابق موجود را مشاهده یا ویرایش کند.');
   const oldValue=name=>old?old[ix[name]]:'',id=old?String(oldValue('شناسه گزارش')):String(Utilities.getUuid());
-  if(old){if(user.role!=='admin'&&String(oldValue('کاربر ثبت‌کننده'))!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(oldValue('زمان حذف'))throw new Error('این گزارش در بایگانی است.');}
+  if(old){if(user.role!=='admin'&&String(oldValue('کاربر ثبت‌کننده'))!==String(user.username))throw new Error('فقط صاحب گزارش یا مدیر سامانه مجاز به ویرایش است.');if(oldValue('زمان حذف'))throw new Error('این گزارش در بایگانی است.');if(user.role!=='admin'){const created=oldValue('زمان ثبت'),createdMs=created instanceof Date?created.getTime():Date.parse(created);if(!Number.isFinite(createdMs)||Date.now()-createdMs>=60*60*1000)throw new Error('مهلت ویرایش یک‌ساعته این گزارش به پایان رسیده است. برای اصلاح اطلاعات، درخواست ویرایش برای مدیر سامانه ثبت کنید.');}}
   const code=old?String(oldValue('کد بازرس')||''):String(user.inspectorCode||'');
   if(!code)throw new Error('برای این حساب کاربری کد بازرس تعریف نشده است. از بخش مدیریت کاربران، حساب را به یک بازرس در اطلاعات پایه متصل کنید.');
   const base=readBase_(),ins=(base.inspectors||[]).find(x=>String(x.code)===code);_timing.baseReadMs=Date.now()-_mark;_mark=Date.now();
