@@ -610,6 +610,57 @@ table td{
 #appShell>.app>.main>header.topbar>.user-tools>.user-chip>.avatar-photo-button{display:grid!important;visibility:visible!important;opacity:1!important;place-items:center!important;width:50px!important;height:50px!important;min-width:50px!important;flex:0 0 50px!important;border-radius:13px!important;}
 #appShell>.app>.main>header.topbar>.user-tools>.user-chip .profile-photo-link{display:block!important;visibility:visible!important;opacity:1!important;}
 }
+/* FINAL MOBILE HEADER + NAV LABELS v159 */
+@media screen and (max-width:760px){
+  body.native-android .sidebar{padding-bottom:max(12px,env(safe-area-inset-bottom))!important}
+  body.native-android .sidebar .nav{
+    height:auto!important;min-height:84px!important;align-items:flex-start!important;
+    overflow:visible!important;padding:5px 2px 8px!important;gap:2px!important;
+  }
+  body.native-android .sidebar .nav button{
+    display:flex!important;flex:1 1 0!important;min-width:0!important;
+    height:auto!important;min-height:72px!important;max-height:none!important;
+    flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+    gap:4px!important;padding:3px 1px 5px!important;overflow:visible!important;
+    color:#eaf5ff!important;font-size:10px!important;line-height:1.25!important;
+    white-space:normal!important;text-align:center!important;
+  }
+  body.native-android .sidebar .nav button .ico{
+    display:flex!important;flex:0 0 48px!important;width:48px!important;height:48px!important;
+    min-width:48px!important;max-width:48px!important;align-items:center!important;justify-content:center!important;
+  }
+  body.native-android .sidebar .nav button .nav-text{
+    display:block!important;visibility:visible!important;opacity:1!important;
+    position:static!important;flex:0 0 auto!important;width:100%!important;height:auto!important;
+    min-height:16px!important;max-height:none!important;margin:0!important;padding:0 1px!important;
+    overflow:visible!important;clip:auto!important;clip-path:none!important;
+    color:#eaf5ff!important;font-family:inherit!important;font-size:9px!important;
+    font-weight:800!important;line-height:1.35!important;text-align:center!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;
+  }
+  body.native-android .sidebar .nav button.active .nav-text{color:#fff!important}
+  #appShell>.app>.main>header.topbar>.topbar-meta>.user-chip{
+    min-height:74px!important;padding:3px!important;gap:5px!important;overflow:visible!important;
+  }
+  #appShell>.app>.main>header.topbar>.topbar-meta>.user-chip>.avatar-photo-button{
+    display:grid!important;place-items:center!important;flex:0 0 68px!important;
+    width:68px!important;height:68px!important;min-width:68px!important;max-width:68px!important;
+    padding:0!important;border:3px solid #fff!important;border-radius:16px!important;
+    overflow:hidden!important;background-position:center!important;background-size:cover!important;
+  }
+  #appShell>.app>.main>header.topbar>.topbar-meta>.user-chip>.avatar-photo-button img{
+    display:block!important;width:100%!important;height:100%!important;max-width:none!important;
+    object-fit:cover!important;object-position:center!important;border-radius:12px!important;
+  }
+  #appShell>.app>.main>header.topbar>.topbar-meta>#topbarClock>.clock-date-card,
+  #appShell>.app>.main>header.topbar>.topbar-meta>#topbarClock>.clock-time-card{
+    min-height:44px!important;height:44px!important;padding:3px 2px!important;gap:1px!important;
+    justify-content:center!important;border-radius:10px!important;
+  }
+  #appShell>.app>.main>header.topbar>.topbar-meta .clock-day{font-size:8px!important;line-height:1.1!important}
+  #appShell>.app>.main>header.topbar>.topbar-meta .clock-date{font-size:9px!important;line-height:1.1!important;letter-spacing:0!important}
+  #appShell>.app>.main>header.topbar>.topbar-meta .clock-time{font-size:12px!important;line-height:1.1!important;letter-spacing:0!important}
+}
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
@@ -1225,59 +1276,7 @@ async function exportExcel(){
    return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
   }).join('');
   const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
-  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}
-/* FINAL MOBILE HEADER + NAV LABELS v159 */
-@media screen and (max-width:760px){
-  body.native-android .sidebar{padding-bottom:max(12px,env(safe-area-inset-bottom))!important}
-  body.native-android .sidebar .nav{
-    height:auto!important;min-height:84px!important;align-items:flex-start!important;
-    overflow:visible!important;padding:5px 2px 8px!important;gap:2px!important;
-  }
-  body.native-android .sidebar .nav button{
-    display:flex!important;flex:1 1 0!important;min-width:0!important;
-    height:auto!important;min-height:72px!important;max-height:none!important;
-    flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
-    gap:4px!important;padding:3px 1px 5px!important;overflow:visible!important;
-    color:#eaf5ff!important;font-size:10px!important;line-height:1.25!important;
-    white-space:normal!important;text-align:center!important;
-  }
-  body.native-android .sidebar .nav button .ico{
-    display:flex!important;flex:0 0 48px!important;width:48px!important;height:48px!important;
-    min-width:48px!important;max-width:48px!important;align-items:center!important;justify-content:center!important;
-  }
-  body.native-android .sidebar .nav button .nav-text{
-    display:block!important;visibility:visible!important;opacity:1!important;
-    position:static!important;flex:0 0 auto!important;width:100%!important;height:auto!important;
-    min-height:16px!important;max-height:none!important;margin:0!important;padding:0 1px!important;
-    overflow:visible!important;clip:auto!important;clip-path:none!important;
-    color:#eaf5ff!important;font-family:inherit!important;font-size:9px!important;
-    font-weight:800!important;line-height:1.35!important;text-align:center!important;
-    white-space:normal!important;overflow-wrap:anywhere!important;
-  }
-  body.native-android .sidebar .nav button.active .nav-text{color:#fff!important}
-  #appShell>.app>.main>header.topbar>.topbar-meta>.user-chip{
-    min-height:74px!important;padding:3px!important;gap:5px!important;overflow:visible!important;
-  }
-  #appShell>.app>.main>header.topbar>.topbar-meta>.user-chip>.avatar-photo-button{
-    display:grid!important;place-items:center!important;flex:0 0 68px!important;
-    width:68px!important;height:68px!important;min-width:68px!important;max-width:68px!important;
-    padding:0!important;border:3px solid #fff!important;border-radius:16px!important;
-    overflow:hidden!important;background-position:center!important;background-size:cover!important;
-  }
-  #appShell>.app>.main>header.topbar>.topbar-meta>.user-chip>.avatar-photo-button img{
-    display:block!important;width:100%!important;height:100%!important;max-width:none!important;
-    object-fit:cover!important;object-position:center!important;border-radius:12px!important;
-  }
-  #appShell>.app>.main>header.topbar>.topbar-meta>#topbarClock>.clock-date-card,
-  #appShell>.app>.main>header.topbar>.topbar-meta>#topbarClock>.clock-time-card{
-    min-height:44px!important;height:44px!important;padding:3px 2px!important;gap:1px!important;
-    justify-content:center!important;border-radius:10px!important;
-  }
-  #appShell>.app>.main>header.topbar>.topbar-meta .clock-day{font-size:8px!important;line-height:1.1!important}
-  #appShell>.app>.main>header.topbar>.topbar-meta .clock-date{font-size:9px!important;line-height:1.1!important;letter-spacing:0!important}
-  #appShell>.app>.main>header.topbar>.topbar-meta .clock-time{font-size:12px!important;line-height:1.1!important;letter-spacing:0!important}
-}
-</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
   await deliverExportFile(new Blob(['\uFEFF',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.xls');
  }catch(e){alert('تهیه خروجی اکسل ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
