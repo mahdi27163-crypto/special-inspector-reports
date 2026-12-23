@@ -256,6 +256,8 @@ function deleteReport(token,id){
     if(at<0)throw new Error('گزارش پیدا نشد.');
     const r=v[at];if(user.role!=='admin'&&r[ix['کاربر ثبت‌کننده']]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');
     if(!arch.slice(3).some(x=>String(x[ix['شناسه گزارش']])===String(id))){r[ix['زمان حذف']]=new Date();ar.appendRow(r);}
+    const snap={};reportSchema_(sh).headers.forEach((k,j)=>{const x=r[j];snap[k]=x instanceof Date?x.toISOString():x;});
+    appendEditAudit_({reportId:id,username:user.username,role:user.role,type:'انتقال به بایگانی',description:'گزارش به بایگانی منتقل شد.',before:snap});
     sh.deleteRow(at+1);return true;
   }finally{lock.releaseLock();}
 }
@@ -269,7 +271,7 @@ function restoreReport(token,id){
     const archived=ar.getDataRange().getValues(),live=sh.getDataRange().getValues();let ai=-1;
     for(let i=3;i<archived.length;i++)if(String(archived[i][ix['شناسه گزارش']])===String(id)){ai=i;break;}
     if(ai<0)throw new Error('گزارش بایگانی پیدا نشد.');
-    if(!live.some((r,i)=>i>=3&&String(r[ix['شناسه گزارش']])===String(id))){const row=archived[ai].slice(0,reportSchema_(ar).headers.length);row[ix['زمان حذف']]='';sh.appendRow(row);}
+    if(!live.some((r,i)=>i>=3&&String(r[ix['شناسه گزارش']])===String(id))){const row=archived[ai].slice(0,reportSchema_(ar).headers.length);row[ix['زمان حذف']]='';sh.appendRow(row);const snap={};reportSchema_(ar).headers.forEach((k,j)=>{const x=archived[ai][j];snap[k]=x instanceof Date?x.toISOString():x;});appendEditAudit_({reportId:id,username:session_(token).username,role:'admin',type:'بازیابی گزارش',description:'گزارش از بایگانی بازیابی شد.',before:snap});}
     ar.deleteRow(ai+1);return true;
   }finally{lock.releaseLock();}
 }
@@ -278,7 +280,7 @@ function permanentlyDeleteReport(token,id){
  if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی انجام دهد.');
  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE);if(!sh)throw new Error('برگه بایگانی پیدا نشد.');
  const ix=reportSchema_(sh).index,v=sh.getDataRange().getValues(),key=String(id);
- for(let i=3;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===key){sh.deleteRow(i+1);return true;}
+ for(let i=3;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===key){const snap={};reportSchema_(sh).headers.forEach((k,j)=>{const x=v[i][j];snap[k]=x instanceof Date?x.toISOString():x;});appendEditAudit_({reportId:id,username:session_(token).username,role:'admin',type:'حذف دائمی گزارش',description:'گزارش برای همیشه حذف شد.',before:snap});sh.deleteRow(i+1);return true;}
  throw new Error('گزارش بایگانی پیدا نشد.');
 }
 function addBaseItem(token,group,code,title){
@@ -980,7 +982,7 @@ function readReports_(sh,user,archived){
  for(let i=schema.dataStart-1;i<values.length;i++){const r=values[i];if(!r[ix['شناسه گزارش']])continue;if(!archived&&r[ix['زمان حذف']])continue;
  const defects={};schema.defectNames.forEach(n=>defects[n]=Math.max(0,Number(r[ix[n]])||0));const inspectedCount=Number(r[ix['تعداد بازرسی‌شده']])||0,total=Object.values(defects).reduce((a,b)=>a+(Number(b)||0),0),percentage=inspectedCount?total/inspectedCount*100:0;
  const legacy={'کلینج اول':[r[ix['کلینج اول - کد']]],'کلینج دوم':[r[ix['کلینج دوم - کد']]],'ناخنی':[r[ix['ناخنی - کد']]],'تست نشتی خشک/اتک':[r[ix['تست نشتی خشک/اتک - اپراتور ۱ - کد']],r[ix['تست نشتی خشک/اتک - اپراتور ۲ - کد']]],'تست نشتی غوطه‌وری در آب':[r[ix['تست نشتی غوطه‌وری - اپراتور ۱ - کد']],r[ix['تست نشتی غوطه‌وری - اپراتور ۲ - کد']] ]};let operators={...legacy};const raw=String(r[ix['اپراتورها (JSON)']]||'');if(raw){let parsed;try{parsed=JSON.parse(raw);}catch(e){throw new Error('اطلاعات اپراتورهای گزارش با شناسه «'+r[ix['شناسه گزارش']]+'» قابل خواندن نیست؛ برای جلوگیری از نمایش ناقص، گزارش بارگذاری نشد.');}if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){Object.keys(legacy).forEach(stage=>{const value=parsed[stage];if(Array.isArray(value))operators[stage]=value;else if(value!==undefined&&value!==null&&value!=='')operators[stage]=[String(value)];});}}Object.keys(operators).forEach(k=>{operators[k]=(Array.isArray(operators[k])?operators[k]:[operators[k]]).map(v=>String(v||'').trim()).filter(Boolean);});
- out.push({id:r[ix['شناسه گزارش']],owner:r[ix['کاربر ثبت‌کننده']],inspectorCode:r[ix['کد بازرس']],inspectorName:r[ix['نام بازرس']],date:r[ix['تاریخ شمسی']],dateISO:r[ix['تاریخ میلادی ISO']],shift:r[ix['شیفت کاری']],line:r[ix['خط بازرسی']],customer:r[ix['نام مشتری']],product:r[ix['نام محصول']],operators,inspectedCount,defects,total,percentage,createdAt:r[ix['زمان ثبت']],deletedAt:r[ix['زمان حذف']]});
+ out.push({id:r[ix['شناسه گزارش']],owner:r[ix['کاربر ثبت‌کننده']],inspectorCode:r[ix['کد بازرس']],inspectorName:r[ix['نام بازرس']],date:r[ix['تاریخ شمسی']],dateISO:r[ix['تاریخ میلادی ISO']],shift:r[ix['شیفت کاری']],line:r[ix['خط بازرسی']],customer:r[ix['نام مشتری']],product:r[ix['نام محصول']],operators,inspectedCount,defects,total,percentage,createdAt:(r[ix['زمان ثبت']] instanceof Date?r[ix['زمان ثبت']].getTime():Date.parse(r[ix['زمان ثبت']])),deletedAt:r[ix['زمان حذف']]});
  }return out;
 }
 function stats_(rows){return{count:rows.length,inspected:rows.reduce((a,r)=>a+(Number(r.inspectedCount)||0),0),defects:rows.reduce((a,r)=>a+(Number(r.total)||0),0)};}
