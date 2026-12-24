@@ -1655,7 +1655,7 @@ async function exportExcel(){
   width:max-content!important;
   min-width:100%!important;
 }
-#recordsHead th:first-child,
+#recordsHead th.record-operation-heading,
 #entryDetailHead th:first-child{
   position:sticky!important;
   right:0!important;left:auto!important;
@@ -1667,7 +1667,7 @@ async function exportExcel(){
   border:1px solid #65c5d2!important;
   box-shadow:-5px 0 12px rgba(13,42,76,.24)!important;
 }
-#recordsBody td:first-child,
+#recordsBody td.record-action-cell,
 #entryDetailBody td:first-child{
   position:sticky!important;
   right:0!important;left:auto!important;
@@ -1676,9 +1676,9 @@ async function exportExcel(){
   background:#fff4d8!important;
   box-shadow:-5px 0 12px rgba(13,42,76,.16)!important;
 }
-#recordsBody tr:nth-child(even) td:first-child,
+#recordsBody tr:nth-child(even) td.record-action-cell,
 #entryDetailBody tr:nth-child(even) td:first-child{background:#ffedc2!important}
-#recordsBody tr.total-row td:first-child,
+#recordsBody tr.total-row td.record-action-cell,
 #entryDetailBody tr.total-row td:first-child{background:#e8edf5!important}
 #recordsHead th:not(:first-child),
 #entryDetailHead th:not(:first-child){position:sticky!important;top:0!important;z-index:20!important}
