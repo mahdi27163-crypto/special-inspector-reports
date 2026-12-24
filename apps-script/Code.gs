@@ -1050,3 +1050,46 @@ function jalaliToIso_(s){const v=String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴
 function jalaliToGregorian_(jy,jm,jd){const fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),parts={};fmt.formatToParts(d).forEach(p=>{if(p.type==='year'||p.type==='month'||p.type==='day')parts[p.type]=Number(p.value);});if(parts.year===jy&&parts.month===jm&&parts.day===jd)return{gy:d.getUTCFullYear(),gm:d.getUTCMonth()+1,gd:d.getUTCDate()};}throw new Error('این روز در تقویم شمسی وجود ندارد.');}
 
 function runSetupProject(){return setupProject_();}
+
+
+/**
+ * گزارش تشخیصی فقط‌خواندنی برای بررسی خالی‌بودن صفحه بایگانی.
+ * از ویرایشگر Apps Script اجرا شود؛ هیچ داده‌ای را تغییر نمی‌دهد.
+ */
+function diagnoseArchiveRead_20261224(){
+  const ss=SpreadsheetApp.getActive();
+  const sh=ss&&ss.getSheetByName(CFG.ARCHIVE);
+  if(!sh)throw new Error('برگه «بایگانی» پیدا نشد.');
+  const schema=reportSchema_(sh),ix=schema.index||{},idIndex=ix['شناسه گزارش'];
+  const start=Math.max(1,Number(schema.dataStart)||4);
+  const lastRow=sh.getLastRow(),lastColumn=sh.getLastColumn();
+  const preview=[];
+  let idCount=0;
+  if(lastRow>=start&&idIndex!==undefined){
+    const values=sh.getRange(start,1,lastRow-start+1,lastColumn).getDisplayValues();
+    values.forEach((row,i)=>{
+      const id=String(row[idIndex]||'').trim();
+      if(id){idCount++;if(preview.length<8)preview.push({row:start+i,id});}
+    });
+  }
+  let readCount=null,readError='';
+  try{
+    readCount=readReports_(sh,{role:'admin',username:'diagnostic'},true).length;
+  }catch(e){readError=String(e&&e.message?e.message:e);}
+  const result={
+    sheet:CFG.ARCHIVE,
+    lastRow,lastColumn,
+    dataStart:schema.dataStart,
+    schemaGrouped:!!schema.operatorColumns,
+    idColumnIndexZeroBased:idIndex===undefined?null:idIndex,
+    idColumnNumber:idIndex===undefined?null:idIndex+1,
+    hasReportIdColumn:idIndex!==undefined,
+    rowsWithReportId:idCount,
+    readReportsCount:readCount,
+    readError,
+    sample:preview,
+    headers:sh.getRange(1,1,Math.min(3,Math.max(1,lastRow)),Math.min(lastColumn,16)).getDisplayValues()
+  };
+  Logger.log(JSON.stringify(result,null,2));
+  return result;
+}
