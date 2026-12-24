@@ -661,6 +661,15 @@ table td{
   #appShell>.app>.main>header.topbar>.topbar-meta .clock-date{font-size:9px!important;line-height:1.1!important;letter-spacing:0!important}
   #appShell>.app>.main>header.topbar>.topbar-meta .clock-time{font-size:12px!important;line-height:1.1!important;letter-spacing:0!important}
 }
+
+/* عملیات سوابق: دو دکمه مستقل و قابل مشاهده در نسخه دسکتاپ و موبایل */
+.record-action-buttons{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px;min-width:132px}
+.record-action-buttons .btn{min-width:58px;padding:6px 9px;font-weight:800}
+.record-action-buttons .btn.soft{background:#dbeafe!important;color:#1d4ed8!important;border:1px solid #60a5fa!important}
+.record-action-buttons .btn.danger{background:#fee2e2!important;color:#b91c1c!important;border:1px solid #f87171!important}
+#page-records .record-operation-heading,#page-records .record-action-cell{position:sticky!important;right:0!important;z-index:5!important;min-width:148px!important;width:148px!important;background:#fff4cc!important;border:1px solid #d97706!important;box-shadow:-4px 0 8px rgba(15,35,65,.12)!important}
+#page-records .record-operation-heading{z-index:10!important;background:#ffe29a!important;color:#713f12!important}
+#page-records .record-action-cell{z-index:6!important}
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
@@ -1301,16 +1310,7 @@ async function exportExcel(){
    return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
   }).join('');
   const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
-  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}
-/* عملیات سوابق: دو دکمه مستقل و قابل مشاهده در نسخه دسکتاپ و موبایل */
-.record-action-buttons{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px;min-width:132px}
-.record-action-buttons .btn{min-width:58px;padding:6px 9px;font-weight:800}
-.record-action-buttons .btn.soft{background:#dbeafe!important;color:#1d4ed8!important;border:1px solid #60a5fa!important}
-.record-action-buttons .btn.danger{background:#fee2e2!important;color:#b91c1c!important;border:1px solid #f87171!important}
-#page-records .record-operation-heading,#page-records .record-action-cell{position:sticky!important;right:0!important;z-index:5!important;min-width:148px!important;width:148px!important;background:#fff4cc!important;border:1px solid #d97706!important;box-shadow:-4px 0 8px rgba(15,35,65,.12)!important}
-#page-records .record-operation-heading{z-index:10!important;background:#ffe29a!important;color:#713f12!important}
-#page-records .record-action-cell{z-index:6!important}
-</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
   await deliverExportFile(new Blob(['\uFEFF',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.xls');
  }catch(e){alert('تهیه خروجی اکسل ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
