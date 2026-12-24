@@ -950,8 +950,8 @@ table td{
 
 /* Radiator factory background: login and all internal pages */
 body{background:transparent!important;isolation:isolate}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(239,245,251,.79),rgba(239,245,251,.79)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat}
-.login-screen{background:linear-gradient(125deg,rgba(7,20,45,.76),rgba(12,48,82,.70)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat!important}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(239,245,251,.79),rgba(239,245,251,.79)),url("./assets/radiator-factory-bg.webp") center center/cover no-repeat}
+.login-screen{background:linear-gradient(125deg,rgba(7,20,45,.76),rgba(12,48,82,.70)),url("./assets/radiator-factory-bg.webp") center center/cover no-repeat!important}
 @media(max-width:600px){body::before{background-position:center center;background-attachment:scroll}.login-screen{background-position:center center!important}}
 </style><style>
 @media print{
@@ -1472,9 +1472,9 @@ table thead th,
 /* Factory backdrop: retain full image on phones; keep glass panels readable. */
 html,body{min-height:100%;background:#c8d6e4!important}
 body{position:relative;isolation:isolate}
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(135deg,rgba(226,238,250,.10),rgba(233,243,250,.12)),url("./assets/radiator-factory-bg.jpg");background-position:center center;background-size:100% 100%,cover;background-repeat:no-repeat}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(135deg,rgba(226,238,250,.10),rgba(233,243,250,.12)),url("./assets/radiator-factory-bg.webp");background-position:center center;background-size:100% 100%,cover;background-repeat:no-repeat}
 body>#loginScreen,body>#appShell{position:relative;z-index:1}
-.login-screen,body.native-android .login-screen{background-color:#c8d6e4!important;background-image:linear-gradient(125deg,rgba(7,20,45,.14),rgba(12,48,82,.12)),url("./assets/radiator-factory-bg.jpg")!important;background-position:center center!important;background-size:100% 100%,cover!important;background-repeat:no-repeat!important}
+.login-screen,body.native-android .login-screen{background-color:#c8d6e4!important;background-image:linear-gradient(125deg,rgba(7,20,45,.14),rgba(12,48,82,.12)),url("./assets/radiator-factory-bg.webp")!important;background-position:center center!important;background-size:100% 100%,cover!important;background-repeat:no-repeat!important}
 .login-card{background:rgba(247,251,255,.62)!important;border:1px solid rgba(255,255,255,.78)!important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #appShell,.shell,.app,.main{background:transparent!important}
 #appShell .sidebar{background:linear-gradient(155deg,rgba(16,29,59,.66),rgba(23,63,112,.56) 65%,rgba(8,126,155,.48))!important;border:1px solid rgba(255,255,255,.34)!important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
