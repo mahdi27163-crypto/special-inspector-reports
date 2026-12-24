@@ -670,6 +670,20 @@ table td{
 #page-records .record-operation-heading,#page-records .record-action-cell{position:sticky!important;right:0!important;z-index:5!important;min-width:148px!important;width:148px!important;background:#fff4cc!important;border:1px solid #d97706!important;box-shadow:-4px 0 8px rgba(15,35,65,.12)!important}
 #page-records .record-operation-heading{z-index:10!important;background:#ffe29a!important;color:#713f12!important}
 #page-records .record-action-cell{z-index:6!important}
+
+/* صفحه سوابق مدیر: ستون عملیات در سمت راست ثابت و ستون ردیف بلافاصله کنار آن ثابت بماند */
+#page-records .record-operation-heading,
+#page-records .record-action-cell{right:0!important;position:sticky!important}
+#page-records .record-index-heading,
+#page-records .record-index-cell{
+ position:sticky!important;right:148px!important;
+ min-width:58px!important;width:58px!important;max-width:58px!important;
+ background:#f1f5fb!important;
+ box-shadow:-3px 0 7px rgba(15,35,65,.10)!important;
+}
+#page-records .record-index-heading{z-index:9!important;background:#e5edf8!important}
+#page-records .record-index-cell{z-index:4!important}
+
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
