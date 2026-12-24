@@ -245,37 +245,64 @@ function saveReport(token,d){
   _timing.sheetWriteMs=Date.now()-_mark;_timing.serverTotalMs=Date.now()-_started;
   return{id,total,percentage:pct*100,_timing};
 }
+function mapReportRowByHeaders_(sourceSchema,targetSchema,sourceRow){
+  const out=new Array(targetSchema.headers.length).fill('');
+  targetSchema.headers.forEach((name,i)=>{
+    const sourceIndex=sourceSchema.index[name];
+    if(sourceIndex!==undefined)out[i]=sourceRow[sourceIndex];
+  });
+  return out;
+}
 function deleteReport(token,id){
-  const user=session_(token),ss=SpreadsheetApp.getActive();ensureReportSchemas_();
-  const sh=ss.getSheetByName(CFG.REPORTS),ar=ss.getSheetByName(CFG.ARCHIVE),ix=reportSchema_(sh).index;
+  const user=session_(token),ss=SpreadsheetApp.getActive();
+  ensureReportSchemas_();invalidateReportSchemaCache_();
+  const sh=ss.getSheetByName(CFG.REPORTS),ar=ss.getSheetByName(CFG.ARCHIVE);
   if(!sh||!ar)throw new Error('برگه مرجع ثبت یا بایگانی پیدا نشد.');
+  const sourceSchema=reportSchema_(sh),archiveSchema=reportSchema_(ar);
+  const ix=sourceSchema.index,archiveIdIndex=archiveSchema.index['شناسه گزارش'];
+  if(ix['شناسه گزارش']===undefined||archiveIdIndex===undefined)throw new Error('ستون شناسه گزارش در ساختار شیت پیدا نشد.');
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
   try{
     const v=sh.getDataRange().getValues(),arch=ar.getDataRange().getValues();let at=-1;
-    for(let i=3;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===String(id)){at=i;break;}
+    for(let i=sourceSchema.dataStart-1;i<v.length;i++)if(String(v[i][ix['شناسه گزارش']])===String(id)){at=i;break;}
     if(at<0)throw new Error('گزارش پیدا نشد.');
-    const r=v[at];if(user.role!=='admin'&&r[ix['کاربر ثبت‌کننده']]!==user.username)throw new Error('اجازه حذف این گزارش را ندارید.');
-    if(!arch.slice(3).some(x=>String(x[ix['شناسه گزارش']])===String(id))){r[ix['زمان حذف']]=new Date();ar.appendRow(r);}
-    const snap={};reportSchema_(sh).headers.forEach((k,j)=>{const x=r[j];snap[k]=x instanceof Date?x.toISOString():x;});
+    const r=v[at];
+    if(user.role!=='admin'&&String(r[ix['کاربر ثبت‌کننده']])!==String(user.username))throw new Error('اجازه حذف این گزارش را ندارید.');
+    const alreadyArchived=arch.slice(archiveSchema.dataStart-1).some(x=>String(x[archiveIdIndex]||'')===String(id));
+    if(!alreadyArchived){
+      const archivedRow=mapReportRowByHeaders_(sourceSchema,archiveSchema,r);
+      if(archiveSchema.index['زمان حذف']!==undefined)archivedRow[archiveSchema.index['زمان حذف']]=new Date();
+      ar.appendRow(archivedRow);
+    }
+    const snap={};sourceSchema.headers.forEach((k,j)=>{const x=r[j];snap[k]=x instanceof Date?x.toISOString():x;});
     appendEditAudit_({reportId:id,username:user.username,role:user.role,type:'انتقال به بایگانی',description:'گزارش به بایگانی منتقل شد.',before:snap});
     sh.deleteRow(at+1);return true;
   }finally{lock.releaseLock();}
 }
 function restoreReport(token,id){
-  if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند بازیابی کند.');
-  const ss=SpreadsheetApp.getActive();ensureReportSchemas_();
-  const ar=ss.getSheetByName(CFG.ARCHIVE),sh=ss.getSheetByName(CFG.REPORTS),ix=reportSchema_(sh).index;
+  const user=session_(token);
+  if(user.role!=='admin')throw new Error('فقط مدیر می‌تواند بازیابی کند.');
+  const ss=SpreadsheetApp.getActive();ensureReportSchemas_();invalidateReportSchemaCache_();
+  const ar=ss.getSheetByName(CFG.ARCHIVE),sh=ss.getSheetByName(CFG.REPORTS);
   if(!ar||!sh)throw new Error('برگه مرجع ثبت یا بایگانی پیدا نشد.');
-  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.');
+  const archiveSchema=reportSchema_(ar),targetSchema=reportSchema_(sh);
+  const archiveIdIndex=archiveSchema.index['شناسه گزارش'],liveIdIndex=targetSchema.index['شناسه گزارش'];
+  if(archiveIdIndex===undefined||liveIdIndex===undefined)throw new Error('ستون شناسه گزارش در ساختار شیت پیدا نشد.');
+  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.');
   try{
     const archived=ar.getDataRange().getValues(),live=sh.getDataRange().getValues();let ai=-1;
-    for(let i=3;i<archived.length;i++)if(String(archived[i][ix['شناسه گزارش']])===String(id)){ai=i;break;}
-    if(ai<0)throw new Error('گزارش بایگانی پیدا نشد.');
-    if(!live.some((r,i)=>i>=3&&String(r[ix['شناسه گزارش']])===String(id))){const row=archived[ai].slice(0,reportSchema_(ar).headers.length);row[ix['زمان حذف']]='';sh.appendRow(row);const snap={};reportSchema_(ar).headers.forEach((k,j)=>{const x=archived[ai][j];snap[k]=x instanceof Date?x.toISOString():x;});appendEditAudit_({reportId:id,username:session_(token).username,role:'admin',type:'بازیابی گزارش',description:'گزارش از بایگانی بازیابی شد.',before:snap});}
+    for(let i=archiveSchema.dataStart-1;i<archived.length;i++)if(String(archived[i][archiveIdIndex]||'')===String(id)){ai=i;break;}
+    if(ai<0)throw new Error('گزارش بایگانی پیدا نشد یا شناسه آن در شیت بایگانی خالی است.');
+    if(!live.some((row,i)=>i>=targetSchema.dataStart-1&&String(row[liveIdIndex]||'')===String(id))){
+      const restoredRow=mapReportRowByHeaders_(archiveSchema,targetSchema,archived[ai]);
+      if(targetSchema.index['زمان حذف']!==undefined)restoredRow[targetSchema.index['زمان حذف']]='';
+      sh.appendRow(restoredRow);
+      const snap={};archiveSchema.headers.forEach((k,j)=>{const x=archived[ai][j];snap[k]=x instanceof Date?x.toISOString():x;});
+      appendEditAudit_({reportId:id,username:user.username,role:'admin',type:'بازیابی گزارش',description:'گزارش از بایگانی بازیابی شد.',before:snap});
+    }
     ar.deleteRow(ai+1);return true;
   }finally{lock.releaseLock();}
 }
-
 function permanentlyDeleteReport(token,id){
  if(session_(token).role!=='admin')throw new Error('فقط مدیر می‌تواند حذف دائمی انجام دهد.');
  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.ARCHIVE);if(!sh)throw new Error('برگه بایگانی پیدا نشد.');
