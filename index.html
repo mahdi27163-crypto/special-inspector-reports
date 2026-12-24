@@ -304,8 +304,7 @@ table td input,table td select,table td textarea{
 }
 #entryDetailHead .record-index-heading{top:0!important;z-index:11!important;background:#e5edf8!important}
 #entryDetailBody .record-index-cell{z-index:4!important}
-#entryDetailHead tr:nth-child(2) th,#recordsHead tr:nth-child(2) th{top:116px!important}
-#entryDetailHead tr:nth-child(3) th,#recordsHead tr:nth-child(3) th{top:156px!important}
+/* جایگاه ردیف‌های بعدی سرستون به‌صورت پویا از ارتفاع واقعی هر ردیف محاسبه می‌شود. */
 /* همه جداول: پیمایش عمودی مستقل با سرستون ثابت مانند Freeze Panes اکسل */
 .table-wrap,.report-table-wrap{
  position:relative!important;max-height:68vh!important;overflow:auto!important;
@@ -1104,6 +1103,38 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
 <section class="page" id="page-archive"><div class="hero"><h2>بایگانی گزارش‌های حذف‌شده</h2><p>بازیابی گزارش یا حذف دائمی توسط مدیر سامانه</p></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>بازرس</th><th>محصول</th><th>تعداد بازرسی</th><th>جمع عیوب</th><th>عملیات</th></tr></thead><tbody id="archiveBody"></tbody></table></div></div></section>
 <div class="footer-note">سامانه گزارش بازرسان ویژه · طراحی یکپارچه کنترل کیفیت</div></main></div></div>
 <script>
+/* Freeze multi-row table headers using measured row heights, not hard-coded offsets. */
+function syncStickyTableHeaders(root=document){
+ const selector='.table-wrap,.report-table-wrap';
+ const wraps=root.matches&&root.matches(selector)?[root]:Array.from(root.querySelectorAll(selector));
+ wraps.forEach(wrap=>{
+  const rows=wrap.querySelector('table thead')?.rows;
+  if(!rows||!rows.length)return;
+  let top=0;
+  Array.from(rows).forEach((tr,index)=>{
+   const height=Math.ceil(tr.getBoundingClientRect().height);
+   Array.from(tr.cells).forEach(th=>{
+    th.style.setProperty('position','sticky','important');
+    th.style.setProperty('top',top+'px','important');
+    th.style.setProperty('z-index',String(30-index),'important');
+   });
+   top+=height;
+  });
+ });
+}
+let stickyHeaderSyncFrame=0;
+function scheduleStickyHeaderSync(){
+ if(stickyHeaderSyncFrame)return;
+ stickyHeaderSyncFrame=requestAnimationFrame(()=>{
+  stickyHeaderSyncFrame=0;
+  syncStickyTableHeaders();
+ });
+}
+const stickyHeaderObserver=new MutationObserver(scheduleStickyHeaderSync);
+stickyHeaderObserver.observe(document.body,{childList:true,subtree:true});
+window.addEventListener('resize',scheduleStickyHeaderSync,{passive:true});
+document.addEventListener('DOMContentLoaded',scheduleStickyHeaderSync);
+scheduleStickyHeaderSync();
 let token='',data=null,users=[],baseEditing=null,baseNotice=null,reportEditState=null,reportEditNotice=null;const stages=['کلینج اول','کلینج دوم','ناخنی','تست نشتی خشک/اتک','تست نشتی غوطه‌وری در آب'];const fa=n=>{let v=String(n??'');if(typeof n==='number'||(typeof n==='string'&&/^-?\d+(?:\.\d+)?$/.test(n.trim()))){const parts=v.split('.');parts[0]=parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');v=parts.join('.');}return v.replace(/[۰-۹٠-٩]/g,d=>d>='۰'&&d<='۹'?String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)):String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));};const num=n=>Number(n)||0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function call(fn,...args){return PWA.call(fn,...args);}function val(id){const e=document.getElementById(id);return e?e.value:'';}function setMsg(id,t,kind='success'){const e=document.getElementById(id);if(e){e.textContent=t;e.className='msg '+kind;}}
 async function loadLoginUsers(){const select=document.getElementById('username'),msg=document.getElementById('loginMsg');if(!select||!msg)return;select.innerHTML='<option value="">در حال دریافت فهرست کاربران...</option>';msg.textContent='در حال اتصال به سرویس کاربران...';try{if(!window.PWA||typeof PWA.loginUsers!=='function')throw new Error('فایل اجرایی برنامه بارگذاری نشده است؛ صفحه را بازآوری کنید.');const a=await Promise.race([PWA.loginUsers(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('پاسخی از سرویس دریافت نشد؛ اتصال یا انتشار Web App را بررسی کنید.')),15000))]);if(!Array.isArray(a))throw new Error('پاسخ فهرست کاربران ساختار معتبری ندارد.');select.innerHTML='<option value="">نام کاربری را انتخاب کنید</option>'+a.map(x=>`<option value="${esc(x.username)}">${esc(x.displayName||x.username)} — ${esc(x.username)}</option>`).join('');msg.textContent=a.length?'':'هیچ کاربر فعالی در فهرست کاربران پیدا نشد.';}catch(e){select.innerHTML='<option value="">دریافت فهرست کاربران ناموفق بود</option>';msg.textContent='خطا در دریافت کاربران: '+(e&&e.message?e.message:String(e));console.error('loadLoginUsers failed:',e);}}
