@@ -1469,30 +1469,34 @@ table thead th,
 </style>
 
 <style id="factory-background-final-fix">
-/* Clearer factory backdrop with lighter glass surfaces and restrained blur. */
-html,body{min-height:100%;background:transparent!important}
+/* Factory backdrop: retain full image on phones; keep glass panels readable. */
+html,body{min-height:100%;background:#c8d6e4!important}
 body{position:relative;isolation:isolate}
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(135deg,rgba(226,238,250,.12),rgba(233,243,250,.16)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(135deg,rgba(226,238,250,.10),rgba(233,243,250,.12)),url("./assets/radiator-factory-bg.jpg");background-position:center center;background-size:100% 100%,cover;background-repeat:no-repeat}
 body>#loginScreen,body>#appShell{position:relative;z-index:1}
-.login-screen,body.native-android .login-screen{background:linear-gradient(125deg,rgba(7,20,45,.20),rgba(12,48,82,.15)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat!important}
-.login-card{background:rgba(247,251,255,.52)!important;border:1px solid rgba(255,255,255,.72)!important;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.login-screen,body.native-android .login-screen{background-color:#c8d6e4!important;background-image:linear-gradient(125deg,rgba(7,20,45,.14),rgba(12,48,82,.12)),url("./assets/radiator-factory-bg.jpg")!important;background-position:center center!important;background-size:100% 100%,cover!important;background-repeat:no-repeat!important}
+.login-card{background:rgba(247,251,255,.62)!important;border:1px solid rgba(255,255,255,.78)!important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #appShell,.shell,.app,.main{background:transparent!important}
-#appShell .sidebar{background:linear-gradient(155deg,rgba(16,29,59,.58),rgba(23,63,112,.48) 65%,rgba(8,126,155,.42))!important;border:1px solid rgba(255,255,255,.30)!important;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#appShell .sidebar{background:linear-gradient(155deg,rgba(16,29,59,.66),rgba(23,63,112,.56) 65%,rgba(8,126,155,.48))!important;border:1px solid rgba(255,255,255,.34)!important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #appShell .topbar,#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card,#appShell .operator-card,#appShell .defect-field,#appShell .report-chart-card,#appShell .report-summary>div,#appShell .notice,#appShell .total-strip{
- background:rgba(248,252,255,.46)!important;border:1px solid rgba(255,255,255,.70)!important;
- box-shadow:0 8px 22px rgba(20,45,78,.08),inset 0 1px 0 rgba(255,255,255,.48)!important;
- backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)
+ background:rgba(248,252,255,.62)!important;border:1px solid rgba(255,255,255,.76)!important;
+ box-shadow:0 8px 22px rgba(20,45,78,.08),inset 0 1px 0 rgba(255,255,255,.52)!important;
+ backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)
 }
-#appShell .hero{background:linear-gradient(115deg,rgba(16,29,59,.62),rgba(23,63,112,.52) 55%,rgba(8,126,155,.44))!important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-#appShell .table-wrap,#appShell .report-table-wrap{background:rgba(248,252,255,.25)!important;border:1px solid rgba(255,255,255,.68)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#appShell .hero{background:linear-gradient(115deg,rgba(16,29,59,.68),rgba(23,63,112,.58) 55%,rgba(8,126,155,.50))!important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#appShell .table-wrap,#appShell .report-table-wrap{background:rgba(248,252,255,.42)!important;border:1px solid rgba(255,255,255,.72)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #appShell table{background:transparent!important}
-#appShell thead th{background:rgba(222,236,249,.82)!important;color:#203d5d!important}
-#appShell tbody tr{background:rgba(255,255,255,.20)!important}
-#appShell tbody tr:nth-child(even){background:rgba(236,245,252,.30)!important}
-#appShell tbody tr:hover{background:rgba(205,229,248,.58)!important}
-#appShell .field input,#appShell .field select,#appShell .field textarea,#appShell .date-display,#appShell .defect-field input,#appShell .base-add-row input{background:rgba(255,255,255,.88)!important}
+#appShell thead th{background:rgba(222,236,249,.90)!important;color:#203d5d!important}
+#appShell tbody tr{background:rgba(255,255,255,.48)!important}
+#appShell tbody tr:nth-child(even){background:rgba(236,245,252,.58)!important}
+#appShell tbody tr:hover{background:rgba(205,229,248,.72)!important}
+#appShell .field input,#appShell .field select,#appShell .field textarea,#appShell .date-display,#appShell .defect-field input,#appShell .base-add-row input{background:rgba(255,255,255,.94)!important}
 #appShell .user-chip,#appShell .topbar-clock .clock-date-card,#appShell .topbar-clock .clock-time-card{backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-@media(max-width:600px){body::before{background-position:center center;background-attachment:scroll}.login-screen,body.native-android .login-screen{background-position:center center!important}#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}}
+@media(max-width:600px){
+ body::before{background-position:center top,center top;background-size:100% 100%,100% auto;background-repeat:no-repeat;background-color:#c8d6e4}
+ .login-screen,body.native-android .login-screen{background-position:center top,center top!important;background-size:100% 100%,100% auto!important;background-repeat:no-repeat!important;background-color:#c8d6e4!important}
+ #appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+}
 @media print{body::before{display:none!important}#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{background:#fff!important;backdrop-filter:none!important;box-shadow:none!important}}
 </style>
 </head><body>
