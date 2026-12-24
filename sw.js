@@ -1,12 +1,13 @@
 
-const CACHE = 'special-inspector-pwa-v182';
+const CACHE = 'special-inspector-pwa-v183';
 
 const SHELL = [
   './',
   './index.html',
   './config.js',
   './pwa-runtime.js',
-  './manifest.webmanifest'
+  './manifest.webmanifest',
+  './assets/radiator-factory-bg.jpg'
 ];
 
 self.addEventListener('install', event => {
