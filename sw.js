@@ -1,5 +1,5 @@
 
-const CACHE = 'special-inspector-pwa-v165';
+const CACHE = 'special-inspector-pwa-v166';
 
 const SHELL = [
   './',
