@@ -298,7 +298,7 @@ table td input,table td select,table td textarea{
 /* ریزسوابق کاربران: ستون ردیف نیز کنار عملیات ثابت بماند */
 #entryDetailHead .record-index-heading,
 #entryDetailBody .record-index-cell{
- position:sticky!important;right:150px!important;left:auto!important;
+ position:sticky!important;right:var(--entry-detail-operation-width,150px)!important;left:auto!important;
  min-width:58px!important;width:58px!important;max-width:58px!important;
  background:#f1f5fb!important;box-shadow:-3px 0 7px rgba(15,35,65,.10)!important;
 }
@@ -1134,6 +1134,21 @@ function syncStickyTableHeaders(root=document){
  const selector='.table-wrap,.report-table-wrap';
  const wraps=root.matches&&root.matches(selector)?[root]:Array.from(root.querySelectorAll(selector));
  wraps.forEach(wrap=>{
+  /* عرض واقعی ستون عملیات در ریزسوابق را از محتوای دکمه‌ها بگیر و ستون ردیف را دقیقاً کنار آن قرار بده. */
+  if(wrap.querySelector('#entryDetailHead')){
+   const head=wrap.querySelector('#entryDetailHead .entry-operation-heading');
+   const cells=Array.from(wrap.querySelectorAll('#entryDetailBody .record-action-cell'));
+   const measured=Math.max(150,head?head.scrollWidth:0,...cells.map(cell=>cell.scrollWidth));
+   const operationWidth=Math.ceil(measured+2);
+   [head,...cells].filter(Boolean).forEach(cell=>{
+    cell.style.setProperty('width',operationWidth+'px','important');
+    cell.style.setProperty('min-width',operationWidth+'px','important');
+    cell.style.setProperty('max-width',operationWidth+'px','important');
+   });
+   wrap.querySelectorAll('#entryDetailHead .record-index-heading,#entryDetailBody .record-index-cell').forEach(cell=>{
+    cell.style.setProperty('right',operationWidth+'px','important');
+   });
+  }
   const rows=wrap.querySelector('table thead')?.rows;
   if(!rows||!rows.length)return;
   let top=0;
