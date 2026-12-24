@@ -7,7 +7,7 @@ const SHELL = [
   './config.js',
   './pwa-runtime.js',
   './manifest.webmanifest',
-  './assets/radiator-factory-bg.jpg'
+  './assets/radiator-factory-bg.webp'
 ];
 
 self.addEventListener('install', event => {
