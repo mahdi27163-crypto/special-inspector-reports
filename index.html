@@ -1479,15 +1479,15 @@ function syncStickyTableHeaders(root=document){
   }
   const rows=wrap.querySelector('table thead')?.rows;
   if(!rows||!rows.length)return;
-  let top=0;
-  Array.from(rows).forEach((tr,index)=>{
-   const height=Math.ceil(tr.getBoundingClientRect().height);
+  /* سرستون‌ها و ستون عملیات در همه جدول‌ها آزاد باشند؛ هیچ استایل inline فریز اعمال نشود. */
+  Array.from(rows).forEach(tr=>{
    Array.from(tr.cells).forEach(th=>{
-    th.style.setProperty('position','sticky','important');
-    th.style.setProperty('top',top+'px','important');
-    th.style.setProperty('z-index',String(30-index),'important');
+    th.style.setProperty('position','static','important');
+    th.style.setProperty('top','auto','important');
+    th.style.setProperty('right','auto','important');
+    th.style.setProperty('left','auto','important');
+    th.style.setProperty('z-index','auto','important');
    });
-   top+=height;
   });
  });
 }
