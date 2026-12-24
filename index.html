@@ -1635,7 +1635,64 @@ async function exportExcel(){
    return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
   }).join('');
   const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
-  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table>
+<style id="operation-column-final-fix">
+/* Final override: operation is the first DOM column and therefore the rightmost RTL column. */
+#page-records .table-wrap,
+#entryDetailPanel .table-wrap{
+  position:relative!important;
+  direction:rtl!important;
+  overflow-x:auto!important;
+  overflow-y:auto!important;
+  isolation:isolate!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+#page-records .table-wrap > table,
+#entryDetailPanel .table-wrap > table{
+  direction:rtl!important;
+  border-collapse:separate!important;
+  border-spacing:0!important;
+  width:max-content!important;
+  min-width:100%!important;
+}
+#recordsHead th:first-child,
+#entryDetailHead th:first-child{
+  position:sticky!important;
+  right:0!important;left:auto!important;
+  top:0!important;
+  z-index:80!important;
+  min-width:164px!important;width:164px!important;max-width:164px!important;
+  background:linear-gradient(135deg,#173f70,#245b83,#087e9b)!important;
+  color:#fff!important;
+  border:1px solid #65c5d2!important;
+  box-shadow:-5px 0 12px rgba(13,42,76,.24)!important;
+}
+#recordsBody td:first-child,
+#entryDetailBody td:first-child{
+  position:sticky!important;
+  right:0!important;left:auto!important;
+  z-index:40!important;
+  min-width:164px!important;width:164px!important;max-width:164px!important;
+  background:#fff4d8!important;
+  box-shadow:-5px 0 12px rgba(13,42,76,.16)!important;
+}
+#recordsBody tr:nth-child(even) td:first-child,
+#entryDetailBody tr:nth-child(even) td:first-child{background:#ffedc2!important}
+#recordsBody tr.total-row td:first-child,
+#entryDetailBody tr.total-row td:first-child{background:#e8edf5!important}
+#recordsHead th:not(:first-child),
+#entryDetailHead th:not(:first-child){position:sticky!important;top:0!important;z-index:20!important}
+#recordsHead tr:nth-child(2) th,
+#entryDetailHead tr:nth-child(2) th{top:42px!important;z-index:19!important}
+#recordsHead tr:nth-child(3) th,
+#entryDetailHead tr:nth-child(3) th{top:84px!important;z-index:18!important}
+#recordsHead th:first-child,
+#entryDetailHead th:first-child{z-index:100!important}
+#entryDetailBody .record-action-buttons{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:4px!important;min-width:0!important}
+#entryDetailBody .record-action-buttons .btn{font-size:10px!important;line-height:1.15!important;padding:5px 5px!important;min-width:0!important;white-space:nowrap!important}
+</style>
+
+</body></html>';
   await deliverExportFile(new Blob(['\uFEFF',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.xls');
  }catch(e){alert('تهیه خروجی اکسل ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
