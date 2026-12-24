@@ -1440,6 +1440,26 @@ table thead th,
   z-index:auto!important;
   box-shadow:none!important;
 }
+
+/* ستون ردیف نیز در تمام جدول‌ها از فریز افقی و عمودی خارج شود */
+.record-index-heading,
+.record-index-cell,
+#recordsHead th.record-index-heading,
+#recordsBody td.record-index-cell,
+#entryDetailHead th.record-index-heading,
+#entryDetailBody td.record-index-cell,
+#page-records .record-index-heading,
+#page-records .record-index-cell,
+#entryDetailPanel .record-index-heading,
+#entryDetailPanel .record-index-cell{
+  position:static!important;
+  top:auto!important;
+  right:auto!important;
+  left:auto!important;
+  inset:auto!important;
+  z-index:auto!important;
+  box-shadow:none!important;
+}
 </style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
