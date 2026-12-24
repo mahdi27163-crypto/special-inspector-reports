@@ -1356,6 +1356,48 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
 #entryDetailBody .record-action-buttons{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:4px!important;min-width:0!important}
 #entryDetailBody .record-action-buttons .btn{font-size:10px!important;line-height:1.15!important;padding:5px!important;min-width:0!important;white-space:nowrap!important}
 </style>
+<style id="sticky-operation-header-final">
+/* Keep the operation header pinned in both axes within a dedicated scrollport. */
+#page-records .table-wrap,
+#entryDetailPanel .table-wrap{
+ position:relative!important;max-height:68vh!important;min-height:180px!important;
+ overflow-x:auto!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+ -webkit-overflow-scrolling:touch!important;direction:rtl!important;
+}
+#page-records .table-wrap>table,
+#entryDetailPanel .table-wrap>table{
+ width:max-content!important;min-width:100%!important;direction:rtl!important;
+ border-collapse:separate!important;border-spacing:0!important;
+}
+#recordsHead th.record-operation-heading,
+#entryDetailHead th.entry-operation-heading{
+ position:sticky!important;top:0!important;right:0!important;left:auto!important;
+ z-index:300!important;box-sizing:border-box!important;
+ width:164px!important;min-width:164px!important;max-width:164px!important;
+ background:linear-gradient(125deg,#14264f,#087f9b 72%,#ff9418)!important;
+ color:#fff!important;border:1px solid #65c5d2!important;
+ box-shadow:-5px 0 12px rgba(13,42,76,.24)!important;
+}
+#recordsBody td.record-action-cell,
+#entryDetailBody td.record-action-cell{
+ position:sticky!important;right:0!important;left:auto!important;z-index:80!important;
+ box-sizing:border-box!important;width:164px!important;min-width:164px!important;max-width:164px!important;
+ background:#fff4d8!important;box-shadow:-5px 0 12px rgba(13,42,76,.16)!important;
+}
+#recordsBody tr:nth-child(even) td.record-action-cell,
+#entryDetailBody tr:nth-child(even) td.record-action-cell{background:#ffedc2!important}
+#recordsHead th.record-index-heading,
+#entryDetailHead th.record-index-heading{
+ position:sticky!important;top:0!important;right:164px!important;left:auto!important;
+ z-index:290!important;width:58px!important;min-width:58px!important;max-width:58px!important;
+ background:linear-gradient(125deg,#174b78,#087f9b)!important;color:#fff!important;
+}
+#recordsBody td.record-index-cell,
+#entryDetailBody td.record-index-cell{
+ position:sticky!important;right:164px!important;left:auto!important;z-index:70!important;
+ width:58px!important;min-width:58px!important;max-width:58px!important;background:#e8f5fb!important;
+}
+</style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span><span class="nav-text">ثبت گزارش</span></button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span><span class="nav-text">سوابق ثبت</span></button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span><span class="nav-text">گزارش‌گیری</span></button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span><span class="nav-text">داشبورد</span></button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span><span class="nav-text">مدیریت کاربران</span></button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span><span class="nav-text">اطلاعات پایه</span></button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span><span class="nav-text">بایگانی</span></button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
@@ -1660,9 +1702,7 @@ async function exportExcel(){
    return '<tr>'+cells.map((v,j)=>'<td class="'+(j===lead.length+defs.length+1?'percent':(j===0||j===8||j>=lead.length?'num':''))+'">'+esc(v??'')+'</td>').join('')+'</tr>';
   }).join('');
   const totalCells='<tr class="total-row"><td colspan="8">جمع کل :</td><td class="num">'+esc(inspectedTotal)+'</td>'+defectTotals.map(v=>'<td class="num">'+esc(v)+'</td>').join('')+'<td class="num">'+esc(allDefects)+'</td><td class="percent">'+totalPercent+'</td>'+Array.from({length:operatorColumnCount},()=>'<td></td>').join('')+'</tr>';
-  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style>
-
-</head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
+  const workbook='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>سوابق ثبت</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:Print><x:ValidPrinterInfo/></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>body{font-family:Calibri,sans-serif;font-weight:bold;direction:rtl}table{border-collapse:collapse;direction:rtl}th,td{border:1px solid #222;padding:5px 7px;text-align:center;vertical-align:middle;white-space:nowrap;font-family:Calibri,sans-serif;font-size:11pt;font-weight:bold}thead th{background:#e8edf5;font-weight:bold}thead tr:first-child th{background:#dce5f1}tbody tr:nth-child(even){background:#f8fafc}.num{mso-number-format:"0";direction:ltr}.percent{mso-number-format:"0.00%";direction:ltr}.total-row td{font-weight:bold;background:#e8edf5;border-top:2px solid #222}</style></head><body><table><thead>'+header+'</thead><tbody>'+body+totalCells+'</tbody></table></body></html>';
   await deliverExportFile(new Blob(['\uFEFF',workbook],{type:'application/vnd.ms-excel;charset=utf-8'}),'سوابق-ثبت-بازرسان-ویژه.xls');
  }catch(e){alert('تهیه خروجی اکسل ناموفق بود: '+(e&&e.message?e.message:'خطای نامشخص'));}
 }
