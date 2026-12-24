@@ -947,6 +947,12 @@ table td{
  z-index:100!important;
 }
 
+
+/* Radiator factory background: login and all internal pages */
+body{background:transparent!important;isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(239,245,251,.79),rgba(239,245,251,.79)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat}
+.login-screen{background:linear-gradient(125deg,rgba(7,20,45,.76),rgba(12,48,82,.70)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat!important}
+@media(max-width:600px){body::before{background-position:center center;background-attachment:scroll}.login-screen{background-position:center center!important}}
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
