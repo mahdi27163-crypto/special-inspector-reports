@@ -1469,16 +1469,31 @@ table thead th,
 </style>
 
 <style id="factory-background-final-fix">
-/* Ensure the factory photo is visible behind both login and application screens. */
+/* Glassmorphism: keep the factory image clearly visible while preserving contrast. */
 html,body{min-height:100%;background:transparent!important}
 body{position:relative;isolation:isolate}
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(rgba(229,238,248,.76),rgba(229,238,248,.82)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(135deg,rgba(226,238,250,.34),rgba(233,243,250,.38)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat}
 body>#loginScreen,body>#appShell{position:relative;z-index:1}
-.login-screen,body.native-android .login-screen{background:linear-gradient(125deg,rgba(7,20,45,.70),rgba(12,48,82,.62)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat!important}
-#appShell{background:transparent!important}
-#appShell .topbar,#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{background-color:rgba(255,255,255,.88)!important;backdrop-filter:blur(7px)}
-@media(max-width:600px){body::before{background-position:center center;background-attachment:scroll}.login-screen,body.native-android .login-screen{background-position:center center!important}}
-@media print{body::before{display:none!important}}
+.login-screen,body.native-android .login-screen{background:linear-gradient(125deg,rgba(7,20,45,.42),rgba(12,48,82,.34)),url("./assets/radiator-factory-bg.jpg") center center/cover no-repeat!important}
+.login-card{background:rgba(247,251,255,.76)!important;border:1px solid rgba(255,255,255,.68)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#appShell,.shell,.app,.main{background:transparent!important}
+#appShell .sidebar{background:linear-gradient(155deg,rgba(16,29,59,.78),rgba(23,63,112,.70) 65%,rgba(8,126,155,.66))!important;border:1px solid rgba(255,255,255,.24)!important;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
+#appShell .topbar,#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card,#appShell .operator-card,#appShell .defect-field,#appShell .report-chart-card,#appShell .report-summary>div,#appShell .notice,#appShell .total-strip{
+ background:rgba(248,252,255,.70)!important;border:1px solid rgba(255,255,255,.68)!important;
+ box-shadow:0 10px 28px rgba(20,45,78,.10),inset 0 1px 0 rgba(255,255,255,.55)!important;
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+#appShell .hero{background:linear-gradient(115deg,rgba(16,29,59,.78),rgba(23,63,112,.70) 55%,rgba(8,126,155,.64))!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#appShell .table-wrap,#appShell .report-table-wrap{background:rgba(248,252,255,.42)!important;border:1px solid rgba(255,255,255,.68)!important;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+#appShell table{background:transparent!important}
+#appShell thead th{background:rgba(222,236,249,.88)!important;color:#203d5d!important}
+#appShell tbody tr{background:rgba(255,255,255,.34)!important}
+#appShell tbody tr:nth-child(even){background:rgba(236,245,252,.48)!important}
+#appShell tbody tr:hover{background:rgba(205,229,248,.72)!important}
+#appShell .field input,#appShell .field select,#appShell .field textarea,#appShell .date-display,#appShell .defect-field input,#appShell .base-add-row input{background:rgba(255,255,255,.86)!important}
+#appShell .user-chip,#appShell .topbar-clock .clock-date-card,#appShell .topbar-clock .clock-time-card{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@media(max-width:600px){body::before{background-position:center center;background-attachment:scroll}.login-screen,body.native-android .login-screen{background-position:center center!important}#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}}
+@media print{body::before{display:none!important}#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{background:#fff!important;backdrop-filter:none!important;box-shadow:none!important}}
 </style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
