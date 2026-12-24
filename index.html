@@ -1357,46 +1357,47 @@ body.native-android .topbar-clock .clock-time{font-size:15px;font-weight:900;col
 #entryDetailBody .record-action-buttons .btn{font-size:10px!important;line-height:1.15!important;padding:5px!important;min-width:0!important;white-space:nowrap!important}
 </style>
 <style id="sticky-operation-header-final">
-/* Keep the operation header pinned in both axes within a dedicated scrollport. */
-#page-records .table-wrap,
+/* ریز سوابق: یک ناحیه پیمایش مستقل و ستون‌های عملیات/ردیف ثابت در هر دو محور */
 #entryDetailPanel .table-wrap{
- position:relative!important;max-height:68vh!important;min-height:180px!important;
- overflow-x:auto!important;overflow-y:auto!important;overscroll-behavior:contain!important;
- -webkit-overflow-scrolling:touch!important;direction:rtl!important;
+  position:relative!important;display:block!important;width:100%!important;
+  max-height:68vh!important;min-height:180px!important;
+  overflow:auto!important;overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;direction:rtl!important;
 }
-#page-records .table-wrap>table,
 #entryDetailPanel .table-wrap>table{
- width:max-content!important;min-width:100%!important;direction:rtl!important;
- border-collapse:separate!important;border-spacing:0!important;
+  width:max-content!important;min-width:100%!important;max-width:none!important;
+  direction:rtl!important;table-layout:auto!important;
+  border-collapse:separate!important;border-spacing:0!important;
 }
-#recordsHead th.record-operation-heading,
 #entryDetailHead th.entry-operation-heading{
- position:sticky!important;top:0!important;right:0!important;left:auto!important;
- z-index:300!important;box-sizing:border-box!important;
- width:164px!important;min-width:164px!important;max-width:164px!important;
- background:linear-gradient(125deg,#14264f,#087f9b 72%,#ff9418)!important;
- color:#fff!important;border:1px solid #65c5d2!important;
- box-shadow:-5px 0 12px rgba(13,42,76,.24)!important;
+  position:sticky!important;top:0!important;right:0!important;left:auto!important;
+  z-index:500!important;isolation:isolate!important;box-sizing:border-box!important;
+  width:164px!important;min-width:164px!important;max-width:164px!important;
+  background:linear-gradient(125deg,#14264f,#087f9b 72%,#ff9418)!important;
+  color:#fff!important;border:1px solid #65c5d2!important;
+  box-shadow:-5px 0 12px rgba(13,42,76,.24)!important;
 }
-#recordsBody td.record-action-cell,
 #entryDetailBody td.record-action-cell{
- position:sticky!important;right:0!important;left:auto!important;z-index:80!important;
- box-sizing:border-box!important;width:164px!important;min-width:164px!important;max-width:164px!important;
- background:#fff4d8!important;box-shadow:-5px 0 12px rgba(13,42,76,.16)!important;
+  position:sticky!important;right:0!important;left:auto!important;
+  z-index:120!important;isolation:isolate!important;box-sizing:border-box!important;
+  width:164px!important;min-width:164px!important;max-width:164px!important;
+  background:#fff4d8!important;box-shadow:-5px 0 12px rgba(13,42,76,.16)!important;
 }
-#recordsBody tr:nth-child(even) td.record-action-cell,
 #entryDetailBody tr:nth-child(even) td.record-action-cell{background:#ffedc2!important}
-#recordsHead th.record-index-heading,
-#entryDetailHead th.record-index-heading{
- position:sticky!important;top:0!important;right:164px!important;left:auto!important;
- z-index:290!important;width:58px!important;min-width:58px!important;max-width:58px!important;
- background:linear-gradient(125deg,#174b78,#087f9b)!important;color:#fff!important;
-}
-#recordsBody td.record-index-cell,
+#entryDetailBody tr:hover td.record-action-cell{background:#f0f7ff!important}
 #entryDetailBody td.record-index-cell{
- position:sticky!important;right:164px!important;left:auto!important;z-index:70!important;
- width:58px!important;min-width:58px!important;max-width:58px!important;background:#e8f5fb!important;
+  position:sticky!important;right:164px!important;left:auto!important;
+  z-index:110!important;isolation:isolate!important;box-sizing:border-box!important;
+  width:58px!important;min-width:58px!important;max-width:58px!important;
+  background:#e8f5fb!important;box-shadow:-3px 0 7px rgba(15,35,65,.10)!important;
 }
+#entryDetailHead th.record-index-heading{
+  position:sticky!important;top:0!important;right:164px!important;left:auto!important;
+  z-index:490!important;isolation:isolate!important;box-sizing:border-box!important;
+  width:58px!important;min-width:58px!important;max-width:58px!important;
+  background:linear-gradient(125deg,#174b78,#087f9b)!important;color:#fff!important;
+}
+#entryDetailBody tr.total-row td.record-action-cell{background:#fff0c9!important}
 </style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
@@ -1560,7 +1561,7 @@ function renderEntryDetails(){
  const defectSums=defs.map(k=>rows.reduce((sum,r)=>sum+defectValue(r.defects,k),0));
  const totalDefects=rows.reduce((sum,r)=>sum+defectTotal(r.defects),0);
  const totalPercent=inspectedSum?totalDefects/inspectedSum*100:0;
- const totalRow=rows.length?`<tr class="total-row"><td></td><td colspan="8"><b>جمع کل</b></td><td class="record-inspected-cell" style="text-align:center!important;vertical-align:middle!important;direction:ltr!important;padding-left:0!important;padding-right:0!important;"><b style="display:block;width:100%;margin:0 auto;text-align:center!important;direction:ltr!important;unicode-bidi:isolate;">${fa(inspectedSum)}</b></td>${defectSums.map(v=>`<td class="record-defect-cell"><b>${fa(v)}</b></td>`).join('')}<td><b>${fa(totalDefects)}</b></td><td><b>${fa(totalPercent.toFixed(2))}٪</b></td><td></td>${Array.from({length:operatorColumnCount},()=>'<td></td>').join('')}</tr>`:'';
+ const totalRow=rows.length?`<tr class="total-row"><td class="record-action-cell"></td><td colspan="8"><b>جمع کل</b></td><td class="record-inspected-cell" style="text-align:center!important;vertical-align:middle!important;direction:ltr!important;padding-left:0!important;padding-right:0!important;"><b style="display:block;width:100%;margin:0 auto;text-align:center!important;direction:ltr!important;unicode-bidi:isolate;">${fa(inspectedSum)}</b></td>${defectSums.map(v=>`<td class="record-defect-cell"><b>${fa(v)}</b></td>`).join('')}<td><b>${fa(totalDefects)}</b></td><td><b>${fa(totalPercent.toFixed(2))}٪</b></td><td></td>${Array.from({length:operatorColumnCount},()=>'<td></td>').join('')}</tr>`:'';
  document.getElementById('entryDetailBody').innerHTML=rows.length?body+totalRow:`<tr><td colspan="${lead.length+defs.length+tail.length+operatorColumnCount}" class="empty-row">هنوز گزارشی ثبت نشده است.</td></tr>`;
 }
 function entryActionsHtml(r){const admin=isAdminRole(data.user.role);const approved=(data.editRequests||[]).some(x=>String(x.reportId)===String(r.id)&&x.status==='تأیید شد'&&(!x.grantUntil||new Date(x.grantUntil).getTime()>=Date.now()));const edit=admin||reportDirectEditAllowed(r)||approved?'<button class="btn soft small" onclick="editReport(\''+esc(r.id)+'\',\'entryDetail\')">ویرایش</button>':'<button class="btn warning small" onclick="requestEdit(\''+esc(r.id)+'\')">درخواست ویرایش</button>';return '<div class="record-action-buttons">'+edit+'<button class="btn danger small" onclick="delReport(\''+esc(r.id)+'\')">حذف</button></div>';}
