@@ -294,6 +294,26 @@ table td input,table td select,table td textarea{
 #entryDetailBody tr:nth-child(even) .record-action-cell{background:#fbfdff!important}
 #entryDetailBody tr:hover .record-action-cell{background:#f0f7ff!important}
 #entryDetailBody .total-row .record-action-cell{background:#f0f5fb!important}
+
+/* ریزسوابق کاربران: ستون ردیف نیز کنار عملیات ثابت بماند */
+#entryDetailHead .record-index-heading,
+#entryDetailBody .record-index-cell{
+ position:sticky!important;right:150px!important;left:auto!important;
+ min-width:58px!important;width:58px!important;max-width:58px!important;
+ background:#f1f5fb!important;box-shadow:-3px 0 7px rgba(15,35,65,.10)!important;
+}
+#entryDetailHead .record-index-heading{top:0!important;z-index:11!important;background:#e5edf8!important}
+#entryDetailBody .record-index-cell{z-index:4!important}
+#entryDetailHead tr:nth-child(2) th,#recordsHead tr:nth-child(2) th{top:116px!important}
+#entryDetailHead tr:nth-child(3) th,#recordsHead tr:nth-child(3) th{top:156px!important}
+/* همه جداول: پیمایش عمودی مستقل با سرستون ثابت مانند Freeze Panes اکسل */
+.table-wrap,.report-table-wrap{
+ position:relative!important;max-height:68vh!important;overflow:auto!important;
+ overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+.table-wrap thead th,.report-table-wrap thead th{position:sticky!important;background:#f0f5fb;z-index:6}
+.table-wrap thead tr:first-child th,.report-table-wrap thead tr:first-child th{top:0!important;z-index:8}
+
 .operator-stage-msg{display:block;color:#b91c1c;font-size:12px;font-weight:900;line-height:1.9;margin-top:9px;padding:7px 10px;border-radius:8px;background:#fff1f2;border:1px solid #fecaca}.operator-stage-msg:empty{display:none}.operator-row-duplicate,.operator-row-unknown{background:#fff1f2!important;outline:2px solid #dc2626!important;outline-offset:-2px}.operator-row-duplicate input.operator-code,.operator-row-unknown input.operator-code{border:2px solid #dc2626!important;background:#fff7f7!important;color:#991b1b!important}.operator-stage-locked{opacity:.55;background:#f1f5f9!important}.operator-stage-locked .operator-title:after{content:' — پس از رفع خطای مرحله قبل فعال می‌شود';display:block;color:#92400e;font-size:11px;font-weight:800;margin-top:5px}
 /* تنظیم خودکار عرض تمام ستون‌های همه جدول‌ها بر اساس عریض‌ترین محتوای هر ستون */
 table{
