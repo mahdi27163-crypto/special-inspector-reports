@@ -909,6 +909,44 @@ table td{
  left:auto!important;
 }
 
+
+/* Horizontal pinning correction: keep the scroll container RTL and pin the first (rightmost) table column */
+#page-records .table-wrap,
+#entryDetailPanel .table-wrap{
+ direction:rtl!important;
+ overflow-x:auto!important;
+ overflow-y:auto!important;
+}
+#page-records .table-wrap table,
+#entryDetailPanel .table-wrap table{
+ direction:rtl!important;
+ width:max-content!important;
+ min-width:100%!important;
+ border-collapse:separate!important;
+ border-spacing:0!important;
+}
+#page-records .table-wrap thead,
+#entryDetailPanel .table-wrap thead{position:static!important}
+#recordsHead th,
+#entryDetailHead th{position:sticky!important;top:0!important}
+#recordsHead th.record-operation-heading,
+#entryDetailHead th.entry-operation-heading{
+ position:sticky!important;
+ inset-inline-start:0!important;
+ right:0!important;
+ left:auto!important;
+ top:0!important;
+ z-index:200!important;
+}
+#recordsBody td.record-action-cell,
+#entryDetailBody td.record-action-cell{
+ position:sticky!important;
+ inset-inline-start:0!important;
+ right:0!important;
+ left:auto!important;
+ z-index:100!important;
+}
+
 </style><style>
 @media print{
  @page{size:A4 landscape;margin:7mm}
