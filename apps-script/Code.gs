@@ -1073,22 +1073,17 @@ function diagnoseArchiveRead_20261224(){
     });
   }
   let readCount=null,readError='';
-  try{
-    readCount=readReports_(sh,{role:'admin',username:'diagnostic'},true).length;
-  }catch(e){readError=String(e&&e.message?e.message:e);}
+  try{readCount=readReports_(sh,{role:'admin',username:'diagnostic'},true).length;}
+  catch(e){readError=String(e&&e.message?e.message:e);}
+  const row4=lastRow>=4?sh.getRange(4,1,1,lastColumn).getDisplayValues()[0]:[];
+  const nonEmptyRow4=[];
+  row4.forEach((value,i)=>{if(String(value||'').trim())nonEmptyRow4.push({column:i+1,value:String(value).slice(0,250)});});
+  const headerRows=sh.getRange(1,1,Math.min(3,Math.max(1,lastRow)),lastColumn).getDisplayValues();
   const result={
-    sheet:CFG.ARCHIVE,
-    lastRow,lastColumn,
-    dataStart:schema.dataStart,
-    schemaGrouped:!!schema.operatorColumns,
-    idColumnIndexZeroBased:idIndex===undefined?null:idIndex,
+    sheet:CFG.ARCHIVE,lastRow,lastColumn,dataStart:schema.dataStart,
     idColumnNumber:idIndex===undefined?null:idIndex+1,
-    hasReportIdColumn:idIndex!==undefined,
-    rowsWithReportId:idCount,
-    readReportsCount:readCount,
-    readError,
-    sample:preview,
-    headers:sh.getRange(1,1,Math.min(3,Math.max(1,lastRow)),Math.min(lastColumn,16)).getDisplayValues()
+    rowsWithReportId:idCount,readReportsCount:readCount,readError,
+    row4NonEmptyCells:nonEmptyRow4,headerRows
   };
   Logger.log(JSON.stringify(result,null,2));
   return result;
