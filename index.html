@@ -1748,6 +1748,46 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
  min-height:42px!important;
 }
 </style>
+
+<style id="three-page-report-print-layout">
+@media print {
+ @page { size:A4 landscape; margin:7mm; }
+ .topbar,.topbar-meta,.topbar-clock,.user-tools,.user-chip,.clock-widget,
+ .sidebar,.nav,.hero,.report-actions,.report-filters,
+ #installAndroidBtn,#installWindowsBtn,#installPwaBtn,button,[role="button"] {
+  display:none!important; visibility:hidden!important;
+ }
+ html,body { margin:0!important;padding:0!important;background:#fff!important; }
+ #page-reports,#managementReportPanel,#managementReportPrint {
+  display:block!important;visibility:visible!important;width:100%!important;
+  max-width:none!important;margin:0!important;padding:0!important;
+  border:0!important;box-shadow:none!important;overflow:visible!important;
+ }
+ #managementReportPrint > #dayShiftReport,
+ #managementReportPrint > #nightShiftReport {
+  display:block!important;visibility:visible!important;
+  break-before:page!important;page-break-before:always!important;
+  break-inside:auto!important;page-break-inside:auto!important;
+  width:100%!important;margin:0!important;padding:0!important;
+ }
+ #managementReportPrint > #nightShiftReport { break-after:auto!important;page-break-after:auto!important; }
+ .shift-report-print .report-print-title,.report-print-title { display:block!important;text-align:center!important; }
+ .report-summary { display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important; }
+ .report-table-wrap { overflow:visible!important; }
+ .report-table-wrap table { width:100%!important;min-width:0!important;table-layout:auto!important;font-size:6.5pt!important; }
+ .report-table-wrap th,.report-table-wrap td {
+  padding:1.2mm .7mm!important;white-space:normal!important;overflow-wrap:anywhere!important;
+  color:#000!important;border:1px solid #444!important;
+ }
+ .report-chart-card { break-inside:avoid!important;page-break-inside:avoid!important;margin:3mm 0 0!important;padding:2mm!important; }
+ .report-chart-card h3 { margin:0 0 2mm!important;font-size:9pt!important; }
+ .report-3d-chart { gap:1mm!important; }
+ .report-bar-row { break-inside:avoid!important;page-break-inside:avoid!important; }
+ .report-bar-label { font-size:6.5pt!important; }
+ .report-bar-track,.report-bar-3d { height:4mm!important; }
+}
+</style>
+
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span><span class="nav-text">ثبت گزارش</span></button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span><span class="nav-text">سوابق ثبت</span></button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span><span class="nav-text">گزارش‌گیری</span></button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span><span class="nav-text">داشبورد</span></button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span><span class="nav-text">مدیریت کاربران</span></button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span><span class="nav-text">اطلاعات پایه</span></button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span><span class="nav-text">بایگانی</span></button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
