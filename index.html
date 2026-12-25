@@ -1493,8 +1493,9 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
 #appShell .field input,#appShell .field select,#appShell .field textarea,#appShell .date-display,#appShell .defect-field input,#appShell .base-add-row input{background:rgba(255,255,255,.94)!important}
 #appShell .user-chip,#appShell .topbar-clock .clock-date-card,#appShell .topbar-clock .clock-time-card{backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 @media(max-width:600px){
- body::before{background-position:center top,center top;background-size:100% 100%,100% auto;background-repeat:no-repeat;background-color:#c8d6e4}
- .login-screen,body.native-android .login-screen{background-position:center top,center top!important;background-size:100% 100%,100% auto!important;background-repeat:no-repeat!important;background-color:#c8d6e4!important}
+ /* Keep the factory photo covering the complete phone viewport, not only its top strip. */
+ body::before{background-position:center center,center center;background-size:100% 100%,cover;background-repeat:no-repeat;background-color:#c8d6e4}
+ .login-screen,body.native-android .login-screen{background-position:center center,center center!important;background-size:100% 100%,cover!important;background-repeat:no-repeat!important;background-color:#c8d6e4!important}
  #appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 }
 @media print{body::before{display:none!important}#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{background:#fff!important;backdrop-filter:none!important;box-shadow:none!important}}
