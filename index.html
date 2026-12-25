@@ -1604,7 +1604,7 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
 </style>
 
 <style id="row-first-rightmost-final">
-/* In RTL history tables, row number is the first (rightmost) frozen column; operation follows it. */
+/* Only the first/rightmost row-number column is frozen horizontally. All header cells remain frozen vertically. */
 #recordsHead th.record-index-heading,#entryDetailHead th.record-index-heading,
 #recordsBody td.record-index-cell,#entryDetailBody td.record-index-cell{
  position:sticky!important;right:0!important;left:auto!important;
@@ -1613,20 +1613,17 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
 }
 #recordsHead th.record-operation-heading,#entryDetailHead th.entry-operation-heading,
 #recordsBody td.record-action-cell,#entryDetailBody td.record-action-cell{
- position:sticky!important;right:58px!important;left:auto!important;
- box-sizing:border-box!important;z-index:180!important;
-}
-#entryDetailHead th.entry-operation-heading,#entryDetailBody td.record-action-cell{
+ position:static!important;right:auto!important;left:auto!important;
  width:112px!important;min-width:112px!important;max-width:112px!important;
+ box-sizing:border-box!important;
 }
-#recordsHead th.record-index-heading,#entryDetailHead th.record-index-heading{
- z-index:220!important;
+#recordsHead th,#entryDetailHead th{
+ position:sticky!important;color:#fff!important;
+ background:linear-gradient(125deg,#14264f,#087f9b)!important;
 }
-#recordsHead th.record-operation-heading,#entryDetailHead th.entry-operation-heading{
- z-index:210!important;
-}
+#recordsHead th.record-index-heading,#entryDetailHead th.record-index-heading{z-index:220!important}
+#recordsHead th.record-operation-heading,#entryDetailHead th.entry-operation-heading{z-index:170!important}
 #recordsBody td.record-index-cell,#entryDetailBody td.record-index-cell{z-index:200!important}
-#recordsBody td.record-action-cell,#entryDetailBody td.record-action-cell{z-index:190!important}
 </style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
@@ -1654,12 +1651,15 @@ function syncStickyTableHeaders(root=document){
    const operationWidth=112,rowWidth=58;
    const headId=wrap.querySelector('#recordsHead')?'#recordsHead':'#entryDetailHead';
    const bodyId=wrap.querySelector('#recordsBody')?'#recordsBody':'#entryDetailBody';
+   /* ستون عملیات عرض مشخص دارد اما هنگام پیمایش افقی ثابت نمی‌ماند. */
    wrap.querySelectorAll(headId+' .record-operation-heading,'+headId+' .entry-operation-heading,'+bodyId+' .record-action-cell').forEach(cell=>{
     cell.style.setProperty('box-sizing','border-box','important');
     cell.style.setProperty('width',operationWidth+'px','important');
     cell.style.setProperty('min-width',operationWidth+'px','important');
     cell.style.setProperty('max-width',operationWidth+'px','important');
-    cell.style.setProperty('right',rowWidth+'px','important');
+    cell.style.setProperty('position','static','important');
+    cell.style.setProperty('right','auto','important');
+    cell.style.setProperty('left','auto','important');
    });
    wrap.querySelectorAll(headId+' .record-index-heading,'+bodyId+' .record-index-cell').forEach(cell=>{
     cell.style.setProperty('box-sizing','border-box','important');
