@@ -1716,6 +1716,37 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
  background:#087f9b!important;background-color:#087f9b!important;color:#fff!important;
 }
 </style>
+<style id="entry-detail-action-buttons-readable">
+/* Larger, readable action controls in the user's detail-history table only. */
+#entryDetailBody .record-action-buttons{
+ display:flex!important;
+ flex-direction:column!important;
+ flex-wrap:nowrap!important;
+ align-items:stretch!important;
+ justify-content:center!important;
+ gap:6px!important;
+ width:100%!important;
+}
+#entryDetailBody .record-action-buttons .btn{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:100%!important;
+ min-height:34px!important;
+ box-sizing:border-box!important;
+ padding:6px 4px!important;
+ font-size:12px!important;
+ font-weight:700!important;
+ line-height:1.35!important;
+ white-space:normal!important;
+ text-align:center!important;
+}
+#entryDetailBody .record-action-buttons .request-edit-action{
+ min-height:42px!important;
+}
+</style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span><span class="nav-text">ثبت گزارش</span></button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span><span class="nav-text">سوابق ثبت</span></button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span><span class="nav-text">گزارش‌گیری</span></button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span><span class="nav-text">داشبورد</span></button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span><span class="nav-text">مدیریت کاربران</span></button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span><span class="nav-text">اطلاعات پایه</span></button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span><span class="nav-text">بایگانی</span></button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
@@ -1923,7 +1954,7 @@ function renderEntryDetails(){
  /* نمایش اولیه از لبه راست: ردیف، سپس عملیات، سپس اطلاعات گزارش */
  const detailWrap=document.querySelector('#entryDetailPanel .table-wrap');if(detailWrap)detailWrap.scrollLeft=0;
 }
-function entryActionsHtml(r){const admin=isAdminRole(data.user.role);const approved=(data.editRequests||[]).some(x=>String(x.reportId)===String(r.id)&&x.status==='تأیید شد'&&(!x.grantUntil||new Date(x.grantUntil).getTime()>=Date.now()));const edit=admin||reportDirectEditAllowed(r)||approved?'<button class="btn soft small" onclick="editReport(\''+esc(r.id)+'\',\'entryDetail\')">ویرایش</button>':'<button class="btn warning small" onclick="requestEdit(\''+esc(r.id)+'\')">درخواست ویرایش</button>';return '<div class="record-action-buttons">'+edit+'<button class="btn danger small" onclick="delReport(\''+esc(r.id)+'\')">حذف</button></div>';}
+function entryActionsHtml(r){const admin=isAdminRole(data.user.role);const approved=(data.editRequests||[]).some(x=>String(x.reportId)===String(r.id)&&x.status==='تأیید شد'&&(!x.grantUntil||new Date(x.grantUntil).getTime()>=Date.now()));const edit=admin||reportDirectEditAllowed(r)||approved?'<button class="btn soft small" onclick="editReport(\''+esc(r.id)+'\',\'entryDetail\')">ویرایش</button>':'<button class="btn warning small request-edit-action" onclick="requestEdit(\''+esc(r.id)+'\')">درخواست<br>ویرایش</button>';return '<div class="record-action-buttons">'+edit+'<button class="btn danger small" onclick="delReport(\''+esc(r.id)+'\')">حذف</button></div>';}
 function reportDirectEditAllowed(r){const ms=r&&r.createdAt?new Date(r.createdAt).getTime():NaN;return Number.isFinite(ms)&&Date.now()-ms<3600000;}
 async function requestEdit(id){const reason=prompt('دلیل درخواست ویرایش را بنویسید:');if(reason===null)return;if(reason.trim().length<8){alert('دلیل درخواست باید حداقل ۸ نویسه باشد.');return;}try{await call('requestReportEdit',token,id,reason);alert('درخواست برای مدیر سامانه ارسال شد.');await refresh();}catch(e){alert(e.message||'ثبت درخواست ناموفق بود.');}}
 async function reviewEditRequest(id,decision){const note=prompt(decision==='تأیید'?'یادداشت مدیر (اختیاری):':'علت رد درخواست:','');if(note===null)return;if(decision==='رد'&&note.trim().length<3){alert('علت رد درخواست الزامی است.');return;}try{const r=await call('reviewReportEditRequest',token,id,decision,note);alert(r.status==='تأیید شد'?'تأیید شد؛ بازرس ۳۰ دقیقه برای یک‌بار ویرایش فرصت دارد.':'درخواست رد شد.');await refresh();}catch(e){alert(e.message||'بررسی ناموفق بود.');}}
