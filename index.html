@@ -1554,6 +1554,54 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
 #appShell .hero h1,#appShell .hero h2,#appShell .hero p,#appShell .hero small{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 @media print{body::before{display:none!important}#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{background:#fff!important;backdrop-filter:none!important;box-shadow:none!important}}
 </style>
+
+<style id="history-tables-freeze-final">
+/* سوابق و ریزسوابق: ستون ردیف در لبه راست، عملیات باریک‌تر در کنار آن */
+#page-records .table-wrap,#entryDetailPanel .table-wrap{
+ position:relative!important;overflow:auto!important;max-height:68vh!important;
+ overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+}
+#page-records .table-wrap table,#entryDetailPanel .table-wrap table{
+ border-collapse:separate!important;border-spacing:0!important;direction:rtl!important;
+ width:max-content!important;min-width:100%!important;
+}
+#recordsHead th,#entryDetailHead th{
+ position:sticky!important;background:linear-gradient(125deg,#14264f,#087f9b)!important;
+ color:#fff!important;z-index:100!important;
+}
+#recordsHead th.record-index-heading,#entryDetailHead th.record-index-heading,
+#recordsBody td.record-index-cell,#entryDetailBody td.record-index-cell{
+ position:sticky!important;right:0!important;left:auto!important;
+ width:58px!important;min-width:58px!important;max-width:58px!important;
+ box-sizing:border-box!important;z-index:140!important;
+ background:#e5edf8!important;color:#173653!important;
+ box-shadow:-3px 0 7px rgba(15,35,65,.14)!important;
+}
+#recordsHead th.record-index-heading,#entryDetailHead th.record-index-heading{
+ background:linear-gradient(125deg,#174b78,#087f9b)!important;color:#fff!important;z-index:180!important;
+}
+#recordsHead th.record-operation-heading,#entryDetailHead th.entry-operation-heading,
+#recordsBody td.record-action-cell,#entryDetailBody td.record-action-cell{
+ position:sticky!important;right:58px!important;left:auto!important;
+ width:112px!important;min-width:112px!important;max-width:112px!important;
+ box-sizing:border-box!important;z-index:130!important;
+}
+#recordsHead th.record-operation-heading,#entryDetailHead th.entry-operation-heading{
+ background:linear-gradient(125deg,#14264f,#087f9b)!important;color:#fff!important;z-index:170!important;
+}
+#recordsBody td.record-action-cell,#entryDetailBody td.record-action-cell{
+ background:#fff4d8!important;box-shadow:-4px 0 9px rgba(15,35,65,.12)!important;
+}
+#recordsBody tr:nth-child(even) td.record-action-cell,#entryDetailBody tr:nth-child(even) td.record-action-cell{background:#ffedc2!important}
+#entryDetailBody .record-action-buttons,#recordsBody .record-action-buttons{
+ display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:center!important;
+ gap:3px!important;min-width:0!important;width:100%!important;
+}
+#entryDetailBody .record-action-buttons .btn,#recordsBody .record-action-buttons .btn{
+ min-width:0!important;max-width:100%!important;padding:4px 5px!important;
+ font-size:10px!important;line-height:1.15!important;white-space:nowrap!important;
+}
+</style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span><span class="nav-text">ثبت گزارش</span></button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span><span class="nav-text">سوابق ثبت</span></button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span><span class="nav-text">گزارش‌گیری</span></button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span><span class="nav-text">داشبورد</span></button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span><span class="nav-text">مدیریت کاربران</span></button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span><span class="nav-text">اطلاعات پایه</span></button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span><span class="nav-text">بایگانی</span></button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
@@ -1575,38 +1623,39 @@ function syncStickyTableHeaders(root=document){
  const selector='.table-wrap,.report-table-wrap';
  const wraps=root.matches&&root.matches(selector)?[root]:Array.from(root.querySelectorAll(selector));
  wraps.forEach(wrap=>{
-  /* عرض ستون عملیات ثابت است؛ از اندازه‌گیری scrollWidth خودداری می‌کنیم تا با بارگذاری ردیف‌ها بزرگ نشود. */
-  if(wrap.querySelector('#entryDetailHead')){
-   const operationWidth=164;
-   const head=wrap.querySelector('#entryDetailHead .entry-operation-heading');
-   const cells=Array.from(wrap.querySelectorAll('#entryDetailBody .record-action-cell'));
-   [head,...cells].filter(Boolean).forEach(cell=>{
+  const isHistory=!!(wrap.querySelector('#recordsHead')||wrap.querySelector('#entryDetailHead'));
+  if(isHistory){
+   const operationWidth=112,rowWidth=58;
+   const headId=wrap.querySelector('#recordsHead')?'#recordsHead':'#entryDetailHead';
+   const bodyId=wrap.querySelector('#recordsBody')?'#recordsBody':'#entryDetailBody';
+   wrap.querySelectorAll(headId+' .record-operation-heading,'+headId+' .entry-operation-heading,'+bodyId+' .record-action-cell').forEach(cell=>{
     cell.style.setProperty('box-sizing','border-box','important');
     cell.style.setProperty('width',operationWidth+'px','important');
     cell.style.setProperty('min-width',operationWidth+'px','important');
     cell.style.setProperty('max-width',operationWidth+'px','important');
+    cell.style.setProperty('right',rowWidth+'px','important');
    });
-   wrap.querySelectorAll('#entryDetailHead .record-index-heading,#entryDetailBody .record-index-cell').forEach(cell=>{
-    cell.style.setProperty('right',operationWidth+'px','important');
+   wrap.querySelectorAll(headId+' .record-index-heading,'+bodyId+' .record-index-cell').forEach(cell=>{
+    cell.style.setProperty('box-sizing','border-box','important');
+    cell.style.setProperty('width',rowWidth+'px','important');
+    cell.style.setProperty('min-width',rowWidth+'px','important');
+    cell.style.setProperty('max-width',rowWidth+'px','important');
+    cell.style.setProperty('right','0px','important');
    });
+   const rows=wrap.querySelector(headId)?.rows;
+   if(rows&&rows.length){
+    let top=0;
+    Array.from(rows).forEach((tr,index)=>{
+     const h=Math.ceil(tr.getBoundingClientRect().height||tr.offsetHeight||40);
+     Array.from(tr.cells).forEach(th=>{
+      th.style.setProperty('position','sticky','important');
+      th.style.setProperty('top',top+'px','important');
+      th.style.setProperty('z-index',String(100+rows.length-index),'important');
+     });
+     top+=h;
+    });
+   }
   }
-  const rows=wrap.querySelector('table thead')?.rows;
-  if(!rows||!rows.length)return;
-  /* Freeze every header cell vertically in the two history tables. */
-  const isHistory=!!(wrap.querySelector('#recordsHead')||wrap.querySelector('#entryDetailHead'));
-  Array.from(rows).forEach(tr=>{
-   Array.from(tr.cells).forEach(th=>{
-    if(isHistory){
-     th.style.setProperty('position','sticky','important');
-     th.style.setProperty('top','0px','important');
-     th.style.setProperty('z-index','70','important');
-    }else{
-     th.style.setProperty('position','static','important');
-     th.style.setProperty('top','auto','important');
-     th.style.setProperty('z-index','auto','important');
-    }
-   });
-  });
  });
 }
 let stickyHeaderSyncFrame=0;
