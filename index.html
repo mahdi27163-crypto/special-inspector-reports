@@ -1738,7 +1738,6 @@ function goPage(name,btn){if(name==='entry'&&isAdminRole(data?.user?.role)&&!val
 function allDefectNames(){return [...new Set((data?.base?.defects||[]).map(x=>x.title))];}
 function groupedReportHead(lead,defs,tail,operatorsLast=false){
   const leadHtml=lead.map(x=>{const cls=x==='ردیف'?'record-index-heading':(x==='تعداد بازرسی‌شده'?'record-inspected-heading':(x==='خط بازرسی'?'record-line-heading':''));const rotated=cls==='record-inspected-heading'||cls==='record-line-heading';return `<th rowspan="3" class="${cls}">${rotated?`<span class="record-rotated-heading">${esc(x)}</span>`:esc(x)}</th>`;}).join('');
-  const leadHtml=lead.map(x=>{const cls=x==='ردیف'?'record-index-heading':(x==='تعداد بازرسی‌شده'?'record-inspected-heading':(x==='خط بازرسی'?'record-line-heading':''));const rotated=cls==='record-inspected-heading'||cls==='record-line-heading';return `<th rowspan="3" class="${cls}">${rotated?`<span class="record-rotated-heading">${esc(x)}</span>`:esc(x)}</th>`;}).join('');
   const stageHtml=stages.map(x=>`<th colspan="2">${esc(x)}</th>`).join('');
   const defectGroup=defs.length?`<th colspan="${defs.length}">اطلاعات عیوب</th>`:'';
   const tailHtml=tail.map(x=>`<th rowspan="${operatorsLast?2:3}">${esc(x)}</th>`).join('');
