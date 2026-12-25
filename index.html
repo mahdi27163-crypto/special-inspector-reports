@@ -1867,11 +1867,11 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
     max-width:100%!important;
     height:auto!important;
     min-height:0!important;
-    max-height:185mm!important;
+    max-height:none!important;
     margin:0!important;
     padding:0!important;
-    overflow:hidden!important;
-    zoom:.76!important;
+    overflow:visible!important;
+    zoom:.68!important;
     break-inside:auto!important;
     page-break-inside:auto!important;
   }
@@ -1924,7 +1924,12 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
   #managementReportPrint .report-chart-card { margin:1.5mm 0 0!important;padding:1.5mm!important; }
   #managementReportPrint .report-chart-card h3 { margin:0 0 1mm!important;font-size:7pt!important; }
   #managementReportPrint .report-3d-chart { gap:.6mm!important; }
-  #managementReportPrint .report-bar-row { grid-template-columns:26mm 1fr!important;gap:1mm!important; }
+  #managementReportPrint .report-bar-row { grid-template-columns:26mm 1fr!important;gap:.7mm!important;min-height:0!important;break-inside:avoid!important;page-break-inside:avoid!important; }
+  #managementReportPrint .report-3d-chart { height:auto!important;max-height:none!important;overflow:visible!important; }
+  #managementReportPrint .report-bar-label { line-height:1.05!important;font-size:5.5pt!important; }
+  #managementReportPrint .report-bar-track { height:2mm!important; }
+  #managementReportPrint .report-bar-3d { height:1.8mm!important;top:0!important; }
+  #managementReportPrint .report-bar-3d:after { height:1.8mm!important; }
   #managementReportPrint .report-bar-track,
   #managementReportPrint .report-bar-3d { height:2.5mm!important; }
 
@@ -1946,6 +1951,14 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
     border:0!important;
     box-shadow:none!important;
   }
+}
+</style>
+<style id="pdf-chart-complete-rows-v207">
+@media print {
+ #managementReportPrint .report-page-print {max-height:none!important;overflow:visible!important}
+ #managementReportPrint .report-chart-card,
+ #managementReportPrint .report-3d-chart {max-height:none!important;height:auto!important;overflow:visible!important}
+ #managementReportPrint .report-bar-row {display:grid!important;visibility:visible!important;opacity:1!important}
 }
 </style>
 </head><body>
