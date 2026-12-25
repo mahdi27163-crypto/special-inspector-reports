@@ -1697,6 +1697,16 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
 #recordsBody tr:nth-child(even) td.record-action-cell,
 #entryDetailBody tr:nth-child(even) td.record-action-cell{background:#ffedc2!important}
 </style>
+<style id="row-header-opaque-top">
+#recordsHead th.record-index-heading,#entryDetailHead th.record-index-heading{
+ position:sticky!important;top:0!important;right:0!important;z-index:1000!important;
+ background:#087f9b!important;background-image:none!important;color:#fff!important;
+ opacity:1!important;isolation:isolate!important;text-shadow:none!important;
+}
+#recordsBody td.record-index-cell,#entryDetailBody td.record-index-cell{
+ z-index:500!important;background:#e8f5fb!important;opacity:1!important;
+}
+</style>
 </head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card"><div class="login-logo">QC</div><h1>سامانه گزارش بازرسان ویژه</h1><p class="sub">سامانه ثبت، پایش و تحلیل گزارش‌های کنترل کیفیت</p><div class="login-field field"><label>نام کاربری</label><select id="username"><option value="">در حال دریافت فهرست کاربران...</option></select></div><div class="login-field field"><label>رمز عبور</label><div class="password-wrap"><input id="password" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" placeholder="" aria-label="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()"><button type="button" id="togglePassword" class="password-toggle" onclick="togglePasswordVisibility()" aria-label="نمایش رمز عبور" title="نمایش رمز عبور">◉</button></div></div><button id="loginBtn" class="btn full" onclick="doLogin()">ورود به سامانه <span>←</span></button><div id="loginMsg" class="login-error"></div></div></section>
 <div id="appShell" class="shell hidden"><div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">QC</div><div><strong>بازرسان ویژه</strong><small>QUALITY CONTROL SYSTEM</small></div></div><div class="nav-label">منوی اصلی</div><nav class="nav"><button class="active" id="entryNav" data-page="entry" onclick="goPage('entry',this)"><span class="ico">✚</span><span class="nav-text">ثبت گزارش</span></button><button data-page="records" onclick="goPage('records',this)"><span class="ico">▤</span><span class="nav-text">سوابق ثبت</span></button><button data-page="reports" onclick="goPage('reports',this)"><span class="ico">▥</span><span class="nav-text">گزارش‌گیری</span></button><button data-page="dashboard" onclick="goPage('dashboard',this)"><span class="ico">▦</span><span class="nav-text">داشبورد</span></button><button data-page="management" id="managementNav" onclick="goPage('management',this)"><span class="ico">⚙</span><span class="nav-text">مدیریت کاربران</span></button><button data-page="base" id="baseNav" onclick="goPage('base',this)"><span class="ico">◫</span><span class="nav-text">اطلاعات پایه</span></button><button data-page="archive" id="archiveNav" onclick="goPage('archive',this)"><span class="ico">▣</span><span class="nav-text">بایگانی</span></button></nav><div class="side-foot">سامانه هوشمند کنترل کیفیت<br>نسخه بازطراحی جامع</div></aside>
@@ -1751,6 +1761,25 @@ function syncStickyTableHeaders(root=document){
       th.style.setProperty('z-index',String(100+rows.length-index),'important');
      });
      top+=h;
+    });
+    /* Row-number header spans the multi-row header: force an opaque top layer. */
+    wrap.querySelectorAll(headId+' th.record-index-heading').forEach(cell=>{
+     cell.style.setProperty('position','sticky','important');
+     cell.style.setProperty('right','0px','important');
+     cell.style.setProperty('left','auto','important');
+     cell.style.setProperty('top','0px','important');
+     cell.style.setProperty('z-index','1000','important');
+     cell.style.setProperty('background','#087f9b','important');
+     cell.style.setProperty('background-image','none','important');
+     cell.style.setProperty('color','#ffffff','important');
+     cell.style.setProperty('opacity','1','important');
+     cell.style.setProperty('isolation','isolate','important');
+     cell.style.setProperty('text-shadow','none','important');
+    });
+    wrap.querySelectorAll(bodyId+' td.record-index-cell').forEach(cell=>{
+     cell.style.setProperty('z-index','500','important');
+     cell.style.setProperty('background','#e8f5fb','important');
+     cell.style.setProperty('opacity','1','important');
     });
    }
   }
