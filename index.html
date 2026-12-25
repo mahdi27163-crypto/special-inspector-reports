@@ -1532,13 +1532,13 @@ function syncStickyTableHeaders(root=document){
  const selector='.table-wrap,.report-table-wrap';
  const wraps=root.matches&&root.matches(selector)?[root]:Array.from(root.querySelectorAll(selector));
  wraps.forEach(wrap=>{
-  /* عرض واقعی ستون عملیات در ریزسوابق را از محتوای دکمه‌ها بگیر و ستون ردیف را دقیقاً کنار آن قرار بده. */
+  /* عرض ستون عملیات ثابت است؛ از اندازه‌گیری scrollWidth خودداری می‌کنیم تا با بارگذاری ردیف‌ها بزرگ نشود. */
   if(wrap.querySelector('#entryDetailHead')){
+   const operationWidth=164;
    const head=wrap.querySelector('#entryDetailHead .entry-operation-heading');
    const cells=Array.from(wrap.querySelectorAll('#entryDetailBody .record-action-cell'));
-   const measured=Math.max(150,head?head.scrollWidth:0,...cells.map(cell=>cell.scrollWidth));
-   const operationWidth=Math.ceil(measured+2);
    [head,...cells].filter(Boolean).forEach(cell=>{
+    cell.style.setProperty('box-sizing','border-box','important');
     cell.style.setProperty('width',operationWidth+'px','important');
     cell.style.setProperty('min-width',operationWidth+'px','important');
     cell.style.setProperty('max-width',operationWidth+'px','important');
