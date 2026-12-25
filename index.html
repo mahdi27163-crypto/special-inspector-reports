@@ -1845,6 +1845,8 @@ function operatorNameByCode(code){const key=normalizeInspectorCode(code);const f
  const totalRow=rows.length?`<tr class="total-row">${admin?'<td class="record-index-cell"></td><td class="record-action-cell"></td><td colspan="7"><b>جمع کل</b></td>':'<td colspan="8"><b>جمع کل</b></td>'}<td class="record-inspected-cell"><div style="width:100%;min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;direction:ltr;"><b>${fa(inspectedSum)}</b></div></td>${defectSums.map(v=>`<td class="record-defect-cell"><b>${fa(v)}</b></td>`).join('')}<td><b>${fa(totalDefects)}</b></td><td><b>${fa(totalPercent.toFixed(2))}٪</b></td>${admin?'<td></td>':''}${Array.from({length:operatorColumnCount},()=>'<td></td>').join('')}</tr>`:'';
  const totalColumns=lead.length+defs.length+tail.length+operatorColumnCount+(admin?1:0);
  document.getElementById('recordsBody').innerHTML=rows.length?body+totalRow:`<tr><td colspan="${totalColumns}" class="empty-row">گزارشی برای نمایش وجود ندارد.</td></tr>`;
+ /* نمایش اولیه از لبه راست: ردیف، سپس عملیات، سپس اطلاعات گزارش */
+ const recordsWrap=document.querySelector('#page-records .table-wrap');if(recordsWrap)recordsWrap.scrollLeft=0;
 }
 function renderEntryDetails(){
  if(!data)return;
@@ -1870,6 +1872,8 @@ function renderEntryDetails(){
  const totalPercent=inspectedSum?totalDefects/inspectedSum*100:0;
  const totalRow=rows.length?`<tr class="total-row"><td class="record-index-cell"></td><td class="record-action-cell"></td><td colspan="7"><b>جمع کل</b></td><td class="record-inspected-cell" style="text-align:center!important;vertical-align:middle!important;direction:ltr!important;padding-left:0!important;padding-right:0!important;"><b style="display:block;width:100%;margin:0 auto;text-align:center!important;direction:ltr!important;unicode-bidi:isolate;">${fa(inspectedSum)}</b></td>${defectSums.map(v=>`<td class="record-defect-cell"><b>${fa(v)}</b></td>`).join('')}<td><b>${fa(totalDefects)}</b></td><td><b>${fa(totalPercent.toFixed(2))}٪</b></td><td></td>${Array.from({length:operatorColumnCount},()=>'<td></td>').join('')}</tr>`:'';
  document.getElementById('entryDetailBody').innerHTML=rows.length?body+totalRow:`<tr><td colspan="${lead.length+defs.length+tail.length+operatorColumnCount}" class="empty-row">هنوز گزارشی ثبت نشده است.</td></tr>`;
+ /* نمایش اولیه از لبه راست: ردیف، سپس عملیات، سپس اطلاعات گزارش */
+ const detailWrap=document.querySelector('#entryDetailPanel .table-wrap');if(detailWrap)detailWrap.scrollLeft=0;
 }
 function entryActionsHtml(r){const admin=isAdminRole(data.user.role);const approved=(data.editRequests||[]).some(x=>String(x.reportId)===String(r.id)&&x.status==='تأیید شد'&&(!x.grantUntil||new Date(x.grantUntil).getTime()>=Date.now()));const edit=admin||reportDirectEditAllowed(r)||approved?'<button class="btn soft small" onclick="editReport(\''+esc(r.id)+'\',\'entryDetail\')">ویرایش</button>':'<button class="btn warning small" onclick="requestEdit(\''+esc(r.id)+'\')">درخواست ویرایش</button>';return '<div class="record-action-buttons">'+edit+'<button class="btn danger small" onclick="delReport(\''+esc(r.id)+'\')">حذف</button></div>';}
 function reportDirectEditAllowed(r){const ms=r&&r.createdAt?new Date(r.createdAt).getTime():NaN;return Number.isFinite(ms)&&Date.now()-ms<3600000;}
