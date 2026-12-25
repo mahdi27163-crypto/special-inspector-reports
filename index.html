@@ -1500,6 +1500,15 @@ body>#loginScreen,body>#appShell{position:relative;z-index:1}
  #appShell .panel,#appShell .topbar,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{color:#102b46!important}
  #appShell .panel h1,#appShell .panel h2,#appShell .panel h3,#appShell .panel p,#appShell .panel label,#appShell .panel small,#appShell .panel .field-label{color:#173653!important}
 }
+
+/* Readability layer: preserve the factory photo while giving all text a stable contrast surface. */
+.login-card{background:rgba(239,247,255,.44)!important;border-color:rgba(255,255,255,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#102b46!important}
+.login-card h1,.login-card label,.login-card .sub{color:#102b46!important;text-shadow:0 1px 0 rgba(255,255,255,.72)}
+#appShell .topbar,#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card,#appShell .operator-card,#appShell .defect-field,#appShell .report-chart-card,#appShell .report-summary>div,#appShell .notice,#appShell .total-strip{background:rgba(239,247,255,.44)!important;color:#102b46!important}
+#appShell .panel h1,#appShell .panel h2,#appShell .panel h3,#appShell .panel p,#appShell .panel label,#appShell .panel small,#appShell .panel .field-label,#appShell .topbar{color:#102b46!important;text-shadow:0 1px 0 rgba(255,255,255,.65)}
+#appShell .field label,#appShell .field .label,#appShell .form-label{color:#123653!important;font-weight:700!important}
+#appShell .hero{color:#fff!important}
+#appShell .hero h1,#appShell .hero h2,#appShell .hero p,#appShell .hero small{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 @media print{body::before{display:none!important}#appShell .panel,#appShell .stat-card,#appShell .chart-card,#appShell .base-card{background:#fff!important;backdrop-filter:none!important;box-shadow:none!important}}
 </style>
 </head><body>
