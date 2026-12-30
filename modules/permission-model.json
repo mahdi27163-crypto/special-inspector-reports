@@ -10,6 +10,7 @@
     "entry",
     "history",
     "reports",
+    "dashboard",
     "base-data",
     "archive",
     "edit-own",
@@ -23,5 +24,27 @@
     "Module access is checked on the server for every request; hiding a menu item is not authorization.",
     "User management and central module configuration are restricted to the system administrator.",
     "A user's records are scoped by both moduleId and username unless an explicitly granted capability permits broader access."
-  ]
+  ],
+  "migrationPolicy": {
+    "mode": "one-time-explicit-user-grants",
+    "preserveCurrentModuleId": "special-inspector",
+    "legacyRoleMapping": {
+      "admin": [
+        "history",
+        "reports",
+        "dashboard",
+        "base-data",
+        "archive",
+        "edit-any"
+      ],
+      "inspector": [
+        "entry",
+        "history",
+        "reports",
+        "dashboard"
+      ]
+    },
+    "newModulesDefaultToNoAccess": true,
+    "note": "The role mapping is used only to materialize explicit per-user grants during migration. Runtime authorization must read stored grants, not infer module access from role."
+  }
 }
