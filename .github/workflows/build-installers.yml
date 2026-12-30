@@ -11,6 +11,7 @@ on:
       - 'manifest.webmanifest'
       - 'sw.js'
       - 'modules/module-ui.js'
+      - 'tests/**'
       - 'icons/**'
       - 'native-export-bridge-entry.js'
       - 'electron-main.cjs'
