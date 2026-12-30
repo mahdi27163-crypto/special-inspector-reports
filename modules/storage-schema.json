@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "spreadsheetMode": "single",
+  "sharedSheets": {
+    "users": {
+      "name": "کاربران",
+      "purpose": "مرکزی؛ احراز هویت و هویت کاربران"
+    },
+    "baseData": {
+      "name": "اطلاعات پایه",
+      "legacyColumns": [
+        "شیفت کاری",
+        "کد بازرس",
+        "نام بازرس",
+        "کد اپراتور",
+        "نام اپراتور",
+        "نوع عیب",
+        "مشتری",
+        "محصول"
+      ],
+      "extensionStartColumn": 9,
+      "extensionColumns": [
+        "شناسه ماژول",
+        "گروه اطلاعات",
+        "کد",
+        "عنوان",
+        "ترتیب",
+        "فعال"
+      ],
+      "migrationRule": "Never reorder, rename, clear or rewrite the existing first eight columns. Add namespaced module rows only in extension columns after backup and preflight validation."
+    }
+  },
+  "modules": {
+    "special-inspector": {
+      "reportSheet": "مرجع ثبت",
+      "archiveSheet": "بایگانی",
+      "schemaOwner": "existing-inspection-report-schema",
+      "migration": "preserve-in-place"
+    },
+    "waste-aluminum": {
+      "reportSheet": "گزارش ضایعات آلومینیوم",
+      "archiveSheet": "بایگانی ضایعات آلومینیوم",
+      "schemaOwner": "waste-v1",
+      "fixedColumns": [
+        "شناسه رکورد",
+        "کاربر ثبت‌کننده",
+        "تاریخ شمسی",
+        "تاریخ میلادی ISO",
+        "شیفت کاری",
+        "کد اپراتور",
+        "نام اپراتور",
+        "ایستگاه",
+        "کد دستگاه",
+        "قطعه / شبکه",
+        "محصول",
+        "تعداد ضایعات",
+        "جمع وزن (گرم)",
+        "توضیحات",
+        "زمان ثبت",
+        "آخرین ویرایش",
+        "زمان حذف"
+      ],
+      "dynamicColumns": {
+        "source": "causes",
+        "value": "weightGrams",
+        "appendOnly": true
+      }
+    },
+    "waste-tanks": {
+      "reportSheet": "گزارش ضایعات مخازن",
+      "archiveSheet": "بایگانی ضایعات مخازن",
+      "schemaOwner": "waste-v1",
+      "fixedColumns": [
+        "شناسه رکورد",
+        "کاربر ثبت‌کننده",
+        "تاریخ شمسی",
+        "تاریخ میلادی ISO",
+        "شیفت کاری",
+        "کد اپراتور",
+        "نام اپراتور",
+        "ایستگاه",
+        "کد دستگاه",
+        "قطعه / شبکه",
+        "محصول",
+        "تعداد ضایعات",
+        "جمع وزن (گرم)",
+        "توضیحات",
+        "زمان ثبت",
+        "آخرین ویرایش",
+        "زمان حذف"
+      ],
+      "dynamicColumns": {
+        "source": "causes",
+        "value": "weightGrams",
+        "appendOnly": true
+      }
+    }
+  },
+  "invariants": [
+    "All modules use one spreadsheet and one central user identity.",
+    "Each module writes only to its own report and archive sheets.",
+    "The existing inspector report and archive schemas are preserved during rollout.",
+    "Waste cause columns are module-local and append-only; removing a cause must not erase historical values.",
+    "Every record is scoped by moduleId and owner on the server."
+  ]
+}
