@@ -298,6 +298,7 @@ test('waste module UI uses the shared shell, explicit grants and guarded online 
   assert.ok(ui.includes("call('getUserModulePermissions',token,permissionUser)"));
   assert.ok(ui.includes("call('setUserModulePermissions',token,permissionUser,moduleId,selected)"));
   assert.ok(ui.includes('attachUserPermissionButtons'));
+  assert.ok(ui.includes("saveButton.hidden=!isAdmin()"), 'only administrators should see shared waste base-data editing controls');
   assert.ok(ui.includes('مستقل') || ui.includes('جایگزین مجوزهای قبلی'));
   assert.ok(ui.includes("document.querySelector('.nav')"));
   assert.ok(ui.includes("document.querySelector('.topbar-meta')"));
