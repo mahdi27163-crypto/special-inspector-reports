@@ -1711,7 +1711,18 @@ function wasteModuleStats_(records) {
 
 function getModuleAppData(token, moduleId) {
   const user = session_(token);
-  const module = wasteModule_(moduleId);
+  moduleId = String(moduleId || '').trim();
+  const selected = moduleRegistry_().find(item => item.id === moduleId);
+  if (!selected) throw new Error('شناسه ماژول معتبر نیست.');
+  if (!selected.enabled) throw new Error('این ماژول هنوز فعال نشده است.');
+  if (selected.id === 'special-inspector') {
+    const inspectorGrants = moduleCapabilitiesForUser_(user, selected.id, modulePermissionSheet_(false));
+    if (!inspectorGrants.some(value => ['entry', 'history', 'reports', 'dashboard'].includes(value))) {
+      throw new Error('برای این بخش مجوز دسترسی ندارید.');
+    }
+    return getAppDataForUser_(user);
+  }
+  const module = wasteModule_(selected.id);
   const grants = wasteModuleGrants_(user, module.id);
   if (!grants.some(value => ['entry', 'history', 'reports', 'dashboard', 'archive'].includes(value))) {
     throw new Error('برای مشاهده اطلاعات این ماژول مجوز ندارید.');
