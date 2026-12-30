@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "id": "inspection-v1",
+  "kind": "inspection",
+  "fields": [
+    {
+      "id": "date",
+      "label": "تاریخ شمسی",
+      "type": "jalali-date",
+      "required": true
+    },
+    {
+      "id": "shift",
+      "label": "شیفت کاری",
+      "type": "master-select",
+      "masterKey": "shifts",
+      "required": true
+    },
+    {
+      "id": "inspectorCode",
+      "label": "کد بازرس",
+      "type": "master-select",
+      "masterKey": "inspectors",
+      "required": true,
+      "readOnlyForInspector": true
+    },
+    {
+      "id": "inspectorName",
+      "label": "نام بازرس",
+      "type": "derived",
+      "source": "inspectorCode",
+      "readOnly": true
+    },
+    {
+      "id": "line",
+      "label": "خط بازرسی",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "customer",
+      "label": "نام مشتری",
+      "type": "master-select",
+      "masterKey": "customers",
+      "required": true
+    },
+    {
+      "id": "product",
+      "label": "نام محصول",
+      "type": "master-select",
+      "masterKey": "products",
+      "required": true
+    },
+    {
+      "id": "inspectedCount",
+      "label": "تعداد بازرسی‌شده",
+      "type": "integer",
+      "min": 0,
+      "required": true
+    },
+    {
+      "id": "defects",
+      "label": "تعداد عیوب",
+      "type": "dynamic-map",
+      "masterKey": "defects",
+      "min": 0,
+      "required": true
+    }
+  ],
+  "operatorGroups": [
+    {
+      "id": "first-clinch",
+      "label": "کلینج اول",
+      "multi": false
+    },
+    {
+      "id": "second-clinch",
+      "label": "کلینج دوم",
+      "multi": false
+    },
+    {
+      "id": "nail",
+      "label": "ناخنی",
+      "multi": false
+    },
+    {
+      "id": "dry-leak-test",
+      "label": "تست نشتی خشک/اتک",
+      "multi": true
+    },
+    {
+      "id": "water-immersion-leak-test",
+      "label": "تست نشتی غوطه‌وری در آب",
+      "multi": true
+    }
+  ],
+  "derivedFields": [
+    {
+      "id": "totalDefects",
+      "formula": "sum(defects.*)"
+    },
+    {
+      "id": "defectPercent",
+      "formula": "inspectedCount > 0 ? totalDefects / inspectedCount * 100 : 0"
+    }
+  ],
+  "masterDataKeys": [
+    "shifts",
+    "inspectors",
+    "operators",
+    "defects",
+    "customers",
+    "products"
+  ]
+}
