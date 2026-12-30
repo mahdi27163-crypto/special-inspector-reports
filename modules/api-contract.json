@@ -74,6 +74,16 @@
       "result": "restored record in its original module"
     },
     {
+      "action": "getModuleBaseData",
+      "capability": "base-data",
+      "readOnly": true,
+      "args": [
+        "token",
+        "moduleId"
+      ],
+      "result": "shared legacy lists plus shared waste-specific lists, gated by explicit base-data grant"
+    },
+    {
       "action": "saveModuleBaseData",
       "capability": "system-admin-and-base-data",
       "readOnly": false,
