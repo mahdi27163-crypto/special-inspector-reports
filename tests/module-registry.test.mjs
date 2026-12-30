@@ -325,6 +325,9 @@ test('waste module offline cache and synchronization are user-scoped and retry-s
   assert.ok(service.includes('clientMutationId'));
   assert.ok(service.includes('priorOwner !== String(user.username)'));
   assert.ok(service.includes('alreadyArchived: true'));
+  assert.ok(runtime.includes('existing?._clientMutationId'), 'offline edits to a locally-created record must retain their idempotency key');
+  assert.ok(runtime.includes('deleteAfterSync'), 'offline create-then-delete must not orphan a remote create');
+  assert.ok(service.includes('شناسه درخواست آفلاین'));
   assert.ok(ui.includes('PWA.localModuleSave(active,r)'));
   assert.ok(ui.includes('PWA.localModuleDelete(active,id)'));
   assert.ok(ui.includes('PWA.getModuleSnapshot(data?.user?.username,id)'));
