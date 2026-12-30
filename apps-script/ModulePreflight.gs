@@ -55,6 +55,20 @@ function moduleMigrationPreflight() {
         ? 'سرستون‌های افزوده اطلاعات پایه با طرح ماژول سازگار هستند.'
         : 'ستون‌های I تا N دارای داده یا سرستون متفاوت هستند؛ هیچ مهاجرتی بدون بررسی دستی مجاز نیست.');
 
+  let wasteHeaderAudit = { ok: false, headers: [], errors: [] };
+  try {
+    const sharedWasteBase = readModuleBaseData_();
+    wasteHeaderAudit.headers = wasteBuildHeaders_(sharedWasteBase.causes || []);
+    wasteHeaderAudit.ok = true;
+  } catch (error) {
+    wasteHeaderAudit.errors.push(String(error && error.message || error));
+  }
+  addCheck('waste-cause-header-safety', wasteHeaderAudit.ok,
+    wasteHeaderAudit.ok
+      ? 'علت‌های ضایعات با ستون‌های ثابت تداخل یا تکرار ندارند.'
+      : 'ساختار علت‌های ضایعات برای ایجاد شیت امن نیست: ' + wasteHeaderAudit.errors.join(' | '));
+
+
   const users = sheetByName(CFG.USERS);
   let userHeaders = [];
   if (users && users.getLastRow() >= 1 && users.getLastColumn() >= 8) {
