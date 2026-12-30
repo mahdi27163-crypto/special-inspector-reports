@@ -690,20 +690,26 @@ function saveModuleRecord(token, moduleId, record) {
     const sh = sheets.report;
     const schema = sheets.reportSchema;
     const clientMutationId = String(record.clientMutationId || '').trim();
-    if (clientMutationId && schema.index['شناسه درخواست آفلاین'] !== undefined && sh.getLastRow() >= 2) {
-      const mutationColumn = schema.index['شناسه درخواست آفلاین'] + 1;
-      const mutationValues = sh.getRange(2, mutationColumn, sh.getLastRow() - 1, 1).getDisplayValues();
-      const priorIndex = mutationValues.findIndex(row => String(row[0]) === clientMutationId);
-      if (priorIndex >= 0) {
-        const priorRow = sh.getRange(priorIndex + 2, 1, 1, schema.headers.length).getValues()[0];
-        const priorId = String(priorRow[schema.index['شناسه رکورد']] || '');
-        const priorOwner = String(priorRow[schema.index['کاربر ثبت‌کننده']] || '');
+    if (clientMutationId) {
+      const mutationTargets = [
+        { sheet: sh, schema, archived: false },
+        { sheet: sheets.archive, schema: sheets.archiveSchema, archived: true }
+      ];
+      for (const target of mutationTargets) {
+        if (target.schema.index['شناسه درخواست آفلاین'] === undefined || target.sheet.getLastRow() < 2) continue;
+        const mutationColumn = target.schema.index['شناسه درخواست آفلاین'] + 1;
+        const mutationValues = target.sheet.getRange(2, mutationColumn, target.sheet.getLastRow() - 1, 1).getDisplayValues();
+        const priorIndex = mutationValues.findIndex(row => String(row[0]) === clientMutationId);
+        if (priorIndex < 0) continue;
+        const priorRow = target.sheet.getRange(priorIndex + 2, 1, 1, target.schema.headers.length).getValues()[0];
+        const priorId = String(priorRow[target.schema.index['شناسه رکورد']] || '');
+        const priorOwner = String(priorRow[target.schema.index['کاربر ثبت‌کننده']] || '');
         if (recordId ? priorId !== recordId : priorOwner !== String(user.username)) {
           throw new Error('شناسه درخواست آفلاین با این کاربر یا گزارش مطابقت ندارد.');
         }
-        return { saved: true, id: priorId, alreadyApplied: true,
-          totalWeight: Number(priorRow[schema.index['جمع وزن (گرم)']]) || 0,
-          quantity: Number(priorRow[schema.index['تعداد ضایعات']]) || 0 };
+        return { saved: true, id: priorId, alreadyApplied: true, archived: target.archived,
+          totalWeight: Number(priorRow[target.schema.index['جمع وزن (گرم)']]) || 0,
+          quantity: Number(priorRow[target.schema.index['تعداد ضایعات']]) || 0 };
       }
     }
     let old = null;
