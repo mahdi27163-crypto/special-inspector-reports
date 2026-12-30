@@ -1732,8 +1732,11 @@ function getModuleAppData(token, moduleId) {
   const ss = SpreadsheetApp.getActive();
   const reportSheet = ss.getSheetByName(module.reportSheet);
   const archiveSheet = ss.getSheetByName(module.archiveSheet);
-  const reports = reportSheet ? wasteReadRows_(reportSheet, module, false) : [];
-  const archived = archiveSheet && grants.includes('archive') && normalizeRole_(user.role) === 'admin'
+  if (!reportSheet || !archiveSheet) {
+    throw new Error('فضای ذخیره‌سازی این ماژول کامل راه‌اندازی نشده است؛ ابتدا راه‌اندازی صریح مدیر را اجرا کنید.');
+  }
+  const reports = wasteReadRows_(reportSheet, module, false);
+  const archived = grants.includes('archive') && normalizeRole_(user.role) === 'admin'
     ? wasteReadRows_(archiveSheet, module, true) : [];
   const visible = grants.includes('reports')
     ? reports
