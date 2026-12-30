@@ -1125,7 +1125,9 @@ function diagnoseArchiveRead_20261224(){
   Logger.log(JSON.stringify(result,null,2));
   return result;
 }
-\n\n/**
+
+
+/**
  * Central module registry and explicit per-user module permissions.
  * This file is additive: legacy endpoints remain unchanged.
  * The permission sheet is created only by the explicit admin migration action.
@@ -1548,7 +1550,9 @@ function saveModuleBaseData(token, moduleId, input) {
     lock.releaseLock();
   }
 }
-\n\n/**
+
+
+/**
  * Read-only preflight for the modular rollout.
  * This function inspects the bound spreadsheet and NEVER creates, renames,
  * clears, formats, or edits any sheet or row.
