@@ -242,4 +242,8 @@ test('combined Apps Script installation file contains all services and parses', 
   }
 });
 
-test('waste forms use the existing shared operator and product lists', () => {\n  assert.equal(waste.fields.find(field => field.id === 'personCode').masterKey, 'operators');\n  assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'parts', 'causes']);\n  assert.equal(waste.masterDataKeys.includes('people'), false);\n});\n
+test('waste forms use the existing shared operator and product lists', () => {
+  assert.equal(waste.fields.find(field => field.id === 'personCode').masterKey, 'operators');
+  assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'parts', 'causes']);
+  assert.equal(waste.masterDataKeys.includes('people'), false);
+});
