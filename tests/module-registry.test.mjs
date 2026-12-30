@@ -244,6 +244,7 @@ test('admin UI runs the one-time migration through the authenticated online sess
   assert.ok(handler.includes("confirm("));
   assert.ok(handler.includes("call('migrateLegacyModulePermissions',token)"));
   assert.ok(handler.includes("result.migrated!==true"));
+  assert.ok(handler.includes('result.alreadyMigrated'), 'admin UI must report already-migrated grants as a safe no-op');
 });
 test('Apps Script module registry stays aligned with the declarative registry', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
