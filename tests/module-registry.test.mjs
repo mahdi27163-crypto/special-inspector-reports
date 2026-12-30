@@ -213,3 +213,11 @@ test('base-data APIs are exposed only when the optional module service is instal
   assert.ok(source.includes('allowed.getModuleBaseData=getModuleBaseData'));
   assert.ok(source.includes('allowed.saveModuleBaseData=saveModuleBaseData'));
 });
+
+test('combined Apps Script installation file contains all services and parses', async () => {
+  const bundle = await readFile(new URL('../apps-script/Code.gs.complete', import.meta.url), 'utf8');
+  assert.doesNotThrow(() => new Script(bundle, { filename: 'Code.gs.complete' }));
+  for (const marker of ['function doPost(', 'function getModuleRegistry(', 'function saveModuleBaseData(', 'function moduleMigrationPreflight()']) {
+    assert.ok(bundle.includes(marker), `combined Apps Script file missing ${marker}`);
+  }
+});
