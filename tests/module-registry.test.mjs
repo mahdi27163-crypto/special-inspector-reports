@@ -259,6 +259,13 @@ test('waste record services are isolated, permission-gated and never provision s
     assert.ok(source.includes('function ' + name + '('), 'missing waste service: ' + name);
   }
   assert.ok(source.includes("if (!module.enabled) throw new Error('این ماژول هنوز فعال نشده است.')"));
+  const appDataStart = source.indexOf('function getModuleAppData(');
+  const appDataEnd = source.indexOf('\\nfunction ', appDataStart + 10);
+  const appData = source.slice(appDataStart, appDataEnd < 0 ? source.length : appDataEnd);
+  assert.ok(appData.includes("if (!reportSheet || !archiveSheet)"),
+    'module reads must fail closed if either required storage sheet is missing');
+  assert.ok(appData.includes('فضای ذخیره‌سازی این ماژول کامل راه‌اندازی نشده است'),
+    'users must not see an empty report list when module storage was never initialized');
   assert.ok(source.includes("filters.scope === 'all'"));
   assert.ok(source.includes("owner !== String(user.username) && !grants.includes('edit-any')"));
   assert.ok(source.includes('wasteSyncCauseColumns_'));
