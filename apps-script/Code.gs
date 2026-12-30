@@ -57,6 +57,14 @@ function bridgeCall(action,args){
     requestReportEdit:requestReportEdit,
     reviewReportEditRequest:reviewReportEditRequest
   };
+  // Optional modular API: legacy endpoints continue working before ModuleService.gs is installed.
+  if(typeof getModuleRegistry==='function'){
+    allowed.getModuleRegistry=getModuleRegistry;
+    allowed.getModuleAppData=getModuleAppData;
+    allowed.migrateLegacyModulePermissions=migrateLegacyModulePermissions;
+    allowed.getUserModulePermissions=getUserModulePermissions;
+    allowed.setUserModulePermissions=setUserModulePermissions;
+  }
   action=String(action||'');
   if(!Object.prototype.hasOwnProperty.call(allowed,action)) throw new Error('عملیات درخواستی مجاز نیست.');
   if(!Array.isArray(args)) args=[];
