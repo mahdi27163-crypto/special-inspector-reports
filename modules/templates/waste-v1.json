@@ -21,7 +21,7 @@
       "id": "personCode",
       "label": "کد اپراتور",
       "type": "master-select",
-      "masterKey": "people",
+      "masterKey": "operators",
       "required": true
     },
     {
@@ -94,10 +94,10 @@
   ],
   "masterDataKeys": [
     "shifts",
-    "people",
+    "operators",
+    "products",
     "stations",
     "parts",
-    "products",
     "causes"
   ]
 }
