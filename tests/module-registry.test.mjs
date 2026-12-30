@@ -529,3 +529,10 @@ test('personal waste history remains owner-scoped even when shared reports permi
   assert.ok(ui.includes("(state.reports||[]).filter(r=>r.owner===state.user.username)"));
   assert.ok(ui.includes('if(reportMode){state.reports=rows||[];'));
 });
+
+
+test('service worker cache version advances when modular UI assets change', async () => {
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v216';"));
+  assert.ok(worker.includes("'./modules/module-ui.js'"));
+});
