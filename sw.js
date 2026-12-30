@@ -1,11 +1,12 @@
 
-const CACHE = 'special-inspector-pwa-v207';
+const CACHE = 'special-inspector-pwa-v208';
 
 const SHELL = [
   './',
   './index.html',
   './config.js',
   './pwa-runtime.js',
+  './modules/module-ui.js',
   './manifest.webmanifest',
   './assets/radiator-factory-bg.webp'
 ];
