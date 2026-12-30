@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "id": "waste-v1",
+  "kind": "waste",
+  "sourceNote": "Field contract cross-checked against the legacy waste app form; implementation will be rebuilt in the main project, not copied as a separate application.",
+  "fields": [
+    {
+      "id": "date",
+      "label": "تاریخ ثبت",
+      "type": "jalali-date",
+      "required": true
+    },
+    {
+      "id": "shift",
+      "label": "شیفت کاری",
+      "type": "master-select",
+      "masterKey": "shifts",
+      "required": true
+    },
+    {
+      "id": "personCode",
+      "label": "کد اپراتور",
+      "type": "master-select",
+      "masterKey": "people",
+      "required": true
+    },
+    {
+      "id": "personName",
+      "label": "نام اپراتور",
+      "type": "derived",
+      "source": "personCode",
+      "readOnly": true
+    },
+    {
+      "id": "station",
+      "label": "ایستگاه",
+      "type": "master-select",
+      "masterKey": "stations",
+      "required": true
+    },
+    {
+      "id": "machine",
+      "label": "کد دستگاه",
+      "type": "integer",
+      "min": 0,
+      "required": false
+    },
+    {
+      "id": "part",
+      "label": "قطعه / شبکه",
+      "type": "master-select",
+      "masterKey": "parts",
+      "required": false
+    },
+    {
+      "id": "product",
+      "label": "محصول",
+      "type": "master-select",
+      "masterKey": "products",
+      "required": true
+    },
+    {
+      "id": "quantity",
+      "label": "تعداد ضایعات",
+      "type": "integer",
+      "min": 0,
+      "required": true
+    },
+    {
+      "id": "weights",
+      "label": "وزن هر علت (گرم)",
+      "type": "dynamic-map",
+      "masterKey": "causes",
+      "min": 0,
+      "required": true
+    },
+    {
+      "id": "notes",
+      "label": "توضیحات",
+      "type": "textarea",
+      "required": false
+    }
+  ],
+  "operatorGroups": [],
+  "derivedFields": [
+    {
+      "id": "totalWeight",
+      "formula": "sum(weights.*)"
+    },
+    {
+      "id": "totalQuantity",
+      "formula": "quantity"
+    }
+  ],
+  "masterDataKeys": [
+    "shifts",
+    "people",
+    "stations",
+    "parts",
+    "products",
+    "causes"
+  ]
+}
