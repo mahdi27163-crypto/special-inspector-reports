@@ -706,8 +706,11 @@ function saveModuleRecord(token, moduleId, record) {
         const priorRow = target.sheet.getRange(priorIndex + 2, 1, 1, target.schema.headers.length).getValues()[0];
         const priorId = String(priorRow[target.schema.index['شناسه رکورد']] || '');
         const priorOwner = String(priorRow[target.schema.index['کاربر ثبت‌کننده']] || '');
-        if (recordId ? priorId !== recordId : priorOwner !== String(user.username)) {
-          throw new Error('شناسه درخواست آفلاین با این کاربر یا گزارش مطابقت ندارد.');
+        if (priorOwner !== String(user.username) && !grants.includes('edit-any')) {
+          throw new Error('شناسه درخواست آفلاین متعلق به کاربر دیگری است.');
+        }
+        if (recordId && priorId !== recordId) {
+          throw new Error('شناسه درخواست آفلاین با شناسه گزارش مطابقت ندارد.');
         }
         if (target.archived) {
           return { saved: true, id: priorId, alreadyApplied: true, archived: true,
