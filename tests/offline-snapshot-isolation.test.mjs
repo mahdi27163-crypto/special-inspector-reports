@@ -56,6 +56,8 @@ function createIndexedDB() {
     }
   };
   return {
+    set(name, key, value) { stores.get(name).set(key, structuredClone(value)); },
+    delete(name, key) { stores.get(name).delete(key); },
     open() {
       const request = {};
       queueMicrotask(() => {
@@ -86,11 +88,11 @@ async function createRuntime() {
   context.window = context;
   context.addEventListener = () => {};
   vm.runInNewContext(source, context, { filename: 'pwa-runtime.js' });
-  return context.PWA;
+  return { pwa: context.PWA, indexedDB: context.indexedDB };
 }
 
 test('offline snapshots and pending reports remain isolated between two users', async () => {
-  const pwa = await createRuntime();
+  const { pwa } = await createRuntime();
   const sajjad = {
     user: { username: 'sajjad', role: 'inspector', displayName: 'سجاد' },
     base: { inspectors: [] },
@@ -135,14 +137,21 @@ test('offline snapshots and pending reports remain isolated between two users', 
   assert.ok(!sajjadData.reports.some(row => row.id === 'yousef-server-row'));
 });
 
-test('legacy shared snapshot is only migrated when its embedded username matches', async () => {
-  const pwa = await createRuntime();
+test('legacy shared snapshot is migrated only for the matching username', async () => {
+  const { pwa, indexedDB } = await createRuntime();
   const userA = { user: { username: 'user-a', role: 'inspector' }, base: {}, reports: [] };
   const userB = { user: { username: 'user-b', role: 'inspector' }, base: {}, reports: [] };
 
   await pwa.rememberOfflineAccess('user-a', 'password-a', userA);
   await pwa.rememberOfflineAccess('user-b', 'password-b', userB);
 
+  indexedDB.delete('meta', 'snapshot::user-a');
+  indexedDB.delete('meta', 'snapshot::user-b');
+  indexedDB.set('meta', 'snapshot', userA);
+
   assert.equal((await pwa.offlineLogin('user-a', 'password-a')).snapshot.user.username, 'user-a');
-  assert.equal((await pwa.offlineLogin('user-b', 'password-b')).snapshot.user.username, 'user-b');
+  await assert.rejects(
+    pwa.offlineLogin('user-b', 'password-b'),
+    /نسخه محلی اطلاعات این کاربر موجود نیست/
+  );
 });
