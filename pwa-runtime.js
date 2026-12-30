@@ -160,7 +160,7 @@ async function localModuleDelete(moduleId,recordId){
  if(row.owner===username&&!grants.includes('edit-own')&&!grants.includes('edit-any'))throw new Error('مجوز بایگانی گزارش ندارید.');
  const queue=await getModuleQueue();
  const pendingCreate=queue.find(q=>q.username===username&&q.moduleId===String(moduleId)&&q.action==='saveModuleRecord'&&q.localId===String(recordId)&&!q.payload.id);
- if(pendingCreate){await del(STORES.moduleQueue,pendingCreate.id);}
+ if(pendingCreate)await queueModuleAction('deleteModuleRecord',moduleId,{id:String(recordId),afterCreate:true},String(recordId),username);
  else await queueModuleAction('deleteModuleRecord',moduleId,{id:String(recordId)},String(recordId),username);
  snapshot.reports.splice(at,1);
  if(snapshot.archived&&snapshot.user?.role==='admin')snapshot.archived.unshift({...row,deletedAt:new Date().toISOString(),_pending:true});
@@ -199,7 +199,13 @@ async function syncPending(token){
      if(at>=0){rows[at].id=String(result.id||rows[at].id);rows[at]._pending=false;delete rows[at]._clientMutationId;}
      await recalcModuleSnapshot(snap);await cacheModuleSnapshot(snap);
     }
+    const pendingDeletes=await getModuleQueue();
+    for(const queuedDelete of pendingDeletes.filter(q=>q.username===item.username&&q.moduleId===item.moduleId&&q.action==='deleteModuleRecord'&&q.localId===item.localId)){
+     queuedDelete.payload.id=String(result.id||queuedDelete.payload.id);queuedDelete.payload.afterCreate=false;
+     await put(STORES.moduleQueue,queuedDelete);
+    }
    }else if(item.action==='deleteModuleRecord'){
+    if(item.payload.afterCreate)continue;
     await remoteCall('deleteModuleRecord',token,item.moduleId,item.payload.id);
    }
    await del(STORES.moduleQueue,item.id);sent++;
