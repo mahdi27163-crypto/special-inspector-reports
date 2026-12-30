@@ -308,6 +308,28 @@ test('waste module UI uses the shared shell, explicit grants and guarded online 
   assert.ok(worker.includes("'./modules/module-ui.js'"));
 });
 
+test('waste module offline cache and synchronization are user-scoped and retry-safe', async () => {
+  const runtime = await readFile(new URL('../pwa-runtime.js', import.meta.url), 'utf8');
+  const service = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
+  assert.ok(runtime.includes('DB_VERSION=2'));
+  assert.ok(runtime.includes("moduleSnapshots:'moduleSnapshots'"));
+  assert.ok(runtime.includes("moduleQueue:'moduleQueue'"));
+  assert.ok(runtime.includes('moduleRegistry::'));
+  for (const name of ['cacheModuleSnapshot', 'getModuleSnapshot', 'cacheModuleRegistry', 'getModuleRegistry', 'localModuleSave', 'localModuleDelete']) {
+    assert.ok(runtime.includes(name), 'missing offline module operation: ' + name);
+  }
+  assert.ok(runtime.includes("remoteCall('saveModuleRecord',token,item.moduleId,item.payload)"));
+  assert.ok(runtime.includes('item.deleteAfterSync'));
+  assert.ok(service.includes("'شناسه درخواست آفلاین'"));
+  assert.ok(service.includes('clientMutationId'));
+  assert.ok(service.includes('priorOwner !== String(user.username)'));
+  assert.ok(service.includes('alreadyArchived: true'));
+  assert.ok(ui.includes('PWA.localModuleSave(active,r)'));
+  assert.ok(ui.includes('PWA.localModuleDelete(active,id)'));
+  assert.ok(ui.includes('PWA.getModuleSnapshot(data?.user?.username,id)'));
+});
+
 test('waste forms use the existing shared operator and product lists', () => {
   assert.equal(waste.fields.find(field => field.id === 'personCode').masterKey, 'operators');
   assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'parts', 'causes']);
