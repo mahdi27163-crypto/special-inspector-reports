@@ -284,6 +284,26 @@ test('waste numeric validators accept Persian digits and decimal gram weights bu
   assert.throws(() => sandbox.__wasteValidators.integer('1.5', 'تعداد', true), /عدد صحیح/);
 });
 
+test('waste module UI uses the shared shell, explicit grants and guarded online writes', async () => {
+  const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
+  new Script(ui, { filename: 'modules/module-ui.js' });
+  assert.ok(ui.includes("call('getModuleRegistry',token)"));
+  assert.ok(ui.includes("call('getModuleAppData',token,id)"));
+  assert.ok(ui.includes("m.enabled&&m.available"));
+  assert.ok(ui.includes("if(!online())"));
+  assert.ok(ui.includes("call('saveModuleRecord',token,active,r)"));
+  assert.ok(ui.includes("call('listModuleRecords',token,active"));
+  assert.ok(ui.includes("call('saveModuleBaseData',token,active"));
+  assert.ok(ui.includes("call('restoreModuleRecord',token,active,id)"));
+  assert.ok(ui.includes("document.querySelector('.nav')"));
+  assert.ok(ui.includes("document.querySelector('.topbar-meta')"));
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('<script src="./modules/module-ui.js"></script>'));
+  assert.ok(html.includes('ModuleUI.afterLogin()'));
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(worker.includes("'./modules/module-ui.js'"));
+});
+
 test('waste forms use the existing shared operator and product lists', () => {
   assert.equal(waste.fields.find(field => field.id === 'personCode').masterKey, 'operators');
   assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'parts', 'causes']);
