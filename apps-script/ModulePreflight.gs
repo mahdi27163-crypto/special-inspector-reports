@@ -36,6 +36,25 @@ function moduleMigrationPreflight() {
   addCheck('legacy-base-headers', baseHeadersMatch,
     baseHeadersMatch ? 'هشت ستون فعلی اطلاعات پایه دقیقاً حفظ شده‌اند.' : 'سرستون‌های هشت‌گانه اطلاعات پایه با الگوی فعلی یکسان نیستند؛ مهاجرت متوقف بماند.');
 
+  const extensionExpected = ['شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'];
+  let extensionHeaders = [];
+  if (base && base.getLastColumn() >= 9) {
+    extensionHeaders = base.getRange(1, 9, 1, 6).getDisplayValues()[0].map(String);
+  }
+  const extensionBlank = extensionHeaders.every(value => !value.trim());
+  const extensionMatches = JSON.stringify(extensionHeaders) === JSON.stringify(extensionExpected);
+  let extensionDataPresent = false;
+  if (base && base.getLastRow() >= 2 && extensionBlank) {
+    const values = base.getRange(2, 9, base.getLastRow() - 1, 6).getValues();
+    extensionDataPresent = values.some(row => row.some(value => value !== '' && value !== null));
+  }
+  addCheck('base-extension-columns', extensionBlank ? !extensionDataPresent : extensionMatches,
+    extensionBlank && !extensionDataPresent
+      ? 'ستون‌های افزوده هنوز استفاده نشده‌اند و برای طرح جدید خالی هستند.'
+      : extensionMatches
+        ? 'سرستون‌های افزوده اطلاعات پایه با طرح ماژول سازگار هستند.'
+        : 'ستون‌های I تا N دارای داده یا سرستون متفاوت هستند؛ هیچ مهاجرتی بدون بررسی دستی مجاز نیست.');
+
   const users = sheetByName(CFG.USERS);
   let userHeaders = [];
   if (users && users.getLastRow() >= 1 && users.getLastColumn() >= 8) {
