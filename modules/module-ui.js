@@ -117,6 +117,6 @@ async function savePermissions(){
 }
 function closePermissions(){const modal=document.getElementById('modulePermissionDialog');if(modal)modal.remove();permissionUser='';permissionRows=[];}
 
-async function afterLogin(){ensure();if(active!=='special-inspector'){document.querySelectorAll('.main > .page').forEach(p=>p.classList.remove('active'));return;}await refresh();}
+async function afterLogin(){ensure();if(active!=='special-inspector'){document.querySelectorAll('.main > .page').forEach(p=>p.classList.remove('active'));if(online()){try{await reload();const page=root.querySelector('.module-page.active')?.id.replace('mw-page-','');if(page==='history')await loadRecords(false);else if(page==='reports')await loadRecords(true);else if(page==='dashboard')renderDashboard();else if(page==='archive')renderArchive();}catch(e){console.warn('Waste module refresh:',e);}}return;}await refresh();}
 window.ModuleUI={afterLogin,refresh,switchTo,go,save,clearForm,loadRecords,edit,archive,loadBase,saveBase,restore,attachUserPermissionButtons,openPermissions,savePermissions,closePermissions};
 })();
