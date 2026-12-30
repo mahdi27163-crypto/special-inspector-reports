@@ -1767,8 +1767,15 @@ function listModuleRecords(token, moduleId, filters) {
   if (!allRecords && !grants.includes('history') && !grants.includes('reports')) {
     throw new Error('برای مشاهده سوابق مجوز ندارید.');
   }
-  const sh = SpreadsheetApp.getActive().getSheetByName(module.reportSheet);
-  const records = sh ? wasteReadRows_(sh, module, false) : [];
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss && ss.getSheetByName(module.reportSheet);
+  const archive = ss && ss.getSheetByName(module.archiveSheet);
+  if (!sh || !archive) {
+    throw new Error('فضای ذخیره‌سازی این ماژول کامل راه‌اندازی نشده است؛ ابتدا راه‌اندازی صریح مدیر را اجرا کنید.');
+  }
+  validateWasteSheet_(sh, module);
+  validateWasteSheet_(archive, module);
+  const records = wasteReadRows_(sh, module, false);
   const scoped = allRecords ? records : records.filter(record => record.owner === String(user.username));
   const keys = ['date', 'shift', 'personCode', 'station', 'machine', 'part', 'product'];
   return scoped.filter(record => keys.every(key => {
