@@ -295,6 +295,10 @@ test('waste module UI uses the shared shell, explicit grants and guarded online 
   assert.ok(ui.includes("call('listModuleRecords',token,active"));
   assert.ok(ui.includes("call('saveModuleBaseData',token,active"));
   assert.ok(ui.includes("call('restoreModuleRecord',token,active,id)"));
+  assert.ok(ui.includes("call('getUserModulePermissions',token,permissionUser)"));
+  assert.ok(ui.includes("call('setUserModulePermissions',token,permissionUser,moduleId,selected)"));
+  assert.ok(ui.includes('attachUserPermissionButtons'));
+  assert.ok(ui.includes('مستقل') || ui.includes('جایگزین مجوزهای قبلی'));
   assert.ok(ui.includes("document.querySelector('.nav')"));
   assert.ok(ui.includes("document.querySelector('.topbar-meta')"));
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
