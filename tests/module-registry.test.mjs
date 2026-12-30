@@ -300,6 +300,14 @@ test('waste numeric validators accept Persian digits and decimal gram weights bu
   assert.throws(() => sandbox.__wasteValidators.integer('1.5', 'تعداد', true), /عدد صحیح/);
 });
 
+test('waste form normalizes Jalali dates and reuses an idempotency key after uncertain online creates', async () => {
+  const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("padStart(2,'0')"));
+  assert.ok(ui.includes("pendingMutationId=pendingMutationId||"));
+  assert.ok(ui.includes('r.clientMutationId=pendingMutationId'));
+  assert.ok(ui.includes("pendingMutationId=''"));
+});
+
 test('waste module UI uses the shared shell, explicit grants and guarded online writes', async () => {
   const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
   new Script(ui, { filename: 'modules/module-ui.js' });
