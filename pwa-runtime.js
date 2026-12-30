@@ -1,8 +1,8 @@
 /* Special Inspector Reports PWA runtime. Local data stays on this device. */
 (()=>{
 'use strict';
-const DB_NAME='special-inspector-reports',DB_VERSION=1;
-const STORES={meta:'meta',credentials:'credentials',queue:'queue'};
+const DB_NAME='special-inspector-reports',DB_VERSION=2;
+const STORES={meta:'meta',credentials:'credentials',queue:'queue',moduleSnapshots:'moduleSnapshots',moduleQueue:'moduleQueue'};
 let dbPromise=null,sessionToken='',installPrompt=null,activeSnapshotUser='';
 const API_URL=(window.APP_CONFIG&&window.APP_CONFIG.GAS_API_URL)||'';
 
@@ -107,6 +107,17 @@ async function remoteCall(fn,...args){
 async function cacheSnapshot(snapshot){if(snapshot&&snapshot.user)await put(STORES.meta,snapshot,'snapshot');}
 async function getSnapshot(){return get(STORES.meta,'snapshot');}
 async function getQueue(){return (await all(STORES.queue)).sort((a,b)=>a.createdAt-b.createdAt);}
+function moduleSnapshotKey(username,moduleId){return String(username||'')+'::'+String(moduleId||'');}
+async function cacheModuleSnapshot(snapshot){
+ if(!snapshot||!snapshot.user||!snapshot.module||!snapshot.module.id)throw new Error('ساختار حافظه ماژول معتبر نیست.');
+ await put(STORES.moduleSnapshots,snapshot,moduleSnapshotKey(snapshot.user.username,snapshot.module.id));
+ return snapshot;
+}
+async function getModuleSnapshot(username,moduleId){return get(STORES.moduleSnapshots,moduleSnapshotKey(username,moduleId));}
+async function cacheModuleRegistry(registry){await put(STORES.meta,registry||[],'moduleRegistry');return registry||[];}
+async function getModuleRegistry(){return (await get(STORES.meta,'moduleRegistry'))||[];}
+async function getModuleQueue(){return (await all(STORES.moduleQueue)).sort((a,b)=>a.createdAt-b.createdAt);}
+
 function jalaliToISO(value){const m=String(value||'').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)return '';const jy=+m[1],jm=+m[2],jd=+m[3],fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),p={};fmt.formatToParts(d).forEach(x=>{if(['year','month','day'].includes(x.type))p[x.type]=+x.value;});if(p.year===jy&&p.month===jm&&p.day===jd)return d.toISOString().slice(0,10);}return '';}
 function recalc(s){const r=s.reports||[];s.stats={count:r.length,inspected:r.reduce((a,x)=>a+(Number(x.inspectedCount)||0),0),defects:r.reduce((a,x)=>a+(Number(x.total)||0),0)};return s;}
 async function applyQueued(s){if(!s)return s;const q=(await getQueue()).filter(x=>x.username===String(s.user.username));for(const item of q){if(item.action==='saveReport'){const d=item.payload,old=(s.reports||[]).find(x=>String(x.id)===String(d.id));const base=s.base||{},ins=(base.inspectors||[]).find(x=>String(x.code)===String(d.inspectorCode||s.user.inspectorCode));const defects={...(old?.defects||{}),...(d.defects||{})};const total=Object.values(defects).reduce((a,v)=>a+(Number(v)||0),0),inspected=Number(d.inspectedCount)||0;const row={...(old||{}),id:d.id,owner:old?.owner||s.user.username,inspectorCode:old?.inspectorCode||s.user.inspectorCode||d.inspectorCode,inspectorName:old?.inspectorName||ins?.title||'',date:d.date,dateISO:jalaliToISO(d.date),shift:d.shift,line:d.line,customer:d.customer,product:d.product,operators:d.operators||{},inspectedCount:inspected,defects,total,percentage:inspected?total/inspected*100:0,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),_pending:true};s.reports=s.reports||[];const at=s.reports.findIndex(x=>String(x.id)===String(d.id));if(at>=0)s.reports[at]=row;else s.reports.unshift(row);}else if(item.action==='deleteReport'){const at=(s.reports||[]).findIndex(x=>String(x.id)===String(item.payload.id));if(at>=0){const [r]=s.reports.splice(at,1);if(s.user.role==='admin'){s.archived=s.archived||[];s.archived.unshift({...r,deletedAt:new Date().toISOString(),_pending:true});}}}}return recalc(s);}
@@ -136,5 +147,5 @@ window.addEventListener('appinstalled',()=>{installPrompt=null;const b=document.
 window.addEventListener('online',()=>{updateStatus();if(sessionToken)syncPending(sessionToken).then(()=>window.refresh&&window.refresh()).catch(e=>console.warn('Sync pending failed',e));});
 window.addEventListener('offline',updateStatus);
 window.addEventListener('load',()=>{updateStatus();showInstallButton();});
-window.PWA={call,remoteCall,setToken,setActiveUser,cacheSnapshot,getSnapshot,rememberOfflineAccess,offlineLogin,syncPending,updateStatus,loginUsers,install};
+window.PWA={call,remoteCall,setToken,setActiveUser,cacheSnapshot,getSnapshot,cacheModuleSnapshot,getModuleSnapshot,cacheModuleRegistry,getModuleRegistry,getModuleQueue,rememberOfflineAccess,offlineLogin,syncPending,updateStatus,loginUsers,install};
 })();
