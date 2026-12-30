@@ -107,6 +107,11 @@ test('offline snapshots and pending reports remain isolated between two users', 
   await pwa.rememberOfflineAccess('sajjad', 'password-a', sajjad);
   await pwa.rememberOfflineAccess('yousef', 'password-b', yousef);
 
+  await assert.rejects(
+    pwa.offlineLogin('sajjad', 'incorrect-password'),
+    /نام کاربری یا رمز عبور صحیح نیست/
+  );
+
   const sajjadLogin = await pwa.offlineLogin('sajjad', 'password-a');
   assert.equal(sajjadLogin.snapshot.user.username, 'sajjad');
   let sajjadData = await pwa.call('getAppDataV2_20261207');
