@@ -738,7 +738,6 @@ function saveModuleRecord(token, moduleId, record) {
     set('قطعه / شبکه', part);
     set('محصول', product);
     set('تعداد ضایعات', quantity);
-    set('جمع وزن (گرم)', totalWeight);
     set('توضیحات', String(record.notes || '').trim().slice(0, 2000));
     set('زمان ثبت', old ? old.values[schema.index['زمان ثبت']] : now);
     set('آخرین ویرایش', now);
