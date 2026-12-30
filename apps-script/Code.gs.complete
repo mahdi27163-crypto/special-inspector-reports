@@ -1734,6 +1734,22 @@ function wasteSheetHeaders_(sh) {
     .map(value => String(value || '').trim());
 }
 
+function wasteBuildHeaders_(causes) {
+  const fixed = WASTE_FIXED_HEADERS_.slice();
+  const seen = new Set(fixed.map(name => String(name).trim().toLocaleLowerCase()));
+  const dynamic = [];
+  if (!Array.isArray(causes)) throw new Error('فهرست علت‌های ضایعات معتبر نیست.');
+  causes.forEach(raw => {
+    const name = String(raw === null || raw === undefined ? '' : raw).trim();
+    if (!name) throw new Error('نام علت ضایعات نمی‌تواند خالی باشد.');
+    const key = name.toLocaleLowerCase();
+    if (seen.has(key)) throw new Error('نام علت ضایعات تکراری است یا با یکی از ستون‌های ثابت تداخل دارد: «' + name + '».');
+    seen.add(key);
+    dynamic.push(name);
+  });
+  return fixed.concat(dynamic);
+}
+
 function validateWasteSheet_(sh, module) {
   if (!sh) throw new Error('ساختار ذخیره‌سازی ماژول ایجاد نشده است؛ ابتدا راه‌اندازی صریح مدیر را اجرا کنید.');
   const headers = wasteSheetHeaders_(sh);
@@ -1741,11 +1757,25 @@ function validateWasteSheet_(sh, module) {
     throw new Error('سرستون‌های ثابت شیت «' + sh.getName() + '» معتبر نیست؛ هیچ داده‌ای تغییر نکرد.');
   }
   const dynamic = headers.slice(WASTE_FIXED_HEADERS_.length);
-  if (dynamic.some(name => !name)) throw new Error('در ستون‌های پویای علت ضایعات سرستون خالی وجود دارد.');
-  if (new Set(dynamic.map(name => name.toLocaleLowerCase())).size !== dynamic.length) {
-    throw new Error('در ستون‌های پویای علت ضایعات سرستون تکراری وجود دارد.');
-  }
+  const seen = new Set(WASTE_FIXED_HEADERS_.map(name => name.toLocaleLowerCase()));
+  dynamic.forEach(name => {
+    const key = String(name || '').trim().toLocaleLowerCase();
+    if (!key) throw new Error('در ستون‌های پویای علت ضایعات سرستون خالی وجود دارد.');
+    if (seen.has(key)) throw new Error('سرستون «' + name + '» تکراری است یا با ستون ثابت تداخل دارد.');
+    seen.add(key);
+  });
   return { headers, dynamic, index: Object.fromEntries(headers.map((name, index) => [name, index])) };
+}
+
+function validateWasteSheetPair_(report, archive, module) {
+  const reportSchema = validateWasteSheet_(report, module);
+  const archiveSchema = validateWasteSheet_(archive, module);
+  const reportKeys = reportSchema.headers.map(name => String(name).trim().toLocaleLowerCase()).sort();
+  const archiveKeys = archiveSchema.headers.map(name => String(name).trim().toLocaleLowerCase()).sort();
+  if (JSON.stringify(reportKeys) !== JSON.stringify(archiveKeys)) {
+    throw new Error('ستون‌های شیت گزارش و بایگانی هم‌خوان نیستند؛ برای جلوگیری از جابه‌جایی یا حذف داده، عملیات متوقف شد.');
+  }
+  return { reportSchema, archiveSchema };
 }
 
 function initializeModuleStorage(token, moduleId) {
@@ -1763,12 +1793,11 @@ function initializeModuleStorage(token, moduleId) {
     let archive = ss.getSheetByName(module.archiveSheet);
     if (!!report !== !!archive) throw new Error('فقط یکی از دو شیت گزارش و بایگانی وجود دارد؛ برای جلوگیری از ساختار ناقص، راه‌اندازی متوقف شد.');
     if (report) {
-      validateWasteSheet_(report, module);
-      validateWasteSheet_(archive, module);
+      validateWasteSheetPair_(report, archive, module);
       return { initialized: true, alreadyInitialized: true, moduleId: module.id };
     }
     const base = readModuleBaseData_();
-    const headers = WASTE_FIXED_HEADERS_.concat(base.causes || []);
+    const headers = wasteBuildHeaders_(base.causes || []);
     report = ss.insertSheet(module.reportSheet);
     try {
       archive = ss.insertSheet(module.archiveSheet);
@@ -1797,30 +1826,30 @@ function wasteSyncCauseColumns_(module, base) {
   const archive = ss.getSheetByName(module.archiveSheet);
   const reportSchema = validateWasteSheet_(report, module);
   const archiveSchema = validateWasteSheet_(archive, module);
-  const desired = (base.causes || []).map(value => String(value || '').trim()).filter(Boolean);
-  const additions = desired.filter(name =>
-    !reportSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
-  );
-  // Keep the archive schema synchronized even when the report already has
-  // every active cause: historical archive sheets may be missing a column.
-  const archiveMissing = reportSchema.dynamic.concat(additions).filter((name, index, all) =>
-    all.findIndex(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()) === index &&
-    !archiveSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
-  );
-  if (reportSchema.dynamic.some(name => desired.some(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()) === false)) {
-    // Removed causes remain as historical columns and are intentionally preserved.
-  }
-  if (additions.length) {
-    report.getRange(1, reportSchema.headers.length + 1, 1, additions.length).setValues([additions]);
+  // Validate every requested cause against the fixed schema before changing either sheet.
+  const desiredHeaders = wasteBuildHeaders_(base.causes || []);
+  const desired = desiredHeaders.slice(WASTE_FIXED_HEADERS_.length);
+  const uniqueMissing = (candidates, current) => {
+    const seen = new Set(current.map(name => String(name).trim().toLocaleLowerCase()));
+    return candidates.filter(name => {
+      const key = String(name).trim().toLocaleLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+  // Reconcile the union of current and historical cause columns in both sheets.
+  // Existing columns and their data are never reordered or deleted.
+  const reportMissing = uniqueMissing(archiveSchema.dynamic.concat(desired), reportSchema.dynamic);
+  const archiveMissing = uniqueMissing(reportSchema.dynamic.concat(desired), archiveSchema.dynamic);
+  if (reportMissing.length) {
+    report.getRange(1, reportSchema.headers.length + 1, 1, reportMissing.length).setValues([reportMissing]);
   }
   if (archiveMissing.length) {
     archive.getRange(1, archiveSchema.headers.length + 1, 1, archiveMissing.length).setValues([archiveMissing]);
   }
-  return {
-    report, archive,
-    reportSchema: validateWasteSheet_(report, module),
-    archiveSchema: validateWasteSheet_(archive, module)
-  };
+  const reconciled = validateWasteSheetPair_(report, archive, module);
+  return { report, archive, reportSchema: reconciled.reportSchema, archiveSchema: reconciled.archiveSchema };
 }
 
 function wasteSerializeRow_(schema, row) {
@@ -1893,6 +1922,7 @@ function getModuleAppData(token, moduleId) {
   if (!reportSheet || !archiveSheet) {
     throw new Error('فضای ذخیره‌سازی این ماژول کامل راه‌اندازی نشده است؛ ابتدا راه‌اندازی صریح مدیر را اجرا کنید.');
   }
+  validateWasteSheetPair_(reportSheet, archiveSheet, module);
   const reports = wasteReadRows_(reportSheet, module, false);
   const archived = grants.includes('archive') && normalizeRole_(user.role) === 'admin'
     ? wasteReadRows_(archiveSheet, module, true) : [];
@@ -1931,8 +1961,7 @@ function listModuleRecords(token, moduleId, filters) {
   if (!sh || !archive) {
     throw new Error('فضای ذخیره‌سازی این ماژول کامل راه‌اندازی نشده است؛ ابتدا راه‌اندازی صریح مدیر را اجرا کنید.');
   }
-  validateWasteSheet_(sh, module);
-  validateWasteSheet_(archive, module);
+  validateWasteSheetPair_(sh, archive, module);
   const records = wasteReadRows_(sh, module, false);
   const scoped = allRecords ? records : records.filter(record => record.owner === String(user.username));
   const keys = ['date', 'shift', 'personCode', 'station', 'machine', 'part', 'product'];
@@ -2118,8 +2147,9 @@ function deleteModuleRecord(token, moduleId, recordId) {
     const ss = SpreadsheetApp.getActive();
     const report = ss.getSheetByName(module.reportSheet);
     const archive = ss.getSheetByName(module.archiveSheet);
-    const schema = validateWasteSheet_(report, module);
-    const archiveSchema = validateWasteSheet_(archive, module);
+    const pair = validateWasteSheetPair_(report, archive, module);
+    const schema = pair.reportSchema;
+    const archiveSchema = pair.archiveSchema;
     const found = wasteFindRow_(report, schema, recordId);
     if (!found) {
       const alreadyArchived = wasteFindRow_(archive, archiveSchema, recordId);
@@ -2166,8 +2196,9 @@ function restoreModuleRecord(token, moduleId, recordId) {
     const ss = SpreadsheetApp.getActive();
     const report = ss.getSheetByName(module.reportSheet);
     const archive = ss.getSheetByName(module.archiveSheet);
-    const reportSchema = validateWasteSheet_(report, module);
-    const archiveSchema = validateWasteSheet_(archive, module);
+    const pair = validateWasteSheetPair_(report, archive, module);
+    const reportSchema = pair.reportSchema;
+    const archiveSchema = pair.archiveSchema;
     const found = wasteFindRow_(archive, archiveSchema, recordId);
     if (!found) throw new Error('گزارش بایگانی‌شده پیدا نشد.');
     if (wasteFindRow_(report, reportSchema, recordId)) throw new Error('شناسه گزارش هم‌اکنون در سوابق فعال وجود دارد.');
@@ -2246,6 +2277,20 @@ function moduleMigrationPreflight() {
       : extensionMatches
         ? 'سرستون‌های افزوده اطلاعات پایه با طرح ماژول سازگار هستند.'
         : 'ستون‌های I تا N دارای داده یا سرستون متفاوت هستند؛ هیچ مهاجرتی بدون بررسی دستی مجاز نیست.');
+
+  let wasteHeaderAudit = { ok: false, headers: [], errors: [] };
+  try {
+    const sharedWasteBase = readModuleBaseData_();
+    wasteHeaderAudit.headers = wasteBuildHeaders_(sharedWasteBase.causes || []);
+    wasteHeaderAudit.ok = true;
+  } catch (error) {
+    wasteHeaderAudit.errors.push(String(error && error.message || error));
+  }
+  addCheck('waste-cause-header-safety', wasteHeaderAudit.ok,
+    wasteHeaderAudit.ok
+      ? 'علت‌های ضایعات با ستون‌های ثابت تداخل یا تکرار ندارند.'
+      : 'ساختار علت‌های ضایعات برای ایجاد شیت امن نیست: ' + wasteHeaderAudit.errors.join(' | '));
+
 
   const users = sheetByName(CFG.USERS);
   let userHeaders = [];
