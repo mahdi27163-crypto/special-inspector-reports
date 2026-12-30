@@ -3,15 +3,25 @@
  * This file is additive: legacy endpoints remain unchanged.
  * The permission sheet is created only by the explicit admin migration action.
  */
-const MODULE_PERMISSION_SHEET_ = 'مجوزهای ماژول';
-const MODULE_PERMISSION_HEADERS_ = [
-  'نام کاربری', 'شناسه ماژول', 'مجوزها (JSON)', 'فعال',
-  'به‌روزرسانی‌کننده', 'زمان به‌روزرسانی'
-];
-const MODULE_CAPABILITIES_ = [
-  'entry', 'history', 'reports', 'dashboard',
-  'base-data', 'archive', 'edit-own', 'edit-any'
-];
+// Single namespaced configuration object prevents global lexical-name collisions
+// across Apps Script files, which share one project-wide global scope.
+const MODULE_CONFIG_ = Object.freeze({
+  PERMISSION_SHEET: 'مجوزهای ماژول',
+  PERMISSION_HEADERS: Object.freeze([
+    'نام کاربری', 'شناسه ماژول', 'مجوزها (JSON)', 'فعال',
+    'به‌روزرسانی‌کننده', 'زمان به‌روزرسانی'
+  ]),
+  CAPABILITIES: Object.freeze([
+    'entry', 'history', 'reports', 'dashboard',
+    'base-data', 'archive', 'edit-own', 'edit-any'
+  ]),
+  BASE_EXTENSION_START: 9,
+  BASE_EXTENSION_HEADERS: Object.freeze([
+    'شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'
+  ]),
+  BASE_GROUPS: Object.freeze(['stations', 'parts', 'causes']),
+  BASE_SHARED_SCOPE: 'shared'
+});
 
 function moduleRegistry_() {
   return [
@@ -60,19 +70,19 @@ function moduleRegistry_() {
 function modulePermissionSheet_(createIfMissing) {
   const ss = SpreadsheetApp.getActive();
   if (!ss) throw new Error('فایل Google Sheets متصل به پروژه پیدا نشد.');
-  let sh = ss.getSheetByName(MODULE_PERMISSION_SHEET_);
+  let sh = ss.getSheetByName(MODULE_CONFIG_.PERMISSION_SHEET);
   if (!sh && createIfMissing === true) {
-    sh = ss.insertSheet(MODULE_PERMISSION_SHEET_);
-    sh.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length)
-      .setValues([MODULE_PERMISSION_HEADERS_]);
+    sh = ss.insertSheet(MODULE_CONFIG_.PERMISSION_SHEET);
+    sh.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
+      .setValues([MODULE_CONFIG_.PERMISSION_HEADERS]);
     sh.setRightToLeft(true);
     sh.setFrozenRows(1);
-    sh.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length)
+    sh.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
       .setFontWeight('bold').setWrap(true);
   }
   if (sh && sh.getLastRow() >= 1) {
-    const headers = sh.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length).getDisplayValues()[0];
-    if (JSON.stringify(headers) !== JSON.stringify(MODULE_PERMISSION_HEADERS_)) {
+    const headers = sh.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length).getDisplayValues()[0];
+    if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.PERMISSION_HEADERS)) {
       throw new Error('سرستون‌های شیت مجوزهای ماژول معتبر نیست؛ هیچ دسترسی تغییر داده نشد.');
     }
   }
@@ -88,7 +98,7 @@ function moduleParseCapabilities_(value) {
   }
   if (!Array.isArray(parsed)) throw new Error('فهرست مجوزهای ماژول باید آرایه باشد.');
   const clean = [...new Set(parsed.map(x => String(x || '').trim()).filter(Boolean))];
-  const invalid = clean.filter(x => MODULE_CAPABILITIES_.indexOf(x) < 0);
+  const invalid = clean.filter(x => MODULE_CONFIG_.CAPABILITIES.indexOf(x) < 0);
   if (invalid.length) throw new Error('مجوز ناشناخته است: ' + invalid.join('، '));
   return clean;
 }
@@ -148,20 +158,34 @@ function migrateLegacyModulePermissions(token) {
     const users = ss.getSheetByName(CFG.USERS);
     if (!users) throw new Error('شیت کاربران پیدا نشد؛ مهاجرت انجام نشد.');
 
-    let permissionSheet = ss.getSheetByName(MODULE_PERMISSION_SHEET_);
+    // Validate all usernames before creating or changing the permission sheet.
+    // Usernames are case-folded here to prevent ambiguous login identities.
+    const values = users.getDataRange().getValues();
+    const seenUsernames = new Set();
+    for (let i = 1; i < values.length; i++) {
+      const username = String(values[i][0] || '').trim();
+      if (!username) continue;
+      const key = username.toLocaleLowerCase();
+      if (seenUsernames.has(key)) {
+        throw new Error('نام کاربری تکراری یا غیرقابل‌تمایز وجود دارد؛ ابتدا شیت کاربران را اصلاح کنید. مهاجرت هیچ تغییری انجام نداد.');
+      }
+      seenUsernames.add(key);
+    }
+
+    let permissionSheet = ss.getSheetByName(MODULE_CONFIG_.PERMISSION_SHEET);
     if (permissionSheet) {
       const lastRow = permissionSheet.getLastRow();
       if (lastRow > 1) throw new Error('شیت مجوزهای ماژول از قبل دارای داده است؛ مهاجرت خودکار برای جلوگیری از بازنویسی متوقف شد.');
       if (lastRow === 0) {
-        permissionSheet.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length)
-          .setValues([MODULE_PERMISSION_HEADERS_]);
+        permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
+          .setValues([MODULE_CONFIG_.PERMISSION_HEADERS]);
         permissionSheet.setRightToLeft(true);
         permissionSheet.setFrozenRows(1);
-        permissionSheet.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length)
+        permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
           .setFontWeight('bold').setWrap(true);
       } else {
-        const headers = permissionSheet.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length).getDisplayValues()[0];
-        if (JSON.stringify(headers) !== JSON.stringify(MODULE_PERMISSION_HEADERS_)) {
+        const headers = permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length).getDisplayValues()[0];
+        if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.PERMISSION_HEADERS)) {
           throw new Error('سرستون‌های شیت مجوزهای ماژول متفاوت است؛ مهاجرت متوقف شد.');
         }
       }
@@ -169,7 +193,6 @@ function migrateLegacyModulePermissions(token) {
       permissionSheet = modulePermissionSheet_(true);
     }
 
-    const values = users.getDataRange().getValues();
     const rows = [];
     for (let i = 1; i < values.length; i++) {
       const row = values[i];
@@ -188,7 +211,7 @@ function migrateLegacyModulePermissions(token) {
       ]);
     }
     if (rows.length) {
-      permissionSheet.getRange(permissionSheet.getLastRow() + 1, 1, rows.length, MODULE_PERMISSION_HEADERS_.length)
+      permissionSheet.getRange(permissionSheet.getLastRow() + 1, 1, rows.length, MODULE_CONFIG_.PERMISSION_HEADERS.length)
         .setValues(rows);
     }
     return {
@@ -249,8 +272,8 @@ function setUserModulePermissions(token, username, moduleId, capabilities) {
     }
     if (matches.length > 1) throw new Error('ردیف مجوز تکراری است؛ ابتدا داده‌ها را بررسی کنید.');
     const values = [[username, moduleId, JSON.stringify(grants), true, String(user.username), new Date()]];
-    if (matches.length === 1) sh.getRange(matches[0], 1, 1, MODULE_PERMISSION_HEADERS_.length).setValues(values);
-    else sh.getRange(sh.getLastRow() + 1, 1, 1, MODULE_PERMISSION_HEADERS_.length).setValues(values);
+    if (matches.length === 1) sh.getRange(matches[0], 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length).setValues(values);
+    else sh.getRange(sh.getLastRow() + 1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length).setValues(values);
     return { saved: true, username, moduleId, capabilities: grants };
   } finally {
     lock.releaseLock();
@@ -258,21 +281,15 @@ function setUserModulePermissions(token, username, moduleId, capabilities) {
 }
 
 
-const MODULE_BASE_EXTENSION_START_ = 9;
-const MODULE_BASE_EXTENSION_HEADERS_ = [
-  'شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'
-];
 // Only waste-specific lists are stored after the eight immutable legacy columns.
 // Shifts, inspectors, operators, defects, customers and products always come from readBase_().
-const MODULE_BASE_GROUPS_ = ['stations', 'parts', 'causes'];
-const MODULE_BASE_SHARED_SCOPE_ = 'shared';
 
 function moduleValidateBaseData_(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('ساختار اطلاعات تکمیلی ضایعات معتبر نیست.');
   }
   const output = {};
-  MODULE_BASE_GROUPS_.forEach(group => {
+  MODULE_CONFIG_.BASE_GROUPS.forEach(group => {
     if (!Array.isArray(input[group])) throw new Error('فهرست ' + group + ' باید آرایه باشد.');
     const values = input[group].map(item => String(item === null || item === undefined ? '' : item).trim())
       .filter(Boolean);
@@ -297,15 +314,15 @@ function readModuleBaseData_() {
     products: base.products || [],
     stations: [], parts: [], causes: []
   };
-  if (sh.getLastColumn() < MODULE_BASE_EXTENSION_START_ || sh.getLastRow() < 1) return result;
-  const headers = sh.getRange(1, MODULE_BASE_EXTENSION_START_, 1, MODULE_BASE_EXTENSION_HEADERS_.length)
+  if (sh.getLastColumn() < MODULE_CONFIG_.BASE_EXTENSION_START || sh.getLastRow() < 1) return result;
+  const headers = sh.getRange(1, MODULE_CONFIG_.BASE_EXTENSION_START, 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length)
     .getDisplayValues()[0].map(String);
   if (headers.every(value => !value.trim())) return result;
-  if (JSON.stringify(headers) !== JSON.stringify(MODULE_BASE_EXTENSION_HEADERS_)) {
+  if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.BASE_EXTENSION_HEADERS)) {
     throw new Error('ساختار ستون‌های افزوده اطلاعات پایه معتبر نیست؛ خواندن متوقف شد.');
   }
   if (sh.getLastRow() < 2) return result;
-  const rows = sh.getRange(2, MODULE_BASE_EXTENSION_START_, sh.getLastRow() - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues();
+  const rows = sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, sh.getLastRow() - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues();
   const seen = { stations: new Set(), parts: new Set(), causes: new Set() };
   rows.forEach(row => {
     const scope = String(row[0] || '').trim();
@@ -313,11 +330,11 @@ function readModuleBaseData_() {
       if (row.some(value => value !== '' && value !== null)) throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ خواندن متوقف شد.');
       return;
     }
-    if (scope !== MODULE_BASE_SHARED_SCOPE_) {
+    if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE) {
       throw new Error('ردیف اطلاعات تکمیلی با دامنه ناشناخته وجود دارد؛ برای جلوگیری از تداخل، خواندن متوقف شد.');
     }
     const group = String(row[1] || '').trim();
-    if (MODULE_BASE_GROUPS_.indexOf(group) < 0) throw new Error('گروه اطلاعات پایه ناشناخته است: ' + group);
+    if (MODULE_CONFIG_.BASE_GROUPS.indexOf(group) < 0) throw new Error('گروه اطلاعات پایه ناشناخته است: ' + group);
     const active = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
     if (!active) return;
     const value = String(row[3] || '').trim();
@@ -327,7 +344,7 @@ function readModuleBaseData_() {
     seen[group].add(key);
     result[group].push({ value, sortOrder: Number(row[4]) || 0 });
   });
-  MODULE_BASE_GROUPS_.forEach(group => {
+  MODULE_CONFIG_.BASE_GROUPS.forEach(group => {
     result[group].sort((a, b) => a.sortOrder - b.sortOrder);
     result[group] = result[group].map(item => item.value);
   });
@@ -362,25 +379,25 @@ function saveModuleBaseData(token, moduleId, input) {
   try {
     const sh = SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
     if (!sh) throw new Error('شیت اطلاعات پایه پیدا نشد.');
-    const headerRange = sh.getRange(1, MODULE_BASE_EXTENSION_START_, 1, MODULE_BASE_EXTENSION_HEADERS_.length);
+    const headerRange = sh.getRange(1, MODULE_CONFIG_.BASE_EXTENSION_START, 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length);
     const headers = headerRange.getDisplayValues()[0].map(String);
     if (headers.every(value => !value.trim())) {
       const preflightLastRow = sh.getLastRow();
       if (preflightLastRow >= 2) {
-        const extensionData = sh.getRange(2, MODULE_BASE_EXTENSION_START_, preflightLastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues();
+        const extensionData = sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, preflightLastRow - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues();
         if (extensionData.some(row => row.some(value => value !== '' && value !== null))) {
           throw new Error('در ستون‌های افزوده داده‌ای بدون سرستون وجود دارد؛ ذخیره متوقف شد.');
         }
       }
-      headerRange.setValues([MODULE_BASE_EXTENSION_HEADERS_]);
+      headerRange.setValues([MODULE_CONFIG_.BASE_EXTENSION_HEADERS]);
       headerRange.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold')
         .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
-    } else if (JSON.stringify(headers) !== JSON.stringify(MODULE_BASE_EXTENSION_HEADERS_)) {
+    } else if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.BASE_EXTENSION_HEADERS)) {
       throw new Error('ستون‌های افزوده اطلاعات پایه با الگوی ماژول سازگار نیستند؛ هیچ داده‌ای تغییر نکرد.');
     }
     const lastRow = sh.getLastRow();
     const existing = lastRow >= 2
-      ? sh.getRange(2, MODULE_BASE_EXTENSION_START_, lastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues()
+      ? sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, lastRow - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues()
       : [];
     const preserved = [];
     existing.forEach(row => {
@@ -391,25 +408,25 @@ function saveModuleBaseData(token, moduleId, input) {
         }
         return;
       }
-      if (scope !== MODULE_BASE_SHARED_SCOPE_) {
+      if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE) {
         throw new Error('داده‌ای با دامنه ناشناخته در ستون‌های افزوده وجود دارد؛ ذخیره متوقف شد.');
       }
       const group = String(row[1] || '').trim();
-      if (MODULE_BASE_GROUPS_.indexOf(group) < 0) {
+      if (MODULE_CONFIG_.BASE_GROUPS.indexOf(group) < 0) {
         throw new Error('گروه اطلاعات تکمیلی ناشناخته است؛ ذخیره متوقف شد.');
       }
     });
     const next = [];
-    MODULE_BASE_GROUPS_.forEach(group => {
+    MODULE_CONFIG_.BASE_GROUPS.forEach(group => {
       clean[group].forEach((value, index) => {
-        next.push([MODULE_BASE_SHARED_SCOPE_, group, '', value, index + 1, true]);
+        next.push([MODULE_CONFIG_.BASE_SHARED_SCOPE, group, '', value, index + 1, true]);
       });
     });
     const clearCount = Math.max(0, lastRow - 1, existing.length);
-    if (clearCount) sh.getRange(2, MODULE_BASE_EXTENSION_START_, clearCount, MODULE_BASE_EXTENSION_HEADERS_.length).clearContent();
-    if (next.length) sh.getRange(2, MODULE_BASE_EXTENSION_START_, next.length, MODULE_BASE_EXTENSION_HEADERS_.length).setValues(next);
-    return { saved: true, scope: MODULE_BASE_SHARED_SCOPE_, sharedAcrossWasteModules: true,
-      counts: Object.fromEntries(MODULE_BASE_GROUPS_.map(group => [group, clean[group].length])) };
+    if (clearCount) sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, clearCount, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).clearContent();
+    if (next.length) sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, next.length, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).setValues(next);
+    return { saved: true, scope: MODULE_CONFIG_.BASE_SHARED_SCOPE, sharedAcrossWasteModules: true,
+      counts: Object.fromEntries(MODULE_CONFIG_.BASE_GROUPS.map(group => [group, clean[group].length])) };
   } finally {
     lock.releaseLock();
   }
