@@ -312,7 +312,12 @@ function migrateLegacyModulePermissions(token) {
         };
       }
       if (audit.state === 'empty') {
-        permissionSheet = modulePermissionSheet_(true);
+        permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
+          .setValues([MODULE_CONFIG_.PERMISSION_HEADERS]);
+        permissionSheet.setRightToLeft(true);
+        permissionSheet.setFrozenRows(1);
+        permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
+          .setFontWeight('bold').setWrap(true);
       }
     } else {
       permissionSheet = modulePermissionSheet_(true);
