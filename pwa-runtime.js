@@ -136,7 +136,7 @@ async function localModuleSave(moduleId,record){
   if(existing.owner!==username&&!grants.includes('edit-any'))throw new Error('اجازه ویرایش این گزارش را ندارید.');
   if(existing.owner===username&&!grants.includes('edit-own')&&!grants.includes('edit-any'))throw new Error('مجوز ویرایش گزارش‌های خود را ندارید.');
  }else if(!grants.includes('entry'))throw new Error('مجوز ثبت گزارش ندارید.');
- const localId=id||('local-'+uuid()),clientMutationId=record.clientMutationId||uuid();
+ const localId=id||('local-'+uuid()),clientMutationId=existing?._clientMutationId||record.clientMutationId||uuid();
  const serverId=id&&!id.startsWith('local-')?id:'';
  const payload={...record,id:serverId,clientMutationId};
  const row={...(existing||{}),...record,id:localId,owner:existing?.owner||username,createdAt:existing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),_pending:true,_clientMutationId:clientMutationId};
