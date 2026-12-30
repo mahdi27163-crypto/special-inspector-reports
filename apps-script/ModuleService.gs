@@ -137,21 +137,6 @@ function getModuleRegistry(token) {
   };
 }
 
-function getModuleAppData(token, moduleId) {
-  const user = session_(token);
-  moduleId = String(moduleId || '').trim();
-  const module = moduleRegistry_().find(x => x.id === moduleId);
-  if (!module) throw new Error('شناسه ماژول معتبر نیست.');
-  if (!module.enabled) throw new Error('این بخش هنوز آماده بهره‌برداری نیست.');
-  const permissionSheet = modulePermissionSheet_(false);
-  const grants = moduleCapabilitiesForUser_(user, moduleId, permissionSheet);
-  if (!grants.some(x => ['entry', 'history', 'reports', 'dashboard'].includes(x))) {
-    throw new Error('برای این بخش مجوز دسترسی ندارید.');
-  }
-  if (moduleId === 'special-inspector') return getAppDataForUser_(user);
-  throw new Error('سرویس داده این ماژول هنوز پیاده‌سازی نشده است.');
-}
-
 function migrateLegacyModulePermissions(token) {
   const user = session_(token);
   if (normalizeRole_(user.role) !== 'admin') throw new Error('فقط مدیر سیستم مجاز به اجرای مهاجرت مجوزهاست.');
