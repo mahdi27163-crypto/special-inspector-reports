@@ -297,6 +297,7 @@ test('waste module UI uses the shared shell, explicit grants and guarded online 
   assert.ok(ui.includes("call('restoreModuleRecord',token,active,id)"));
   assert.ok(ui.includes("call('getUserModulePermissions',token,permissionUser)"));
   assert.ok(ui.includes("call('setUserModulePermissions',token,permissionUser,moduleId,selected)"));
+  assert.ok(ui.includes("modules.filter(m=>m.enabled&&m.kind==='waste')"), 'waste permission editor must not modify legacy inspector grants');
   assert.ok(ui.includes('attachUserPermissionButtons'));
   assert.ok(ui.includes("saveButton.hidden=!isAdmin()"), 'only administrators should see shared waste base-data editing controls');
   assert.ok(ui.includes('مستقل') || ui.includes('جایگزین مجوزهای قبلی'));
