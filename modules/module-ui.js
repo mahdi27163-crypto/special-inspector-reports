@@ -50,8 +50,8 @@ async function save(){
  const digits=x=>String(x??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');
  if(!r.date||!r.shift||!r.personCode||!r.station||!r.product||r.quantity===''){alertBox('mw-form-alert','فیلدهای ستاره‌دار را کامل کنید.','error');return;}
  const normalizedDate=digits(r.date).replace(/-/g,'/').split('/');
- if(normalizedDate.length===3&&/^\\d{4}$/.test(normalizedDate[0])&&/^\\d{1,2}$/.test(normalizedDate[1])&&/^\\d{1,2}$/.test(normalizedDate[2]))r.date=normalizedDate[0]+'/'+normalizedDate[1].padStart(2,'0')+'/'+normalizedDate[2].padStart(2,'0');
- if(!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(r.date)||!/^\\d+$/.test(digits(r.quantity))||(r.machine!==''&&!/^\\d+$/.test(digits(r.machine)))||Object.values(r.weights).some(x=>!Number.isFinite(Number(digits(x)))||Number(digits(x))<0)){alertBox('mw-form-alert','تاریخ، تعداد، کد دستگاه یا وزن واردشده معتبر نیست.','error');return;}
+ if(normalizedDate.length===3&&/^\d{4}$/.test(normalizedDate[0])&&/^\d{1,2}$/.test(normalizedDate[1])&&/^\d{1,2}$/.test(normalizedDate[2]))r.date=normalizedDate[0]+'/'+normalizedDate[1].padStart(2,'0')+'/'+normalizedDate[2].padStart(2,'0');
+ if(!/^\d{4}\/\d{2}\/\d{2}$/.test(r.date)||!/^\d+$/.test(digits(r.quantity))||(r.machine!==''&&!/^\d+$/.test(digits(r.machine)))||Object.values(r.weights).some(x=>!Number.isFinite(Number(digits(x)))||Number(digits(x))<0)){alertBox('mw-form-alert','تاریخ، تعداد، کد دستگاه یا وزن واردشده معتبر نیست.','error');return;}
  if(!r.id){pendingMutationId=pendingMutationId||((crypto&&crypto.randomUUID)?crypto.randomUUID():('waste-'+Date.now()+'-'+Math.random().toString(36).slice(2)));r.clientMutationId=pendingMutationId;}
  const b=$('mw-save');busy=true;b.disabled=true;b.textContent='در حال ذخیره...';
  try{
