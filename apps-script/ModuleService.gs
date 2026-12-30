@@ -324,7 +324,10 @@ function readModuleBaseData_() {
   const seen = { stations: new Set(), parts: new Set(), causes: new Set() };
   rows.forEach(row => {
     const scope = String(row[0] || '').trim();
-    if (!scope) return;
+    if (!scope) {
+      if (row.some(value => value !== '' && value !== null)) throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ خواندن متوقف شد.');
+      return;
+    }
     if (scope !== MODULE_BASE_SHARED_SCOPE_) {
       throw new Error('ردیف اطلاعات تکمیلی با دامنه ناشناخته وجود دارد؛ برای جلوگیری از تداخل، خواندن متوقف شد.');
     }
@@ -641,6 +644,16 @@ function listModuleRecords(token, moduleId, filters) {
   })).map(clientSafeReport_);
 }
 
+function wasteNormalizeWeight_(value, label) {
+  const number = Number(String(value === undefined || value === null || value === '' ? 0 : value)
+    .replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+    .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  if (!Number.isFinite(number) || number < 0 || number > 1000000000) {
+    throw new Error('فیلد «' + label + '» باید وزن عددی نامنفی و معتبر باشد.');
+  }
+  return Math.round(number * 1000) / 1000;
+}
+
 function wasteNormalizeInteger_(value, label, required) {
   if (value === '' || value === null || value === undefined) {
     if (required) throw new Error('فیلد «' + label + '» الزامی است.');
@@ -719,7 +732,7 @@ function saveModuleRecord(token, moduleId, record) {
     });
     const weights = {};
     allowedCauses.forEach(name => {
-      weights[name] = wasteNormalizeInteger_(incoming[name] === undefined ? 0 : incoming[name], 'وزن ' + name, true);
+      weights[name] = wasteNormalizeWeight_(incoming[name] === undefined ? 0 : incoming[name], 'وزن ' + name);
     });
     if (!allowedCauses.length) throw new Error('ابتدا حداقل یک علت ضایعات را در اطلاعات پایه تعریف کنید.');
     const id = recordId || Utilities.getUuid();
@@ -781,8 +794,14 @@ function deleteModuleRecord(token, moduleId, recordId) {
       if (schema.index[name] !== undefined) archived[index] = found.values[schema.index[name]];
     });
     if (archiveSchema.index['زمان حذف'] !== undefined) archived[archiveSchema.index['زمان حذف']] = new Date();
-    archive.getRange(archive.getLastRow() + 1, 1, 1, archiveSchema.headers.length).setValues([archived]);
-    report.deleteRow(found.rowNumber);
+    const archiveRow = archive.getLastRow() + 1;
+    archive.getRange(archiveRow, 1, 1, archiveSchema.headers.length).setValues([archived]);
+    try {
+      report.deleteRow(found.rowNumber);
+    } catch (error) {
+      archive.deleteRow(archiveRow);
+      throw error;
+    }
     return { archived: true, id: String(recordId) };
   } finally {
     lock.releaseLock();
@@ -812,8 +831,14 @@ function restoreModuleRecord(token, moduleId, recordId) {
       if (archiveSchema.index[name] !== undefined) restored[index] = found.values[archiveSchema.index[name]];
     });
     if (reportSchema.index['زمان حذف'] !== undefined) restored[reportSchema.index['زمان حذف']] = '';
-    report.getRange(report.getLastRow() + 1, 1, 1, reportSchema.headers.length).setValues([restored]);
-    archive.deleteRow(found.rowNumber);
+    const reportRow = report.getLastRow() + 1;
+    report.getRange(reportRow, 1, 1, reportSchema.headers.length).setValues([restored]);
+    try {
+      archive.deleteRow(found.rowNumber);
+    } catch (error) {
+      report.deleteRow(reportRow);
+      throw error;
+    }
     return { restored: true, id: String(recordId) };
   } finally {
     lock.releaseLock();
