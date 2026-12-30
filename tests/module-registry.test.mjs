@@ -315,6 +315,97 @@ test('admin can prepare disabled waste storage without enabling user-facing modu
     'ordinary waste APIs must still reject disabled modules');
 });
 
+test('waste storage schema rejects cause collisions and duplicate headers before provisioning', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const sandbox = { CFG: { REPORTS: 'مرجع ثبت', ARCHIVE: 'بایگانی' } };
+  new Script(source + '\nglobalThis.__wasteSchema = { build: wasteBuildHeaders_, validate: validateWasteSheet_, pair: validateWasteSheetPair_ };',
+    { filename: 'Waste schema safety' }).runInNewContext(sandbox);
+  const helpers = sandbox.__wasteSchema;
+  assert.equal(helpers.build(['ترک سطحی']).at(-1), 'ترک سطحی');
+  assert.throws(() => helpers.build(['محصول']), /تداخل/);
+  assert.throws(() => helpers.build(['ترک', 'ترک']), /تداخل/);
+  assert.throws(() => helpers.build(['   ']), /خالی/);
+  const makeSheet = (name, headers) => ({
+    getName: () => name,
+    getLastRow: () => 1,
+    getLastColumn: () => headers.length,
+    getRange: (row, col, count, width) => ({
+      getDisplayValues: () => [headers.slice(col - 1, col - 1 + width).map(String)]
+    })
+  });
+  const fixed = [
+    'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO',
+    'شیفت کاری','کد اپراتور','نام اپراتور','ایستگاه','کد دستگاه',
+    'قطعه / شبکه','محصول','تعداد ضایعات','جمع وزن (گرم)','توضیحات',
+    'زمان ثبت','آخرین ویرایش','زمان حذف','شناسه درخواست آفلاین'
+  ];
+  assert.throws(() => helpers.validate(makeSheet('گزارش', fixed.concat(['محصول'])), {}), /تداخل/);
+  assert.throws(() => helpers.validate(makeSheet('گزارش', fixed.concat(['علت', 'علت'])), {}), /تکراری/);
+  const report = makeSheet('گزارش', fixed.concat(['علت الف', 'علت ب']));
+  const archiveSameSetDifferentOrder = makeSheet('بایگانی', fixed.concat(['علت ب', 'علت الف']));
+  assert.doesNotThrow(() => helpers.pair(report, archiveSameSetDifferentOrder, {}));
+  assert.throws(() => helpers.pair(report, makeSheet('بایگانی', fixed.concat(['علت الف'])), {}), /هم‌خوان نیستند/);
+});
+
+test('waste schema synchronization preserves historical cause columns in both sheets', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const start = source.indexOf('function wasteSyncCauseColumns_(');
+  const end = source.indexOf('\nfunction ', start + 10);
+  const fn = source.slice(start, end < 0 ? source.length : end);
+  assert.ok(fn.includes('archiveSchema.dynamic.concat(desired)'));
+  assert.ok(fn.includes('reportSchema.dynamic.concat(desired)'));
+  assert.ok(fn.includes('validateWasteSheetPair_(report, archive, module)'));
+  assert.ok(fn.includes('Existing columns and their data are never reordered or deleted.'));
+});
+
+test('waste cause synchronization reconciles historical columns without moving or deleting data columns', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const sandbox = {
+    CFG: { REPORTS: 'مرجع ثبت', ARCHIVE: 'بایگانی' },
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheets[name] }) }
+  };
+  const fixed = [
+    'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO',
+    'شیفت کاری','کد اپراتور','نام اپراتور','ایستگاه','کد دستگاه',
+    'قطعه / شبکه','محصول','تعداد ضایعات','جمع وزن (گرم)','توضیحات',
+    'زمان ثبت','آخرین ویرایش','زمان حذف','شناسه درخواست آفلاین'
+  ];
+  const makeSheet = (name, headers) => ({
+    headers: headers.slice(),
+    getName: () => name,
+    getLastRow: () => 1,
+    getLastColumn() { return this.headers.length; },
+    getRange(row, col, count, width) {
+      return {
+        getDisplayValues: () => [this.headers.slice(col - 1, col - 1 + width).map(String)],
+        setValues: values => {
+          this.headers.splice(col - 1, width, ...values[0]);
+        }
+      };
+    }
+  });
+  const sheets = {
+    گزارش: makeSheet('گزارش', fixed.concat(['علت گزارش'])),
+    بایگانی: makeSheet('بایگانی', fixed.concat(['علت بایگانی']))
+  };
+  new Script(source + '\nglobalThis.__syncCauses = wasteSyncCauseColumns_;',
+    { filename: 'Waste cause synchronization' }).runInNewContext(sandbox);
+  sandbox.__syncCauses({ reportSheet: 'گزارش', archiveSheet: 'بایگانی' }, { causes: ['علت جدید'] });
+  const reportDynamic = sheets.گزارش.headers.slice(fixed.length);
+  const archiveDynamic = sheets.بایگانی.headers.slice(fixed.length);
+  assert.equal(reportDynamic[0], 'علت گزارش', 'existing report columns must not be reordered');
+  assert.equal(archiveDynamic[0], 'علت بایگانی', 'existing archive columns must not be reordered');
+  assert.deepEqual([...reportDynamic].sort(), [...archiveDynamic].sort());
+  assert.deepEqual([...reportDynamic].sort(), ['علت بایگانی', 'علت جدید', 'علت گزارش'].sort());
+
+  const beforeReport = sheets.گزارش.headers.slice();
+  const beforeArchive = sheets.بایگانی.headers.slice();
+  assert.throws(() => sandbox.__syncCauses(
+    { reportSheet: 'گزارش', archiveSheet: 'بایگانی' }, { causes: ['محصول'] }), /تداخل/);
+  assert.deepEqual(sheets.گزارش.headers, beforeReport);
+  assert.deepEqual(sheets.بایگانی.headers, beforeArchive);
+});
+
 test('waste record services are isolated, permission-gated and never provision sheets during reads', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   for (const name of ['getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'restoreModuleRecord', 'initializeModuleStorage']) {
@@ -333,8 +424,8 @@ test('waste record services are isolated, permission-gated and never provision s
   const listHandler = source.slice(listStart, listEnd < 0 ? source.length : listEnd);
   assert.ok(listHandler.includes("if (!sh || !archive)"),
     'direct history reads must fail closed if either required storage sheet is missing');
-  assert.ok(listHandler.includes('validateWasteSheet_(sh, module)'));
-  assert.ok(listHandler.includes('validateWasteSheet_(archive, module)'));
+  assert.ok(listHandler.includes('validateWasteSheetPair_(sh, archive, module)'),
+    'history reads must reject mismatched report/archive schemas before reading records');
   assert.ok(source.includes("filters.scope === 'all'"));
   assert.ok(source.includes("owner !== String(user.username) && !grants.includes('edit-any')"));
   assert.ok(source.includes('wasteSyncCauseColumns_'));
@@ -413,10 +504,11 @@ test('waste cause synchronization repairs missing archive columns even when repo
   const start = source.indexOf('function wasteSyncCauseColumns_(');
   const end = source.indexOf('\\nfunction ', start + 10);
   const fn = source.slice(start, end < 0 ? source.length : end);
-  assert.ok(fn.includes('const archiveMissing = reportSchema.dynamic.concat(additions)'));
+  assert.ok(fn.includes('const reportMissing = uniqueMissing(archiveSchema.dynamic.concat(desired), reportSchema.dynamic)'));
+  assert.ok(fn.includes('const archiveMissing = uniqueMissing(reportSchema.dynamic.concat(desired), archiveSchema.dynamic)'));
   assert.ok(fn.includes('if (archiveMissing.length)'));
-  assert.equal(fn.includes('if (!additions.length) return'), false,
-    'archive schema reconciliation must not be skipped when report needs no new cause columns');
+  assert.ok(fn.includes('if (reportMissing.length)'));
+  assert.ok(fn.includes('validateWasteSheetPair_(report, archive, module)'));
 });
 
 test('offline mutation replay verifies ownership before returning archived replay status', async () => {
@@ -543,9 +635,10 @@ test('waste cause synchronization never requests a zero-width sheet range', asyn
   const start = source.indexOf('function wasteSyncCauseColumns_(');
   const end = source.indexOf('\nfunction ', start + 10);
   const fn = source.slice(start, end < 0 ? source.length : end);
-  assert.ok(fn.includes('if (additions.length) {'));
-  assert.ok(fn.includes('report.getRange(1, reportSchema.headers.length + 1, 1, additions.length)'));
+  assert.ok(fn.includes('if (reportMissing.length) {'));
+  assert.ok(fn.includes('report.getRange(1, reportSchema.headers.length + 1, 1, reportMissing.length)'));
   assert.ok(fn.includes('if (archiveMissing.length)'));
+  assert.ok(fn.includes('archive.getRange(1, archiveSchema.headers.length + 1, 1, archiveMissing.length)'));
 });
 
 test('all module UI actions are exposed through the authenticated Apps Script bridge', async () => {
