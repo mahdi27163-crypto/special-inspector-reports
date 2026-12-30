@@ -2,46 +2,98 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const registry = JSON.parse(await readFile(new URL('../modules/registry.json', import.meta.url), 'utf8'));
-const allowedKinds = new Set(['inspection', 'waste']);
-const allowedCapabilities = new Set(['entry', 'history', 'reports', 'base-data']);
+const readJson = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
+const registry = await readJson('../modules/registry.json');
+const inspection = await readJson('../modules/templates/inspection-v1.json');
+const waste = await readJson('../modules/templates/waste-v1.json');
+const permissions = await readJson('../modules/permission-model.json');
 const duplicates = values => values.filter((value, index) => values.indexOf(value) !== index);
 
-test('registry has a supported schema and at least one module', () => {
+test('registry has a supported schema and one central spreadsheet contract', () => {
   assert.equal(registry.schemaVersion, 1);
-  assert.ok(Array.isArray(registry.modules) && registry.modules.length > 0);
+  assert.equal(registry.storage.spreadsheetMode, 'single');
+  assert.equal(registry.storage.usersSheet, 'کاربران');
+  assert.equal(registry.storage.sharedBaseDataSheet, 'اطلاعات پایه');
+  assert.ok(Array.isArray(registry.modules) && registry.modules.length >= 3);
 });
-test('module identifiers, slugs and data namespaces are unique', () => {
-  for (const key of ['id', 'slug', 'dataNamespace']) {
+
+test('module identifiers, slugs, namespaces and report sheets are unique', () => {
+  for (const key of ['id', 'slug', 'dataNamespace', 'reportSheet']) {
     const repeated = duplicates(registry.modules.map(module => module[key]));
     assert.deepEqual(repeated, [], `duplicate ${key}: ${repeated.join(', ')}`);
   }
 });
-test('each module has valid identity, kind, template and capabilities', () => {
+
+test('each module references a valid template and has an explicit lifecycle', () => {
   for (const module of registry.modules) {
     assert.match(module.id, /^[a-z][a-z0-9-]*$/);
     assert.match(module.slug, /^[a-z][a-z0-9-]*$/);
     assert.match(module.dataNamespace, /^[a-z][a-z0-9_]*$/);
     assert.ok(module.title?.trim());
     assert.ok(module.templateId?.trim());
-    assert.ok(allowedKinds.has(module.kind));
-    assert.equal(typeof module.enabled, 'boolean');
-    assert.ok(Number.isInteger(module.sortOrder));
+    assert.ok(['inspection-v1', 'waste-v1'].includes(module.templateId));
+    assert.ok(['active', 'planned'].includes(module.lifecycle));
+    assert.equal(module.enabled, module.lifecycle === 'active');
+    assert.equal(module.baseDataSheet, 'اطلاعات پایه');
     assert.ok(Array.isArray(module.capabilities));
-    for (const capability of module.capabilities) assert.ok(allowedCapabilities.has(capability));
   }
 });
-test('default module exists and is enabled', () => {
+
+test('only the existing inspector module is active until waste flows are implemented', () => {
+  const active = registry.modules.filter(module => module.enabled);
+  assert.deepEqual(active.map(module => module.id), ['special-inspector']);
+  assert.ok(registry.modules.filter(module => module.kind === 'waste').every(module => module.lifecycle === 'planned'));
+});
+
+test('default module exists and is active', () => {
   const selected = registry.modules.find(module => module.id === registry.defaultModuleId);
   assert.ok(selected);
   assert.equal(selected.enabled, true);
 });
-test('waste modules share a template but have isolated data namespaces', () => {
-  const waste = registry.modules.filter(module => module.kind === 'waste');
-  assert.ok(waste.length >= 2);
-  assert.equal(new Set(waste.map(module => module.templateId)).size, 1);
-  assert.equal(new Set(waste.map(module => module.dataNamespace)).size, waste.length);
+
+test('inspection template preserves the five existing operator groups', () => {
+  assert.equal(inspection.id, 'inspection-v1');
+  assert.deepEqual(inspection.operatorGroups.map(group => group.label), [
+    'کلینج اول',
+    'کلینج دوم',
+    'ناخنی',
+    'تست نشتی خشک/اتک',
+    'تست نشتی غوطه‌وری در آب'
+  ]);
+  for (const id of ['date', 'shift', 'inspectorCode', 'line', 'customer', 'product', 'inspectedCount', 'defects']) {
+    assert.ok(inspection.fields.some(field => field.id === id), `missing inspection field: ${id}`);
+  }
 });
+
+test('both waste modules share the same waste template and isolated report storage', () => {
+  const wasteModules = registry.modules.filter(module => module.kind === 'waste');
+  assert.equal(wasteModules.length, 2);
+  assert.equal(new Set(wasteModules.map(module => module.templateId)).size, 1);
+  assert.equal(new Set(wasteModules.map(module => module.dataNamespace)).size, wasteModules.length);
+  assert.equal(new Set(wasteModules.map(module => module.reportSheet)).size, wasteModules.length);
+  assert.equal(waste.id, 'waste-v1');
+  assert.deepEqual(waste.operatorGroups, []);
+  for (const id of ['date', 'shift', 'personCode', 'personName', 'station', 'machine', 'part', 'product', 'quantity', 'weights', 'notes']) {
+    assert.ok(waste.fields.some(field => field.id === id), `missing waste field: ${id}`);
+  }
+});
+
+test('waste template keeps causes dynamic and stores their weights in grams', () => {
+  const weights = waste.fields.find(field => field.id === 'weights');
+  assert.equal(weights.type, 'dynamic-map');
+  assert.equal(weights.masterKey, 'causes');
+  assert.equal(waste.fields.find(field => field.id === 'quantity').type, 'integer');
+});
+
+test('permissions are explicit and system administration is separately protected', () => {
+  assert.equal(permissions.schemaVersion, 1);
+  assert.deepEqual(permissions.defaultModuleGrants, []);
+  assert.ok(permissions.systemAdminOnlyCapabilities.includes('user-management'));
+  assert.ok(permissions.moduleCapabilities.includes('entry'));
+  assert.ok(permissions.moduleCapabilities.includes('base-data'));
+  assert.ok(permissions.rules.some(rule => rule.includes('server')));
+});
+
 test('module sort order is deterministic', () => {
   const orders = registry.modules.map(module => module.sortOrder);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
