@@ -456,10 +456,11 @@ test('waste cause synchronization repairs missing archive columns even when repo
   const start = source.indexOf('function wasteSyncCauseColumns_(');
   const end = source.indexOf('\\nfunction ', start + 10);
   const fn = source.slice(start, end < 0 ? source.length : end);
-  assert.ok(fn.includes('const archiveMissing = reportSchema.dynamic.concat(additions)'));
+  assert.ok(fn.includes('const reportMissing = uniqueMissing(archiveSchema.dynamic.concat(desired), reportSchema.dynamic)'));
+  assert.ok(fn.includes('const archiveMissing = uniqueMissing(reportSchema.dynamic.concat(desired), archiveSchema.dynamic)'));
   assert.ok(fn.includes('if (archiveMissing.length)'));
-  assert.equal(fn.includes('if (!additions.length) return'), false,
-    'archive schema reconciliation must not be skipped when report needs no new cause columns');
+  assert.ok(fn.includes('if (reportMissing.length)'));
+  assert.ok(fn.includes('validateWasteSheetPair_(report, archive, module)'));
 });
 
 test('offline mutation replay verifies ownership before returning archived replay status', async () => {
