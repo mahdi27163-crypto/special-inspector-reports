@@ -424,7 +424,7 @@ const WASTE_FIXED_HEADERS_ = [
   'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO',
   'شیفت کاری','کد اپراتور','نام اپراتور','ایستگاه','کد دستگاه',
   'قطعه / شبکه','محصول','تعداد ضایعات','جمع وزن (گرم)','توضیحات',
-  'زمان ثبت','آخرین ویرایش','زمان حذف'
+  'زمان ثبت','آخرین ویرایش','زمان حذف','شناسه درخواست آفلاین'
 ];
 
 function wasteModule_(moduleId) {
@@ -689,6 +689,18 @@ function saveModuleRecord(token, moduleId, record) {
     const sheets = wasteSyncCauseColumns_(module, base);
     const sh = sheets.report;
     const schema = sheets.reportSchema;
+    const clientMutationId = String(record.clientMutationId || '').trim();
+    if (clientMutationId && schema.index['شناسه درخواست آفلاین'] !== undefined && sh.getLastRow() >= 2) {
+      const mutationColumn = schema.index['شناسه درخواست آفلاین'] + 1;
+      const mutationValues = sh.getRange(2, mutationColumn, sh.getLastRow() - 1, 1).getDisplayValues();
+      const priorIndex = mutationValues.findIndex(row => String(row[0]) === clientMutationId);
+      if (priorIndex >= 0) {
+        const priorRow = sh.getRange(priorIndex + 2, 1, 1, schema.headers.length).getValues()[0];
+        return { saved: true, id: String(priorRow[schema.index['شناسه رکورد']] || ''), alreadyApplied: true,
+          totalWeight: Number(priorRow[schema.index['جمع وزن (گرم)']]) || 0,
+          quantity: Number(priorRow[schema.index['تعداد ضایعات']]) || 0 };
+      }
+    }
     let old = null;
     if (recordId) {
       const found = wasteFindRow_(sh, schema, recordId);
@@ -752,6 +764,7 @@ function saveModuleRecord(token, moduleId, record) {
     set('زمان ثبت', old ? old.values[schema.index['زمان ثبت']] : now);
     set('آخرین ویرایش', now);
     set('زمان حذف', '');
+    set('شناسه درخواست آفلاین', clientMutationId);
     let totalWeight = 0;
     schema.dynamic.forEach(name => {
       const value = weights[name] !== undefined
