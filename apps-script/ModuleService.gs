@@ -397,7 +397,12 @@ function saveModuleBaseData(token, moduleId, input) {
     const preserved = [];
     existing.forEach(row => {
       const scope = String(row[0] || '').trim();
-      if (!scope) return;
+      if (!scope) {
+        if (row.some(value => value !== '' && value !== null)) {
+          throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ ذخیره متوقف شد.');
+        }
+        return;
+      }
       if (scope !== MODULE_BASE_SHARED_SCOPE_) {
         throw new Error('داده‌ای با دامنه ناشناخته در ستون‌های افزوده وجود دارد؛ ذخیره متوقف شد.');
       }
