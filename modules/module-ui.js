@@ -85,7 +85,7 @@ function attachUserPermissionButtons(users){
  if(!isAdmin()||!document.getElementById('usersBody'))return;
  const rows=[...document.querySelectorAll('#usersBody tr')];
  rows.forEach((tr,i)=>{
-  const u=(users||[])[i];if(!u||u.role==='admin'||tr.querySelector('.module-perm-btn'))return;
+  const u=(users||[])[i];if(!u||tr.querySelector('.module-perm-btn'))return;
   const cell=tr.lastElementChild;if(!cell)return;
   const b=document.createElement('button');b.type='button';b.className='btn soft small module-perm-btn';b.textContent='مجوز ماژول‌ها';b.addEventListener('click',()=>openPermissions(u.username));
   cell.appendChild(b);
