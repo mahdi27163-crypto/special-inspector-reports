@@ -504,8 +504,8 @@ function initializeModuleStorage(token, moduleId) {
       });
     } catch (error) {
       // Do not silently leave a half-created module schema.
-      if (archive && archive.getLastRow() === 0) ss.deleteSheet(archive);
-      if (report && report.getLastRow() === 0) ss.deleteSheet(report);
+      if (archive && ss.getSheetByName(module.archiveSheet) === archive) ss.deleteSheet(archive);
+      if (report && ss.getSheetByName(module.reportSheet) === report) ss.deleteSheet(report);
       throw error;
     }
     return { initialized: true, alreadyInitialized: false, moduleId: module.id, columns: headers.length };
