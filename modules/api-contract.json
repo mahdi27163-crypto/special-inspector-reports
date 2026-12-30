@@ -118,7 +118,7 @@
     },
     {
       "action": "initializeModuleStorage",
-      "capability": "system-admin-and-enabled-module",
+      "capability": "system-admin",
       "readOnly": false,
       "args": [
         "token",
@@ -136,7 +136,7 @@
     "Check the required capability before accessing a module sheet.",
     "Use script locks for writes and schema changes.",
     "Do not create or migrate sheets as a side effect of login or read-only requests.",
-    "Provision waste report and archive sheets only through the explicit administrator initialization operation after the module is enabled.",
+    "Provision waste report and archive sheets only through the explicit administrator initialization operation; provisioning does not enable the module or grant user access.",
     "A user with history permission sees only their own records; the shared read-only records view requires the reports capability.",
     "Only an administrator with archive capability can restore an archived waste record.",
     "Waste writes synchronized from offline devices must include a client mutation ID; the server binds replay to the authenticated owner and target record.",
