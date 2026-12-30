@@ -18,6 +18,12 @@ on:
       - 'package.json'
       - '.github/workflows/build-installers.yml'
   workflow_dispatch:
+    inputs:
+      publish_installers:
+        description: 'Publish the generated installers to the public release'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: installers-${{ github.ref }}
@@ -142,6 +148,7 @@ jobs:
           retention-days: 30
 
   publish-installers:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_installers == true
     runs-on: ubuntu-latest
     needs:
       - build-android
