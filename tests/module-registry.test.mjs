@@ -276,7 +276,7 @@ test('waste record services are isolated, permission-gated and never provision s
 test('waste server replays an active record mutation by applying the newest payload', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const start = source.indexOf('function saveModuleRecord(');
-  const end = source.indexOf('\\nfunction ', start + 10);
+  const end = source.indexOf('\nfunction ', start + 10);
   const fn = source.slice(start, end < 0 ? source.length : end);
   const headers = [
     'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری',
@@ -325,7 +325,7 @@ test('waste server replays an active record mutation by applying the newest payl
     station: 'خط یک', machine: '', part: '', product: 'محصول یک',
     quantity: '2', weights: { علت: '12.5' }, notes: 'اصلاح آفلاین'
   };
-  new Script(fn + '\\nglobalThis.result = saveModuleRecord("token", "waste-aluminum", globalThis.record);',
+  new Script(fn + '\nglobalThis.result = saveModuleRecord("token", "waste-aluminum", globalThis.record);',
     { filename: 'saveModuleRecord replay' }).runInNewContext({ ...sandbox, record });
   assert.equal(written[index['جمع وزن (گرم)']], 12.5);
   assert.equal(written[index['توضیحات']], 'اصلاح آفلاین');
