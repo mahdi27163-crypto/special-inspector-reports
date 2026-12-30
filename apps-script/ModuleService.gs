@@ -690,6 +690,7 @@ function saveModuleRecord(token, moduleId, record) {
     const sh = sheets.report;
     const schema = sheets.reportSchema;
     const clientMutationId = String(record.clientMutationId || '').trim();
+    if (clientMutationId && !/^[A-Za-z0-9_-]{8,128}$/.test(clientMutationId)) throw new Error('شناسه درخواست آفلاین معتبر نیست.');
     if (clientMutationId) {
       const mutationTargets = [
         { sheet: sh, schema, archived: false },
