@@ -255,6 +255,9 @@ test('waste record services are isolated, permission-gated and never provision s
   assert.ok(source.includes("filters.scope === 'all'"));
   assert.ok(source.includes("owner !== String(user.username) && !grants.includes('edit-any')"));
   assert.ok(source.includes('wasteSyncCauseColumns_'));
+  assert.ok(source.includes('wasteNormalizeWeight_'));
+  assert.ok(source.includes('archive.deleteRow(archiveRow)'));
+  assert.ok(source.includes('report.deleteRow(reportRow)'));
   assert.ok(source.includes('schema.dynamic.forEach(name => {'));
   assert.ok(source.includes('if (old) sh.getRange(old.rowNumber'));
   const dispatch = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
