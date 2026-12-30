@@ -258,7 +258,7 @@ test('admin can prepare disabled waste storage without enabling user-facing modu
   const definitionStart = source.indexOf('function wasteModuleDefinition_(');
   const definitionEnd = source.indexOf('\\nfunction ', definitionStart + 10);
   const definition = source.slice(definitionStart, definitionEnd);
-  assert.ok(definition.includes("item.kind !== 'waste'"));
+  assert.ok(definition.includes("module.kind !== 'waste'"));
   const initStart = source.indexOf('function initializeModuleStorage(');
   const initEnd = source.indexOf('\\nfunction ', initStart + 10);
   const init = source.slice(initStart, initEnd);
