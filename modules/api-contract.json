@@ -124,7 +124,7 @@
         "token",
         "moduleId"
       ],
-      "result": "explicitly provisions that enabled waste module's report and archive sheets; never called during login"
+      "result": "explicitly provisions the selected waste module's report and archive sheets for administrator preparation, even while disabled; provisioning never enables the module or grants access and is never called during login"
     }
   ],
   "securityRules": [
