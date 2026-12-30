@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "systemAdminRole": "admin",
+  "systemAdminOnlyCapabilities": [
+    "user-management",
+    "system-settings",
+    "module-configuration"
+  ],
+  "moduleCapabilities": [
+    "entry",
+    "history",
+    "reports",
+    "base-data",
+    "archive",
+    "edit-own",
+    "edit-any"
+  ],
+  "defaultModuleGrants": [],
+  "permissionKeyFormat": "<username>:<moduleId>",
+  "rules": [
+    "A non-admin role receives no module or page access by role name alone.",
+    "The system administrator explicitly assigns module capabilities to each user.",
+    "Module access is checked on the server for every request; hiding a menu item is not authorization.",
+    "User management and central module configuration are restricted to the system administrator.",
+    "A user's records are scoped by both moduleId and username unless an explicitly granted capability permits broader access."
+  ]
+}
