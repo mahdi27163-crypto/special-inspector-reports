@@ -114,8 +114,8 @@ async function cacheModuleSnapshot(snapshot){
  return snapshot;
 }
 async function getModuleSnapshot(username,moduleId){return get(STORES.moduleSnapshots,moduleSnapshotKey(username,moduleId));}
-async function cacheModuleRegistry(registry){await put(STORES.meta,registry||[],'moduleRegistry');return registry||[];}
-async function getModuleRegistry(){return (await get(STORES.meta,'moduleRegistry'))||[];}
+async function cacheModuleRegistry(registry,username){const key='moduleRegistry::'+String(username||activeSnapshotUser);await put(STORES.meta,registry||[],key);return registry||[];}
+async function getModuleRegistry(username){const key='moduleRegistry::'+String(username||activeSnapshotUser);return (await get(STORES.meta,key))||[];}
 async function getModuleQueue(){return (await all(STORES.moduleQueue)).sort((a,b)=>a.createdAt-b.createdAt);}
 
 function jalaliToISO(value){const m=String(value||'').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)return '';const jy=+m[1],jm=+m[2],jd=+m[3],fmt=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});const start=Date.UTC(jy+621,2,19),end=Date.UTC(jy+622,3,2);for(let t=start;t<=end;t+=86400000){const d=new Date(t),p={};fmt.formatToParts(d).forEach(x=>{if(['year','month','day'].includes(x.type))p[x.type]=+x.value;});if(p.year===jy&&p.month===jm&&p.day===jd)return d.toISOString().slice(0,10);}return '';}
