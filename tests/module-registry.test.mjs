@@ -117,7 +117,7 @@ test('each module has a dedicated report and archive sheet in one spreadsheet', 
   assert.equal(storage.modules['special-inspector'].archiveSheet, 'بایگانی');
   for (const id of ['waste-aluminum', 'waste-tanks']) {
     assert.ok(storage.modules[id].fixedColumns.includes('کد اپراتور'));
-    assert.ok(storage.modules[id].fixedColumns.includes('وزن') === false);
+    assert.equal(storage.modules[id].fixedColumns.some(name => name.includes('علت')), false);
     assert.equal(storage.modules[id].dynamicColumns.source, 'causes');
     assert.equal(storage.modules[id].dynamicColumns.appendOnly, true);
   }
