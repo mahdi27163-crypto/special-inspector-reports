@@ -4,6 +4,17 @@ on:
   push:
     branches:
       - offline-pwa-development
+    paths:
+      - 'index.html'
+      - 'config.js'
+      - 'pwa-runtime.js'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'icons/**'
+      - 'native-export-bridge-entry.js'
+      - 'electron-main.cjs'
+      - 'package.json'
+      - '.github/workflows/build-installers.yml'
   workflow_dispatch:
 
 concurrency:
