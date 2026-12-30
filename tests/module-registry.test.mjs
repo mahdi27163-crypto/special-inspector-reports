@@ -273,6 +273,22 @@ test('waste record services are isolated, permission-gated and never provision s
   }
 });
 
+test('offline replay applies the latest payload when an edit retains its original mutation ID', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const start = source.indexOf('function saveModuleRecord(');
+  const end = source.indexOf('\\nfunction ', start + 10);
+  const fn = source.slice(start, end < 0 ? source.length : end);
+  assert.ok(fn.includes('if (!recordId) recordId = priorId;'));
+  assert.ok(fn.includes("else if (recordId !== priorId) throw new Error"));
+  const mutationStart = fn.indexOf('if (clientMutationId) {');
+  const mutationEnd = fn.indexOf('    let old = null;', mutationStart);
+  const replay = fn.slice(mutationStart, mutationEnd);
+  assert.ok(replay.includes('if (target.archived)'));
+  assert.ok(replay.includes('if (!recordId) recordId = priorId;'));
+  assert.equal(replay.includes('alreadyApplied: true, archived: false'), false);
+  assert.ok(fn.indexOf('const found = wasteFindRow_') > mutationEnd);
+});
+
 test('waste numeric validators accept Persian digits and decimal gram weights but reject invalid values', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const sandbox = {};
