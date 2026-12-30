@@ -370,6 +370,13 @@ test('waste numeric validators accept Persian digits and decimal gram weights bu
   assert.throws(() => sandbox.__wasteValidators.integer('1.5', 'تعداد', true), /عدد صحیح/);
 });
 
+test('admin can explicitly configure their own waste-module page grants', async () => {
+  const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
+  assert.equal(ui.includes("u.role==='admin'||tr.querySelector('.module-perm-btn')"), false);
+  assert.ok(ui.includes("if(!u||tr.querySelector('.module-perm-btn'))return;"));
+  assert.ok(ui.includes("call('setUserModulePermissions',token,permissionUser,moduleId,selected)"));
+});
+
 test('waste form normalizes Jalali dates and reuses an idempotency key after uncertain online creates', async () => {
   const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("padStart(2,'0')"));
