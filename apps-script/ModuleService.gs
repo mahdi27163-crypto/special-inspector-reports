@@ -161,7 +161,14 @@ function migrateLegacyModulePermissions(token) {
     if (permissionSheet) {
       const lastRow = permissionSheet.getLastRow();
       if (lastRow > 1) throw new Error('شیت مجوزهای ماژول از قبل دارای داده است؛ مهاجرت خودکار برای جلوگیری از بازنویسی متوقف شد.');
-      if (lastRow === 1) {
+      if (lastRow === 0) {
+        permissionSheet.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length)
+          .setValues([MODULE_PERMISSION_HEADERS_]);
+        permissionSheet.setRightToLeft(true);
+        permissionSheet.setFrozenRows(1);
+        permissionSheet.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length)
+          .setFontWeight('bold').setWrap(true);
+      } else {
         const headers = permissionSheet.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length).getDisplayValues()[0];
         if (JSON.stringify(headers) !== JSON.stringify(MODULE_PERMISSION_HEADERS_)) {
           throw new Error('سرستون‌های شیت مجوزهای ماژول متفاوت است؛ مهاجرت متوقف شد.');
