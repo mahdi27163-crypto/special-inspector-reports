@@ -6,6 +6,10 @@ on:
       - offline-pwa-development
   workflow_dispatch:
 
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
