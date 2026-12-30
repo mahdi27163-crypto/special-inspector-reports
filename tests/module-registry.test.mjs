@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { Script } from 'node:vm';
 
 const readJson = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
 const registry = await readJson('../modules/registry.json');
@@ -161,4 +162,21 @@ test('Google Sheets migration preflight is strictly read-only', async () => {
   }
   assert.ok(source.includes('function moduleMigrationPreflight()'));
   assert.ok(source.includes('readOnly: true'));
+});
+
+test('Apps Script source files parse as valid JavaScript', async () => {
+  for (const path of ['../apps-script/Code.gs', '../apps-script/ModuleService.gs', '../apps-script/ModulePreflight.gs']) {
+    const source = await readFile(new URL(path, import.meta.url), 'utf8');
+    assert.doesNotThrow(() => new Script(source, { filename: path }), `syntax error in ${path}`);
+  }
+});
+
+test('module permission service is server-authoritative and migration is admin-only', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  assert.ok(source.includes("normalizeRole_(user.role) !== 'admin'"));
+  assert.ok(source.includes('modulePermissionSheet_(false)'));
+  assert.ok(source.includes("if (!module.enabled)"));
+  assert.ok(source.includes('getAppDataForUser_(user)'));
+  assert.ok(source.includes('newModulesRemainDenied: true'));
+  assert.ok(source.includes('moduleCapabilitiesForUser_'));
 });
