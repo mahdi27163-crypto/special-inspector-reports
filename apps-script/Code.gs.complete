@@ -1560,9 +1560,14 @@ const WASTE_FIXED_HEADERS_ = [
   'زمان ثبت','آخرین ویرایش','زمان حذف','شناسه درخواست آفلاین'
 ];
 
-function wasteModule_(moduleId) {
+function wasteModuleDefinition_(moduleId) {
   const module = moduleRegistry_().find(item => item.id === String(moduleId || '').trim());
   if (!module || module.kind !== 'waste') throw new Error('شناسه ماژول ضایعات معتبر نیست.');
+  return module;
+}
+
+function wasteModule_(moduleId) {
+  const module = wasteModuleDefinition_(moduleId);
   if (!module.enabled) throw new Error('این ماژول هنوز فعال نشده است.');
   return module;
 }
@@ -1597,7 +1602,9 @@ function validateWasteSheet_(sh, module) {
 function initializeModuleStorage(token, moduleId) {
   const user = session_(token);
   if (normalizeRole_(user.role) !== 'admin') throw new Error('فقط مدیر سیستم می‌تواند فضای ذخیره‌سازی ماژول را راه‌اندازی کند.');
-  const module = wasteModule_(moduleId);
+  // Storage can be prepared explicitly by an administrator while the module remains disabled.
+  // All user-facing data APIs continue to use wasteModule_(), which enforces enabled=true.
+  const module = wasteModuleDefinition_(moduleId);
   const ss = SpreadsheetApp.getActive();
   if (!ss) throw new Error('فایل Google Sheets متصل به پروژه پیدا نشد.');
   const lock = LockService.getScriptLock();
