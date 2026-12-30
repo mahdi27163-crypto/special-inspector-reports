@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "defaultModuleId": "special-inspector",
+  "modules": [
+    {"id":"special-inspector","slug":"special-inspector","title":"گزارش بازرسان ویژه","kind":"inspection","templateId":"inspection-v1","dataNamespace":"special_inspector","enabled":true,"sortOrder":10,"capabilities":["entry","history","reports","base-data"]},
+    {"id":"waste-aluminum","slug":"waste-aluminum","title":"گزارش ضایعات آلومینیوم","kind":"waste","templateId":"waste-v1","dataNamespace":"waste_aluminum","enabled":true,"sortOrder":20,"capabilities":["entry","history","reports","base-data"]},
+    {"id":"waste-tanks","slug":"waste-tanks","title":"گزارش ضایعات مخازن","kind":"waste","templateId":"waste-v1","dataNamespace":"waste_tanks","enabled":true,"sortOrder":30,"capabilities":["entry","history","reports","base-data"]}
+  ]
+}
