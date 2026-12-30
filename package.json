@@ -6,7 +6,8 @@
   "main": "electron-main.cjs",
   "scripts": {
     "build:windows": "electron-builder --win nsis --x64 --publish never",
-    "build:android": "cap sync android"
+    "build:android": "cap sync android",
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^7.4.3",
