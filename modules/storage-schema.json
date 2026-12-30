@@ -64,7 +64,8 @@
         "توضیحات",
         "زمان ثبت",
         "آخرین ویرایش",
-        "زمان حذف"
+        "زمان حذف",
+        "شناسه درخواست آفلاین"
       ],
       "dynamicColumns": {
         "source": "causes",
@@ -93,7 +94,8 @@
         "توضیحات",
         "زمان ثبت",
         "آخرین ویرایش",
-        "زمان حذف"
+        "زمان حذف",
+        "شناسه درخواست آفلاین"
       ],
       "dynamicColumns": {
         "source": "causes",
@@ -109,6 +111,8 @@
     "Waste cause columns are module-local and append-only; removing a cause must not erase historical values.",
     "Every record is scoped by moduleId and owner on the server.",
     "Shifts, inspectors, operators, defects, customers and products are shared from the existing eight base-data columns across every module; inspectors and operators remain distinct identities.",
-    "Waste-specific stations, parts and causes are shared by all waste modules and are never duplicated per module."
+    "Waste-specific stations, parts and causes are shared by all waste modules and are never duplicated per module.",
+    "Waste record create and edit requests carry a client mutation ID so a lost network response can be retried without duplicate records.",
+    "Offline module snapshots and queued writes are isolated by username and module ID; server authorization remains authoritative during synchronization."
   ]
 }
