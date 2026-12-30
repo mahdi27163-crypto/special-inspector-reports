@@ -222,14 +222,14 @@ test('legacy API dispatch remains backward-compatible when ModuleService is abse
 
 test('module base-data service reuses legacy lists and shares only waste-specific extensions', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
-  assert.ok(source.includes('const MODULE_BASE_EXTENSION_START_ = 9'));
-  assert.ok(source.includes("const MODULE_BASE_EXTENSION_HEADERS_"));
+  assert.ok(source.includes('const MODULE_CONFIG_ = Object.freeze({'));
+  assert.ok(source.includes('BASE_EXTENSION_START: 9'));
+  assert.ok(source.includes('BASE_EXTENSION_HEADERS: Object.freeze('));
   assert.ok(source.includes('readModuleBaseData_'));
   assert.ok(source.includes('saveModuleBaseData'));
-  assert.ok(source.includes('getRange(2, MODULE_BASE_EXTENSION_START_'));
-  assert.ok(source.includes('getRange(1, MODULE_BASE_EXTENSION_START_'));
-  assert.ok(source.includes("const MODULE_BASE_GROUPS_ = ['stations', 'parts', 'causes']"));
-  assert.ok(source.includes("const MODULE_BASE_SHARED_SCOPE_ = 'shared'"));
+  assert.ok(source.includes('MODULE_CONFIG_.BASE_EXTENSION_START'));
+  assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'parts', 'causes'])"));
+  assert.ok(source.includes("BASE_SHARED_SCOPE: 'shared'"));
   assert.ok(source.includes('const base = readBase_()'));
   assert.ok(source.includes('sharedAcrossWasteModules: true'));
   assert.equal(source.includes("['shifts', 'people', 'stations', 'parts', 'products', 'causes']"), false);
