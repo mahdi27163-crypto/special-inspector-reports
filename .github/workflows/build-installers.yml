@@ -10,6 +10,7 @@ on:
       - 'pwa-runtime.js'
       - 'manifest.webmanifest'
       - 'sw.js'
+      - 'modules/module-ui.js'
       - 'icons/**'
       - 'native-export-bridge-entry.js'
       - 'electron-main.cjs'
@@ -91,8 +92,9 @@ jobs:
       - name: Prepare bundled app files
         shell: bash
         run: |
-          mkdir -p native-web/icons
+          mkdir -p native-web/icons native-web/modules
           cp index.html config.js pwa-runtime.js manifest.webmanifest sw.js native-web/
+          cp modules/module-ui.js native-web/modules/
           cp icons/icon-192.png icons/icon-512.png native-web/icons/
       - name: Prepare Android native export bridge
         run: npx esbuild native-export-bridge-entry.js --bundle --format=iife --target=es2020 --minify --legal-comments=none --outfile=native-web/native-export-bridge.js
@@ -126,8 +128,9 @@ jobs:
       - name: Prepare bundled app files
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force native-web/icons | Out-Null
+          New-Item -ItemType Directory -Force native-web/icons,native-web/modules | Out-Null
           Copy-Item index.html,config.js,pwa-runtime.js,manifest.webmanifest,sw.js native-web/
+          Copy-Item modules/module-ui.js native-web/modules/
           Copy-Item icons/icon-192.png,icons/icon-512.png native-web/icons/
       - name: Build Windows installer
         run: npm run build:windows
