@@ -107,13 +107,15 @@ test('module sort order is deterministic', () => {
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
 });
 
-test('storage schema preserves the current base sheet and namespaces extensions', () => {
+test('storage schema preserves the eight legacy columns and shares waste extensions', () => {
   const base = storage.sharedSheets.baseData;
   assert.equal(base.name, 'اطلاعات پایه');
   assert.equal(base.extensionStartColumn, 9);
   assert.equal(base.legacyColumns.length, 8);
   assert.deepEqual(base.extensionColumns, ['شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال']);
   assert.ok(base.migrationRule.includes('Never reorder'));
+  assert.equal(base.extensionScope, 'shared');
+  assert.deepEqual(base.extensionGroups, ['stations', 'parts', 'causes']);
 });
 
 test('each module has a dedicated report and archive sheet in one spreadsheet', () => {
@@ -211,7 +213,7 @@ test('legacy API dispatch remains backward-compatible when ModuleService is abse
   assert.ok(source.includes('allowed.migrateLegacyModulePermissions=migrateLegacyModulePermissions'));
 });
 
-test('module base-data service is namespaced after the eight legacy columns', async () => {
+test('module base-data service reuses legacy lists and shares only waste-specific extensions', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   assert.ok(source.includes('const MODULE_BASE_EXTENSION_START_ = 9'));
   assert.ok(source.includes("const MODULE_BASE_EXTENSION_HEADERS_"));
@@ -219,7 +221,11 @@ test('module base-data service is namespaced after the eight legacy columns', as
   assert.ok(source.includes('saveModuleBaseData'));
   assert.ok(source.includes('getRange(2, MODULE_BASE_EXTENSION_START_'));
   assert.ok(source.includes('getRange(1, MODULE_BASE_EXTENSION_START_'));
-  assert.ok(source.includes("if (!module.enabled || moduleId === 'special-inspector')"));
+  assert.ok(source.includes("const MODULE_BASE_GROUPS_ = ['stations', 'parts', 'causes']"));
+  assert.ok(source.includes("const MODULE_BASE_SHARED_SCOPE_ = 'shared'"));
+  assert.ok(source.includes('const base = readBase_()'));
+  assert.ok(source.includes('sharedAcrossWasteModules: true'));
+  assert.equal(source.includes("['shifts', 'people', 'stations', 'parts', 'products', 'causes']"), false);
 });
 
 test('base-data APIs are exposed only when the optional module service is installed', async () => {
@@ -235,3 +241,5 @@ test('combined Apps Script installation file contains all services and parses', 
     assert.ok(bundle.includes(marker), `combined Apps Script file missing ${marker}`);
   }
 });
+
+test('waste forms use the existing shared operator and product lists', () => {\n  assert.equal(waste.fields.find(field => field.id === 'personCode').masterKey, 'operators');\n  assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'parts', 'causes']);\n  assert.equal(waste.masterDataKeys.includes('people'), false);\n});\n
