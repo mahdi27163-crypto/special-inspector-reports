@@ -27,7 +27,7 @@ function buildPages(){
  root.innerHTML=html;
 }
 function drawSwitcher(){if(!selector)return;const a=modules.filter(m=>m.enabled&&m.available);if(!a.some(m=>m.id!=='special-inspector')){selector.parentElement.classList.add('hidden');return;}if(!a.some(m=>m.id==='special-inspector'))a.unshift({id:'special-inspector',title:'گزارش بازرسان ویژه'});selector.parentElement.classList.remove('hidden');selector.innerHTML=a.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+'</option>').join('');selector.value=active;}
-async function refresh(){ensure();try{if(online()){const r=await call('getModuleRegistry',token);modules=r.modules||[];await PWA.cacheModuleRegistry(modules);}else{modules=await PWA.getModuleRegistry();}drawSwitcher();}catch(e){console.warn('Module registry:',e);}}
+async function refresh(){ensure();try{if(online()){const r=await call('getModuleRegistry',token);modules=r.modules||[];await PWA.cacheModuleRegistry(modules,data?.user?.username);}else{modules=await PWA.getModuleRegistry(data?.user?.username);}drawSwitcher();}catch(e){console.warn('Module registry:',e);}}
 async function switchTo(id){
  if(id===active)return;const m=modules.find(x=>x.id===id&&x.enabled&&x.available);if(!m){alert('ماژول فعال نیست یا مجوز دسترسی آن ثبت نشده است.');drawSwitcher();return;}
  if(id==='special-inspector'){active=id;state=null;root.innerHTML='';nav.innerHTML=originalNav;selector.value=id;await window.refresh();await refresh();return;}
