@@ -277,71 +277,73 @@ const MODULE_BASE_EXTENSION_START_ = 9;
 const MODULE_BASE_EXTENSION_HEADERS_ = [
   'شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'
 ];
-const MODULE_BASE_GROUPS_ = ['shifts', 'people', 'stations', 'parts', 'products', 'causes'];
+// Only waste-specific lists are stored after the eight immutable legacy columns.
+// Shifts, inspectors, operators, defects, customers and products always come from readBase_().
+const MODULE_BASE_GROUPS_ = ['stations', 'parts', 'causes'];
+const MODULE_BASE_SHARED_SCOPE_ = 'shared';
 
 function moduleValidateBaseData_(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error('ساختار اطلاعات پایه ماژول معتبر نیست.');
+    throw new Error('ساختار اطلاعات تکمیلی ضایعات معتبر نیست.');
   }
   const output = {};
   MODULE_BASE_GROUPS_.forEach(group => {
     if (!Array.isArray(input[group])) throw new Error('فهرست ' + group + ' باید آرایه باشد.');
-    const values = input[group].map((item, index) => {
-      if (group === 'people') {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) {
-          throw new Error('اطلاعات اپراتور شماره ' + (index + 1) + ' معتبر نیست.');
-        }
-        const code = String(item.code || '').trim();
-        const name = String(item.name || '').trim();
-        if (!code || !name) throw new Error('کد و نام همه اپراتورها الزامی است.');
-        if (code.length > 80 || name.length > 200) throw new Error('کد یا نام اپراتور بیش از حد مجاز طولانی است.');
-        return { code, name };
-      }
-      const value = String(item === null || item === undefined ? '' : item).trim();
-      if (value.length > 200) throw new Error('یکی از مقادیر اطلاعات پایه بیش از حد مجاز طولانی است.');
-      return value;
-    }).filter(item => group === 'people' ? item.code && item.name : Boolean(item));
-
-    const keys = values.map(item => group === 'people' ? item.code.toLowerCase() : item.toLowerCase());
+    const values = input[group].map(item => String(item === null || item === undefined ? '' : item).trim())
+      .filter(Boolean);
+    if (values.some(value => value.length > 200)) throw new Error('یکی از مقادیر اطلاعات پایه بیش از حد مجاز طولانی است.');
+    const keys = values.map(value => value.toLocaleLowerCase());
     if (new Set(keys).size !== keys.length) throw new Error('در فهرست ' + group + ' مقدار تکراری وجود دارد.');
     output[group] = values;
   });
   return output;
 }
 
-function readModuleBaseData_(moduleId) {
+function readModuleBaseData_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
   if (!sh) throw new Error('شیت اطلاعات پایه پیدا نشد.');
-  const empty = { shifts: [], people: [], stations: [], parts: [], products: [], causes: [] };
-  if (sh.getLastColumn() < MODULE_BASE_EXTENSION_START_ || sh.getLastRow() < 1) return empty;
-
+  const base = readBase_();
+  const result = {
+    shifts: base.shifts || [],
+    inspectors: base.inspectors || [],
+    operators: base.operators || [],
+    defects: base.defects || [],
+    customers: base.customers || [],
+    products: base.products || [],
+    stations: [], parts: [], causes: []
+  };
+  if (sh.getLastColumn() < MODULE_BASE_EXTENSION_START_ || sh.getLastRow() < 1) return result;
   const headers = sh.getRange(1, MODULE_BASE_EXTENSION_START_, 1, MODULE_BASE_EXTENSION_HEADERS_.length)
     .getDisplayValues()[0].map(String);
-  if (headers.every(value => !value.trim())) return empty;
+  if (headers.every(value => !value.trim())) return result;
   if (JSON.stringify(headers) !== JSON.stringify(MODULE_BASE_EXTENSION_HEADERS_)) {
-    throw new Error('ساختار ستون‌های افزوده اطلاعات پایه معتبر نیست؛ خواندن ماژول متوقف شد.');
+    throw new Error('ساختار ستون‌های افزوده اطلاعات پایه معتبر نیست؛ خواندن متوقف شد.');
   }
-
-  const lastRow = sh.getLastRow();
-  if (lastRow < 2) return empty;
-  const rows = sh.getRange(2, MODULE_BASE_EXTENSION_START_, lastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues();
+  if (sh.getLastRow() < 2) return result;
+  const rows = sh.getRange(2, MODULE_BASE_EXTENSION_START_, sh.getLastRow() - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues();
+  const seen = { stations: new Set(), parts: new Set(), causes: new Set() };
   rows.forEach(row => {
-    if (String(row[0] || '').trim() !== moduleId) return;
+    const scope = String(row[0] || '').trim();
+    if (!scope) return;
+    if (scope !== MODULE_BASE_SHARED_SCOPE_) {
+      throw new Error('ردیف اطلاعات تکمیلی با دامنه ناشناخته وجود دارد؛ برای جلوگیری از تداخل، خواندن متوقف شد.');
+    }
     const group = String(row[1] || '').trim();
     if (MODULE_BASE_GROUPS_.indexOf(group) < 0) throw new Error('گروه اطلاعات پایه ناشناخته است: ' + group);
     const active = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
     if (!active) return;
-    const item = group === 'people'
-      ? { code: String(row[2] || ''), name: String(row[3] || ''), sortOrder: Number(row[4]) || 0 }
-      : { value: String(row[3] || ''), sortOrder: Number(row[4]) || 0 };
-    if (group === 'people') empty.people.push(item);
-    else empty[group].push(item);
+    const value = String(row[3] || '').trim();
+    if (!value) return;
+    const key = value.toLocaleLowerCase();
+    if (seen[group].has(key)) throw new Error('در فهرست مشترک ' + group + ' مقدار تکراری وجود دارد.');
+    seen[group].add(key);
+    result[group].push({ value, sortOrder: Number(row[4]) || 0 });
   });
   MODULE_BASE_GROUPS_.forEach(group => {
-    empty[group].sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
-    if (group !== 'people') empty[group] = empty[group].map(item => item.value);
+    result[group].sort((a, b) => a.sortOrder - b.sortOrder);
+    result[group] = result[group].map(item => item.value);
   });
-  return empty;
+  return result;
 }
 
 function getModuleBaseData(token, moduleId) {
@@ -353,7 +355,7 @@ function getModuleBaseData(token, moduleId) {
   const permissionSheet = modulePermissionSheet_(false);
   const grants = moduleCapabilitiesForUser_(user, moduleId, permissionSheet);
   if (grants.indexOf('base-data') < 0) throw new Error('برای مشاهده اطلاعات پایه این ماژول مجوز ندارید.');
-  return moduleId === 'special-inspector' ? readBase_() : readModuleBaseData_(moduleId);
+  return moduleId === 'special-inspector' ? readBase_() : readModuleBaseData_();
 }
 
 function saveModuleBaseData(token, moduleId, input) {
@@ -361,15 +363,12 @@ function saveModuleBaseData(token, moduleId, input) {
   if (normalizeRole_(user.role) !== 'admin') throw new Error('فقط مدیر سیستم مجاز به ویرایش اطلاعات پایه است.');
   moduleId = String(moduleId || '').trim();
   const module = moduleRegistry_().find(item => item.id === moduleId);
-  if (!module) throw new Error('شناسه ماژول معتبر نیست.');
-  if (!module.enabled || moduleId === 'special-inspector') {
-    throw new Error('این عملیات فقط برای ماژول ضایعات فعال‌شده مجاز است.');
-  }
+  if (!module || module.kind !== 'waste') throw new Error('این عملیات فقط برای اطلاعات تکمیلی ماژول‌های ضایعات مجاز است.');
+  if (!module.enabled) throw new Error('تا زمان فعال‌سازی رسمی ماژول، ویرایش فهرست‌های ضایعات مجاز نیست.');
   const permissionSheet = modulePermissionSheet_(false);
   const grants = moduleCapabilitiesForUser_(user, moduleId, permissionSheet);
   if (grants.indexOf('base-data') < 0) throw new Error('برای ویرایش اطلاعات پایه این ماژول مجوز ندارید.');
   const clean = moduleValidateBaseData_(input);
-
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
   try {
@@ -381,8 +380,9 @@ function saveModuleBaseData(token, moduleId, input) {
       const preflightLastRow = sh.getLastRow();
       if (preflightLastRow >= 2) {
         const extensionData = sh.getRange(2, MODULE_BASE_EXTENSION_START_, preflightLastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues();
-        const occupied = extensionData.some(row => row.some(value => value !== '' && value !== null));
-        if (occupied) throw new Error('در ستون‌های افزوده اطلاعات پایه داده‌ای بدون سرستون وجود دارد؛ پیش از هر تغییری بررسی دستی لازم است.');
+        if (extensionData.some(row => row.some(value => value !== '' && value !== null))) {
+          throw new Error('در ستون‌های افزوده داده‌ای بدون سرستون وجود دارد؛ ذخیره متوقف شد.');
+        }
       }
       headerRange.setValues([MODULE_BASE_EXTENSION_HEADERS_]);
       headerRange.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold')
@@ -390,33 +390,33 @@ function saveModuleBaseData(token, moduleId, input) {
     } else if (JSON.stringify(headers) !== JSON.stringify(MODULE_BASE_EXTENSION_HEADERS_)) {
       throw new Error('ستون‌های افزوده اطلاعات پایه با الگوی ماژول سازگار نیستند؛ هیچ داده‌ای تغییر نکرد.');
     }
-
     const lastRow = sh.getLastRow();
     const existing = lastRow >= 2
       ? sh.getRange(2, MODULE_BASE_EXTENSION_START_, lastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues()
       : [];
-    const preserved = existing.filter(row => String(row[0] || '').trim() !== moduleId);
-    const unknown = preserved.filter(row => {
-      const existingModuleId = String(row[0] || '').trim();
-      return existingModuleId && !moduleRegistry_().some(item => item.id === existingModuleId);
+    const preserved = [];
+    existing.forEach(row => {
+      const scope = String(row[0] || '').trim();
+      if (!scope) return;
+      if (scope !== MODULE_BASE_SHARED_SCOPE_) {
+        throw new Error('داده‌ای با دامنه ناشناخته در ستون‌های افزوده وجود دارد؛ ذخیره متوقف شد.');
+      }
+      const group = String(row[1] || '').trim();
+      if (MODULE_BASE_GROUPS_.indexOf(group) < 0) {
+        throw new Error('گروه اطلاعات تکمیلی ناشناخته است؛ ذخیره متوقف شد.');
+      }
     });
-    if (unknown.length) throw new Error('داده‌هایی با شناسه ماژول ناشناخته در ستون‌های افزوده وجود دارد؛ ذخیره متوقف شد.');
-
     const next = [];
     MODULE_BASE_GROUPS_.forEach(group => {
-      clean[group].forEach((item, index) => {
-        const code = group === 'people' ? item.code : '';
-        const title = group === 'people' ? item.name : item;
-        next.push([moduleId, group, code, title, index + 1, true]);
+      clean[group].forEach((value, index) => {
+        next.push([MODULE_BASE_SHARED_SCOPE_, group, '', value, index + 1, true]);
       });
     });
-    const output = preserved.concat(next);
-    const clearCount = Math.max(0, lastRow - 1, output.length);
+    const clearCount = Math.max(0, lastRow - 1, existing.length);
     if (clearCount) sh.getRange(2, MODULE_BASE_EXTENSION_START_, clearCount, MODULE_BASE_EXTENSION_HEADERS_.length).clearContent();
-    if (output.length) {
-      sh.getRange(2, MODULE_BASE_EXTENSION_START_, output.length, MODULE_BASE_EXTENSION_HEADERS_.length).setValues(output);
-    }
-    return { saved: true, moduleId, counts: Object.fromEntries(MODULE_BASE_GROUPS_.map(group => [group, clean[group].length])) };
+    if (next.length) sh.getRange(2, MODULE_BASE_EXTENSION_START_, next.length, MODULE_BASE_EXTENSION_HEADERS_.length).setValues(next);
+    return { saved: true, scope: MODULE_BASE_SHARED_SCOPE_, sharedAcrossWasteModules: true,
+      counts: Object.fromEntries(MODULE_BASE_GROUPS_.map(group => [group, clean[group].length])) };
   } finally {
     lock.releaseLock();
   }
