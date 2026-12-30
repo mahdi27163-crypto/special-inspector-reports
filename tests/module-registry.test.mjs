@@ -196,3 +196,20 @@ test('legacy API dispatch remains backward-compatible when ModuleService is abse
   assert.ok(source.includes('allowed.getModuleRegistry=getModuleRegistry'));
   assert.ok(source.includes('allowed.migrateLegacyModulePermissions=migrateLegacyModulePermissions'));
 });
+
+test('module base-data service is namespaced after the eight legacy columns', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  assert.ok(source.includes('const MODULE_BASE_EXTENSION_START_ = 9'));
+  assert.ok(source.includes("const MODULE_BASE_EXTENSION_HEADERS_"));
+  assert.ok(source.includes('readModuleBaseData_'));
+  assert.ok(source.includes('saveModuleBaseData'));
+  assert.ok(source.includes('getRange(2, MODULE_BASE_EXTENSION_START_'));
+  assert.ok(source.includes('getRange(1, MODULE_BASE_EXTENSION_START_'));
+  assert.ok(source.includes("if (!module.enabled || moduleId === 'special-inspector')"));
+});
+
+test('base-data APIs are exposed only when the optional module service is installed', async () => {
+  const source = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
+  assert.ok(source.includes('allowed.getModuleBaseData=getModuleBaseData'));
+  assert.ok(source.includes('allowed.saveModuleBaseData=saveModuleBaseData'));
+});
