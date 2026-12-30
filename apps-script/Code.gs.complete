@@ -1765,7 +1765,8 @@ function listModuleRecords(token, moduleId, filters) {
 function wasteNormalizeWeight_(value, label) {
   const number = Number(String(value === undefined || value === null || value === '' ? 0 : value)
     .replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
-    .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+    .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
+    .replace(/٫/g, '.'));
   if (!Number.isFinite(number) || number < 0 || number > 1000000000) {
     throw new Error('فیلد «' + label + '» باید وزن عددی نامنفی و معتبر باشد.');
   }
