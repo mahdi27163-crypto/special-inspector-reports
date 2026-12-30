@@ -64,6 +64,54 @@ function moduleMigrationPreflight() {
   addCheck('legacy-user-headers', userHeadersMatch,
     userHeadersMatch ? 'ساختار هشت‌ستونی کاربران حفظ شده است.' : 'ساختار شیت کاربران نیازمند بررسی دستی است.');
 
+  // A username collision can make session lookup ambiguous and would create duplicate grants.
+  const usernameValues = users && users.getLastRow() >= 2
+    ? users.getRange(2, 1, users.getLastRow() - 1, 1).getDisplayValues()
+    : [];
+  const seenUsernames = new Set();
+  const duplicateUsernames = [];
+  usernameValues.forEach((row, index) => {
+    const username = String(row[0] || '').trim();
+    if (!username) return;
+    const key = username.toLocaleLowerCase();
+    if (seenUsernames.has(key)) duplicateUsernames.push({ row: index + 2, username });
+    else seenUsernames.add(key);
+  });
+  addCheck('unique-usernames', duplicateUsernames.length === 0,
+    duplicateUsernames.length
+      ? 'نام کاربری تکراری یا غیرقابل‌تمایز در ردیف‌های کاربران وجود دارد: ' +
+        duplicateUsernames.map(item => item.row + ' (' + item.username + ')').join('، ')
+      : 'نام‌های کاربری خالی از تعارض هستند.');
+
+  // The one-time migration is safe only when the permission sheet is absent,
+  // blank, or contains exactly the expected header row.
+  const permissionSheetName = MODULE_CONFIG_.PERMISSION_SHEET;
+  const permissionSheet = sheetByName(permissionSheetName);
+  let permissionSheetOk = true;
+  let permissionSheetDetail = 'شیت مجوزها هنوز وجود ندارد؛ وضعیت مناسب برای مهاجرت اولیه است.';
+  if (permissionSheet) {
+    const permissionLastRow = permissionSheet.getLastRow();
+    if (permissionLastRow === 0) {
+      permissionSheetDetail = 'شیت مجوزها خالی است؛ مهاجرت می‌تواند سرستون‌ها را ایجاد کند.';
+    } else {
+      const permissionHeaders = permissionSheet.getRange(
+        1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length
+      ).getDisplayValues()[0].map(String);
+      const permissionHeadersMatch =
+        JSON.stringify(permissionHeaders) === JSON.stringify(MODULE_CONFIG_.PERMISSION_HEADERS);
+      if (!permissionHeadersMatch) {
+        permissionSheetOk = false;
+        permissionSheetDetail = 'سرستون‌های شیت مجوزها با الگوی مورد انتظار مطابقت ندارند.';
+      } else if (permissionLastRow > 1) {
+        permissionSheetOk = false;
+        permissionSheetDetail = 'شیت مجوزها دارای داده است؛ مهاجرت یک‌باره برای جلوگیری از بازنویسی متوقف خواهد شد.';
+      } else {
+        permissionSheetDetail = 'شیت مجوزها فقط سرستون معتبر دارد و برای مهاجرت اولیه آماده است.';
+      }
+    }
+  }
+  addCheck('module-permission-sheet', permissionSheetOk, permissionSheetDetail);
+
   const existingCore = [CFG.REPORTS, CFG.ARCHIVE].map(name => {
     const sh = sheetByName(name);
     return {
@@ -86,11 +134,11 @@ function moduleMigrationPreflight() {
       moduleId: item.moduleId,
       report: { name: item.report, exists: Boolean(report), lastRow: report ? report.getLastRow() : 0 },
       archive: { name: item.archive, exists: Boolean(archive), lastRow: archive ? archive.getLastRow() : 0 },
-      safeToCreateAfterApproval: (!report || report.getLastRow() === 0) && (!archive || archive.getLastRow() === 0)
+      safeToCreateAfterApproval: !report && !archive
     };
   });
   addCheck('planned-sheet-name-collisions', planned.every(x => x.safeToCreateAfterApproval),
-    planned.every(x => x.safeToCreateAfterApproval) ? 'نام شیت‌های مقصد آزاد است یا شیت موجود خالی است.' : 'حداقل یک شیت مقصد از قبل دارای داده است؛ پیش از هر اقدامی بررسی دستی لازم است.');
+    planned.every(x => x.safeToCreateAfterApproval) ? 'هر چهار نام شیت مقصد آزاد است.' : 'حداقل یک شیت مقصد از قبل وجود دارد؛ حتی اگر خالی باشد، پیش از هر اقدامی بررسی دستی لازم است.');
 
   const blocking = checks.filter(x => !x.ok);
   return {
@@ -103,4 +151,11 @@ function moduleMigrationPreflight() {
     plannedWasteSheets: planned,
     note: 'این گزارش فقط بررسی می‌کند. هیچ شیت، سلول، مجوز یا داده‌ای ایجاد یا تغییر داده نشده است.'
   };
+}
+
+
+/** Convenience runner: prints the complete read-only preflight report to the execution log. */
+function showModuleMigrationPreflight() {
+  const result = moduleMigrationPreflight();
+  Logger.log(JSON.stringify(result, null, 2));
 }
