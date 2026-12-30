@@ -801,7 +801,17 @@ function deleteModuleRecord(token, moduleId, recordId) {
     const schema = validateWasteSheet_(report, module);
     const archiveSchema = validateWasteSheet_(archive, module);
     const found = wasteFindRow_(report, schema, recordId);
-    if (!found) throw new Error('گزارش در سوابق فعال همین ماژول پیدا نشد.');
+    if (!found) {
+      const alreadyArchived = wasteFindRow_(archive, archiveSchema, recordId);
+      if (alreadyArchived) {
+        const archivedOwner = String(alreadyArchived.values[archiveSchema.index['کاربر ثبت‌کننده']] || '');
+        if (archivedOwner !== String(user.username) && !grants.includes('edit-any')) {
+          throw new Error('فقط صاحب گزارش یا مدیر دارای مجوز مجاز است.');
+        }
+        return { archived: true, alreadyArchived: true, id: String(recordId) };
+      }
+      throw new Error('گزارش در سوابق فعال همین ماژول پیدا نشد.');
+    }
     const owner = String(found.values[schema.index['کاربر ثبت‌کننده']] || '');
     if (owner !== String(user.username) && !grants.includes('edit-any')) throw new Error('فقط صاحب گزارش یا مدیر دارای مجوز مجاز است.');
     const archived = new Array(archiveSchema.headers.length).fill('');
