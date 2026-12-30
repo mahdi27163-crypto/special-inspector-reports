@@ -240,6 +240,10 @@ test('combined Apps Script installation file contains all services and parses', 
   for (const marker of ['function doPost(', 'function getModuleRegistry(', 'function saveModuleBaseData(', 'function moduleMigrationPreflight()']) {
     assert.ok(bundle.includes(marker), `combined Apps Script file missing ${marker}`);
   }
+  const code = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
+  const modules = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const preflight = await readFile(new URL('../apps-script/ModulePreflight.gs', import.meta.url), 'utf8');
+  assert.equal(bundle, code + '\n' + modules + '\n' + preflight, 'installation bundle must exactly match the three maintained source files');
 });
 
 test('waste forms use the existing shared operator and product lists', () => {
