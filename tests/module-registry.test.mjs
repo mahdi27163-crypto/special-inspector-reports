@@ -376,8 +376,8 @@ test('waste record services are isolated, permission-gated and never provision s
   const listHandler = source.slice(listStart, listEnd < 0 ? source.length : listEnd);
   assert.ok(listHandler.includes("if (!sh || !archive)"),
     'direct history reads must fail closed if either required storage sheet is missing');
-  assert.ok(listHandler.includes('validateWasteSheet_(sh, module)'));
-  assert.ok(listHandler.includes('validateWasteSheet_(archive, module)'));
+  assert.ok(listHandler.includes('validateWasteSheetPair_(sh, archive, module)'),
+    'history reads must reject mismatched report/archive schemas before reading records');
   assert.ok(source.includes("filters.scope === 'all'"));
   assert.ok(source.includes("owner !== String(user.username) && !grants.includes('edit-any')"));
   assert.ok(source.includes('wasteSyncCauseColumns_'));
@@ -587,9 +587,10 @@ test('waste cause synchronization never requests a zero-width sheet range', asyn
   const start = source.indexOf('function wasteSyncCauseColumns_(');
   const end = source.indexOf('\nfunction ', start + 10);
   const fn = source.slice(start, end < 0 ? source.length : end);
-  assert.ok(fn.includes('if (additions.length) {'));
-  assert.ok(fn.includes('report.getRange(1, reportSchema.headers.length + 1, 1, additions.length)'));
+  assert.ok(fn.includes('if (reportMissing.length) {'));
+  assert.ok(fn.includes('report.getRange(1, reportSchema.headers.length + 1, 1, reportMissing.length)'));
   assert.ok(fn.includes('if (archiveMissing.length)'));
+  assert.ok(fn.includes('archive.getRange(1, archiveSchema.headers.length + 1, 1, archiveMissing.length)'));
 });
 
 test('all module UI actions are exposed through the authenticated Apps Script bridge', async () => {
