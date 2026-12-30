@@ -195,7 +195,7 @@ test('admin UI runs the one-time migration through the authenticated online sess
   assert.ok(handler.includes("call('migrateLegacyModulePermissions',token)"));
   assert.ok(handler.includes("result.migrated!==true"));
 });
-\ntest('Apps Script module registry stays aligned with the declarative registry', async () => {
+test('Apps Script module registry stays aligned with the declarative registry', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   for (const module of registry.modules) {
     assert.ok(source.includes(`id: '${module.id}'`), `server registry missing ${module.id}`);
