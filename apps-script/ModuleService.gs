@@ -525,7 +525,8 @@ function wasteSyncCauseColumns_(module, base) {
     !reportSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
   );
   if (!additions.length) return { report, archive, reportSchema, archiveSchema };
-  const archiveMissing = additions.filter(name =>
+  const archiveMissing = reportSchema.dynamic.concat(additions).filter((name, index, all) =>
+    all.findIndex(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()) === index &&
     !archiveSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
   );
   if (reportSchema.dynamic.some(name => desired.some(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()) === false)) {
@@ -717,11 +718,8 @@ function saveModuleRecord(token, moduleId, record) {
       if (!allowedCauses.includes(name)) throw new Error('علت ضایعات «' + name + '» در فهرست مشترک فعال نیست.');
     });
     const weights = {};
-    let totalWeight = 0;
     allowedCauses.forEach(name => {
-      const value = wasteNormalizeInteger_(incoming[name] === undefined ? 0 : incoming[name], 'وزن ' + name, true);
-      weights[name] = value;
-      totalWeight += value;
+      weights[name] = wasteNormalizeInteger_(incoming[name] === undefined ? 0 : incoming[name], 'وزن ' + name, true);
     });
     if (!allowedCauses.length) throw new Error('ابتدا حداقل یک علت ضایعات را در اطلاعات پایه تعریف کنید.');
     const id = recordId || Utilities.getUuid();
@@ -745,7 +743,15 @@ function saveModuleRecord(token, moduleId, record) {
     set('زمان ثبت', old ? old.values[schema.index['زمان ثبت']] : now);
     set('آخرین ویرایش', now);
     set('زمان حذف', '');
-    schema.dynamic.forEach(name => set(name, weights[name] === undefined ? 0 : weights[name]));
+    let totalWeight = 0;
+    schema.dynamic.forEach(name => {
+      const value = weights[name] !== undefined
+        ? weights[name]
+        : (old ? Math.max(0, Number(old.values[schema.index[name]]) || 0) : 0);
+      set(name, value);
+      totalWeight += value;
+    });
+    set('جمع وزن (گرم)', totalWeight);
     if (old) sh.getRange(old.rowNumber, 1, 1, schema.headers.length).setValues([row]);
     else sh.getRange(sh.getLastRow() + 1, 1, 1, schema.headers.length).setValues([row]);
     return { saved: true, id, totalWeight, quantity };
