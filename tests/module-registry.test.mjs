@@ -181,7 +181,21 @@ test('module permission service is server-authoritative and migration is admin-o
   assert.ok(source.includes('moduleCapabilitiesForUser_'));
 });
 
-test('Apps Script module registry stays aligned with the declarative registry', async () => {
+test('admin UI runs the one-time migration through the authenticated online session', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="modulePermissionMigrationPanel"'));
+  assert.ok(html.includes('onclick="migrateLegacyModulePermissionsUI()"'));
+  const start = html.indexOf('async function migrateLegacyModulePermissionsUI()');
+  assert.ok(start >= 0);
+  const end = html.indexOf('function loadUsers(){', start);
+  const handler = html.slice(start, end);
+  assert.ok(handler.includes("isAdminRole(data?.user?.role)"));
+  assert.ok(handler.includes("!token||!navigator.onLine"));
+  assert.ok(handler.includes("confirm("));
+  assert.ok(handler.includes("call('migrateLegacyModulePermissions',token)"));
+  assert.ok(handler.includes("result.migrated!==true"));
+});
+\ntest('Apps Script module registry stays aligned with the declarative registry', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   for (const module of registry.modules) {
     assert.ok(source.includes(`id: '${module.id}'`), `server registry missing ${module.id}`);
