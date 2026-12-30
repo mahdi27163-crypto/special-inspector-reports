@@ -1551,7 +1551,7 @@ function saveModuleBaseData(token, moduleId, input) {
 
 // -----------------------------------------------------------------------------
 // Waste-module record service. Sheets are provisioned only by an explicit
-// administrator action after the module has been enabled in the server registry.
+// administrator action; preparation does not enable the module or grant user access.
 // -----------------------------------------------------------------------------
 const WASTE_FIXED_HEADERS_ = [
   'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO',
