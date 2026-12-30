@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "transport": {
+    "endpoint": "existing-apps-script-web-app",
+    "method": "POST",
+    "envelope": {
+      "action": "string",
+      "args": "array"
+    },
+    "authentication": "existing-session-token"
+  },
+  "operations": [
+    {
+      "action": "getModuleRegistry",
+      "capability": "authenticated",
+      "readOnly": true,
+      "args": [
+        "token"
+      ],
+      "result": "modules granted to the signed-in user only"
+    },
+    {
+      "action": "getModuleAppData",
+      "capability": "module-access",
+      "readOnly": true,
+      "args": [
+        "token",
+        "moduleId"
+      ],
+      "result": "module-specific base data, records, archive and statistics"
+    },
+    {
+      "action": "listModuleRecords",
+      "capability": "history",
+      "readOnly": true,
+      "args": [
+        "token",
+        "moduleId",
+        "filters"
+      ],
+      "result": "records scoped by moduleId and owner unless broader access is granted"
+    },
+    {
+      "action": "saveModuleRecord",
+      "capability": "entry-or-edit-own",
+      "readOnly": false,
+      "args": [
+        "token",
+        "moduleId",
+        "record"
+      ],
+      "result": "saved record with server-generated id and timestamps"
+    },
+    {
+      "action": "deleteModuleRecord",
+      "capability": "edit-own-or-edit-any",
+      "readOnly": false,
+      "args": [
+        "token",
+        "moduleId",
+        "recordId"
+      ],
+      "result": "soft-deleted record in that module archive"
+    },
+    {
+      "action": "restoreModuleRecord",
+      "capability": "archive",
+      "readOnly": false,
+      "args": [
+        "token",
+        "moduleId",
+        "recordId"
+      ],
+      "result": "restored record in its original module"
+    },
+    {
+      "action": "listModuleBaseData",
+      "capability": "base-data",
+      "readOnly": true,
+      "args": [
+        "token",
+        "moduleId"
+      ],
+      "result": "namespaced master-data lists"
+    },
+    {
+      "action": "saveModuleBaseData",
+      "capability": "base-data-admin",
+      "readOnly": false,
+      "args": [
+        "token",
+        "moduleId",
+        "baseData"
+      ],
+      "result": "validated module-specific base data"
+    },
+    {
+      "action": "getUserModulePermissions",
+      "capability": "system-admin",
+      "readOnly": true,
+      "args": [
+        "token",
+        "username"
+      ],
+      "result": "explicit per-module capability grants"
+    },
+    {
+      "action": "setUserModulePermissions",
+      "capability": "system-admin",
+      "readOnly": false,
+      "args": [
+        "token",
+        "username",
+        "grants"
+      ],
+      "result": "validated explicit per-module capability grants"
+    }
+  ],
+  "securityRules": [
+    "Resolve and validate the session on the server for every operation.",
+    "Reject unknown, disabled or planned module IDs before reading or writing any sheet.",
+    "Never trust a moduleId, owner, role or capability supplied by the browser without server-side verification.",
+    "Derive record owner from the authenticated session for new records.",
+    "Scope all record lookups by both moduleId and recordId.",
+    "Check the required capability before accessing a module sheet.",
+    "Use script locks for writes and schema changes.",
+    "Do not create or migrate sheets as a side effect of login or read-only requests."
+  ]
+}
