@@ -265,3 +265,145 @@ function setUserModulePermissions(token, username, moduleId, capabilities) {
     lock.releaseLock();
   }
 }
+
+
+const MODULE_BASE_EXTENSION_START_ = 9;
+const MODULE_BASE_EXTENSION_HEADERS_ = [
+  'شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'
+];
+const MODULE_BASE_GROUPS_ = ['shifts', 'people', 'stations', 'parts', 'products', 'causes'];
+
+function moduleValidateBaseData_(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('ساختار اطلاعات پایه ماژول معتبر نیست.');
+  }
+  const output = {};
+  MODULE_BASE_GROUPS_.forEach(group => {
+    if (!Array.isArray(input[group])) throw new Error('فهرست ' + group + ' باید آرایه باشد.');
+    const values = input[group].map((item, index) => {
+      if (group === 'people') {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          throw new Error('اطلاعات اپراتور شماره ' + (index + 1) + ' معتبر نیست.');
+        }
+        const code = String(item.code || '').trim();
+        const name = String(item.name || '').trim();
+        if (!code || !name) throw new Error('کد و نام همه اپراتورها الزامی است.');
+        return { code, name };
+      }
+      const value = String(item === null || item === undefined ? '' : item).trim();
+      return value;
+    }).filter(item => group === 'people' ? item.code && item.name : Boolean(item));
+
+    const keys = values.map(item => group === 'people' ? item.code.toLowerCase() : item.toLowerCase());
+    if (new Set(keys).size !== keys.length) throw new Error('در فهرست ' + group + ' مقدار تکراری وجود دارد.');
+    output[group] = values;
+  });
+  return output;
+}
+
+function readModuleBaseData_(moduleId) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
+  if (!sh) throw new Error('شیت اطلاعات پایه پیدا نشد.');
+  const empty = { shifts: [], people: [], stations: [], parts: [], products: [], causes: [] };
+  if (sh.getLastColumn() < MODULE_BASE_EXTENSION_START_ || sh.getLastRow() < 1) return empty;
+
+  const headers = sh.getRange(1, MODULE_BASE_EXTENSION_START_, 1, MODULE_BASE_EXTENSION_HEADERS_.length)
+    .getDisplayValues()[0].map(String);
+  if (headers.every(value => !value.trim())) return empty;
+  if (JSON.stringify(headers) !== JSON.stringify(MODULE_BASE_EXTENSION_HEADERS_)) {
+    throw new Error('ساختار ستون‌های افزوده اطلاعات پایه معتبر نیست؛ خواندن ماژول متوقف شد.');
+  }
+
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return empty;
+  const rows = sh.getRange(2, MODULE_BASE_EXTENSION_START_, lastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues();
+  rows.forEach(row => {
+    if (String(row[0] || '').trim() !== moduleId) return;
+    const group = String(row[1] || '').trim();
+    if (MODULE_BASE_GROUPS_.indexOf(group) < 0) throw new Error('گروه اطلاعات پایه ناشناخته است: ' + group);
+    const active = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
+    if (!active) return;
+    const item = group === 'people'
+      ? { code: String(row[2] || ''), name: String(row[3] || ''), sortOrder: Number(row[4]) || 0 }
+      : { value: String(row[3] || ''), sortOrder: Number(row[4]) || 0 };
+    if (group === 'people') empty.people.push(item);
+    else empty[group].push(item);
+  });
+  MODULE_BASE_GROUPS_.forEach(group => {
+    empty[group].sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+    if (group !== 'people') empty[group] = empty[group].map(item => item.value);
+  });
+  return empty;
+}
+
+function getModuleBaseData(token, moduleId) {
+  const user = session_(token);
+  moduleId = String(moduleId || '').trim();
+  const module = moduleRegistry_().find(item => item.id === moduleId);
+  if (!module) throw new Error('شناسه ماژول معتبر نیست.');
+  if (!module.enabled) throw new Error('این بخش هنوز آماده بهره‌برداری نیست.');
+  const permissionSheet = modulePermissionSheet_(false);
+  const grants = moduleCapabilitiesForUser_(user, moduleId, permissionSheet);
+  if (grants.indexOf('base-data') < 0) throw new Error('برای مشاهده اطلاعات پایه این ماژول مجوز ندارید.');
+  return moduleId === 'special-inspector' ? readBase_() : readModuleBaseData_(moduleId);
+}
+
+function saveModuleBaseData(token, moduleId, input) {
+  const user = session_(token);
+  if (normalizeRole_(user.role) !== 'admin') throw new Error('فقط مدیر سیستم مجاز به ویرایش اطلاعات پایه است.');
+  moduleId = String(moduleId || '').trim();
+  const module = moduleRegistry_().find(item => item.id === moduleId);
+  if (!module) throw new Error('شناسه ماژول معتبر نیست.');
+  if (!module.enabled || moduleId === 'special-inspector') {
+    throw new Error('این عملیات فقط برای ماژول ضایعات فعال‌شده مجاز است.');
+  }
+  const permissionSheet = modulePermissionSheet_(false);
+  const grants = moduleCapabilitiesForUser_(user, moduleId, permissionSheet);
+  if (grants.indexOf('base-data') < 0) throw new Error('برای ویرایش اطلاعات پایه این ماژول مجوز ندارید.');
+  const clean = moduleValidateBaseData_(input);
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
+  try {
+    const sh = SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
+    if (!sh) throw new Error('شیت اطلاعات پایه پیدا نشد.');
+    const headerRange = sh.getRange(1, MODULE_BASE_EXTENSION_START_, 1, MODULE_BASE_EXTENSION_HEADERS_.length);
+    const headers = headerRange.getDisplayValues()[0].map(String);
+    if (headers.every(value => !value.trim())) {
+      headerRange.setValues([MODULE_BASE_EXTENSION_HEADERS_]);
+      headerRange.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold')
+        .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+    } else if (JSON.stringify(headers) !== JSON.stringify(MODULE_BASE_EXTENSION_HEADERS_)) {
+      throw new Error('ستون‌های افزوده اطلاعات پایه با الگوی ماژول سازگار نیستند؛ هیچ داده‌ای تغییر نکرد.');
+    }
+
+    const lastRow = sh.getLastRow();
+    const existing = lastRow >= 2
+      ? sh.getRange(2, MODULE_BASE_EXTENSION_START_, lastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues()
+      : [];
+    const preserved = existing.filter(row => String(row[0] || '').trim() !== moduleId);
+    const unknown = preserved.filter(row => {
+      const existingModuleId = String(row[0] || '').trim();
+      return existingModuleId && !moduleRegistry_().some(item => item.id === existingModuleId);
+    });
+    if (unknown.length) throw new Error('داده‌هایی با شناسه ماژول ناشناخته در ستون‌های افزوده وجود دارد؛ ذخیره متوقف شد.');
+
+    const next = [];
+    MODULE_BASE_GROUPS_.forEach(group => {
+      clean[group].forEach((item, index) => {
+        const code = group === 'people' ? item.code : '';
+        const title = group === 'people' ? item.name : item;
+        next.push([moduleId, group, code, title, index + 1, true]);
+      });
+    });
+    const output = preserved.concat(next);
+    const clearCount = Math.max(0, lastRow - 1, output.length);
+    if (clearCount) sh.getRange(2, MODULE_BASE_EXTENSION_START_, clearCount, MODULE_BASE_EXTENSION_HEADERS_.length).clearContent();
+    if (output.length) {
+      sh.getRange(2, MODULE_BASE_EXTENSION_START_, output.length, MODULE_BASE_EXTENSION_HEADERS_.length).setValues(output);
+    }
+    return { saved: true, moduleId, counts: Object.fromEntries(MODULE_BASE_GROUPS_.map(group => [group, clean[group].length])) };
+  } finally {
+    lock.releaseLock();
+  }
+}
