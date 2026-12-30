@@ -166,6 +166,47 @@ test('Google Sheets migration preflight is strictly read-only', async () => {
   assert.ok(source.includes('readOnly: true'));
 });
 
+test('existing module permission rows are audited and preserved instead of blocking preflight', async () => {
+  const service = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const preflight = await readFile(new URL('../apps-script/ModulePreflight.gs', import.meta.url), 'utf8');
+  assert.ok(service.includes('function moduleInspectPermissionRows_('));
+  assert.ok(service.includes('alreadyMigrated: true'));
+  assert.ok(service.includes('noChanges: true'));
+  assert.ok(service.includes("if (audit.state === 'existing-valid')"));
+  assert.ok(preflight.includes("permissionAudit.state === 'existing-valid'"));
+  assert.ok(preflight.includes('permissionSheetAudit: permissionAudit'));
+  assert.ok(preflight.includes('function moduleMigrationPreflight()'));
+});
+
+test('permission audit accepts valid existing grants and rejects duplicate or orphan rows', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const sandbox = { CFG: { REPORTS: 'مرجع ثبت', ARCHIVE: 'بایگانی' } };
+  new Script(source + '\nglobalThis.__audit = moduleInspectPermissionRows_;', { filename: 'ModuleService permission audit' }).runInNewContext(sandbox);
+  const headers = ['نام کاربری', 'شناسه ماژول', 'مجوزها (JSON)', 'فعال', 'به‌روزرسانی‌کننده', 'زمان به‌روزرسانی'];
+  const userRows = [['نام کاربری'], ['sajjad']];
+  const makeSheet = rows => ({
+    getLastRow: () => rows.length,
+    getLastColumn: () => Math.max(...rows.map(row => row.length)),
+    getRange: (row, col, count, width) => ({
+      getDisplayValues: () => rows.slice(row - 1, row - 1 + count).map(item => item.slice(col - 1, col - 1 + width).map(value => value instanceof Date ? value.toISOString() : String(value ?? ''))),
+      getValues: () => rows.slice(row - 1, row - 1 + count).map(item => item.slice(col - 1, col - 1 + width))
+    })
+  });
+  const users = makeSheet(userRows);
+  const valid = makeSheet([headers, ['sajjad', 'special-inspector', JSON.stringify(['entry', 'history']), true, 'admin', new Date()]]);
+  const audit = sandbox.__audit(valid, users);
+  assert.equal(audit.ok, true);
+  assert.equal(audit.state, 'existing-valid');
+  assert.equal(audit.rowCount, 1);
+  const duplicate = makeSheet([headers,
+    ['sajjad', 'special-inspector', JSON.stringify(['entry']), true, 'admin', new Date()],
+    ['SAJJAD', 'special-inspector', JSON.stringify(['history']), true, 'admin', new Date()]
+  ]);
+  assert.equal(sandbox.__audit(duplicate, users).ok, false);
+  const orphan = makeSheet([headers, ['unknown-user', 'special-inspector', JSON.stringify(['entry']), true, 'admin', new Date()]]);
+  assert.equal(sandbox.__audit(orphan, users).ok, false);
+});
+
 test('Apps Script source files parse as valid JavaScript', async () => {
   for (const path of ['../apps-script/Code.gs', '../apps-script/ModuleService.gs', '../apps-script/ModulePreflight.gs']) {
     const source = await readFile(new URL(path, import.meta.url), 'utf8');
