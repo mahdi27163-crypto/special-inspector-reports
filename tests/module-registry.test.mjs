@@ -273,6 +273,17 @@ test('waste record services are isolated, permission-gated and never provision s
   }
 });
 
+test('waste cause synchronization repairs missing archive columns even when report causes are already current', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const start = source.indexOf('function wasteSyncCauseColumns_(');
+  const end = source.indexOf('\\nfunction ', start + 10);
+  const fn = source.slice(start, end < 0 ? source.length : end);
+  assert.ok(fn.includes('const archiveMissing = reportSchema.dynamic.concat(additions)'));
+  assert.ok(fn.includes('if (archiveMissing.length)'));
+  assert.equal(fn.includes('if (!additions.length) return'), false,
+    'archive schema reconciliation must not be skipped when report needs no new cause columns');
+});
+
 test('offline replay applies the latest payload when an edit retains its original mutation ID', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const start = source.indexOf('function saveModuleRecord(');
