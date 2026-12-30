@@ -7,6 +7,7 @@ const registry = await readJson('../modules/registry.json');
 const inspection = await readJson('../modules/templates/inspection-v1.json');
 const waste = await readJson('../modules/templates/waste-v1.json');
 const permissions = await readJson('../modules/permission-model.json');
+const storage = await readJson('../modules/storage-schema.json');
 const duplicates = values => values.filter((value, index) => values.indexOf(value) !== index);
 
 test('registry has a supported schema and one central spreadsheet contract', () => {
@@ -97,4 +98,33 @@ test('permissions are explicit and system administration is separately protected
 test('module sort order is deterministic', () => {
   const orders = registry.modules.map(module => module.sortOrder);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
+});
+
+test('storage schema preserves the current base sheet and namespaces extensions', () => {
+  const base = storage.sharedSheets.baseData;
+  assert.equal(base.name, 'اطلاعات پایه');
+  assert.equal(base.extensionStartColumn, 9);
+  assert.equal(base.legacyColumns.length, 8);
+  assert.deepEqual(base.extensionColumns, ['شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال']);
+  assert.ok(base.migrationRule.includes('Never reorder'));
+});
+
+test('each module has a dedicated report and archive sheet in one spreadsheet', () => {
+  assert.equal(storage.spreadsheetMode, 'single');
+  const sheets = Object.values(storage.modules).flatMap(module => [module.reportSheet, module.archiveSheet]);
+  assert.equal(new Set(sheets).size, sheets.length);
+  assert.equal(storage.modules['special-inspector'].reportSheet, 'مرجع ثبت');
+  assert.equal(storage.modules['special-inspector'].archiveSheet, 'بایگانی');
+  for (const id of ['waste-aluminum', 'waste-tanks']) {
+    assert.ok(storage.modules[id].fixedColumns.includes('کد اپراتور'));
+    assert.ok(storage.modules[id].fixedColumns.includes('وزن') === false);
+    assert.equal(storage.modules[id].dynamicColumns.source, 'causes');
+    assert.equal(storage.modules[id].dynamicColumns.appendOnly, true);
+  }
+});
+
+test('storage invariants prohibit cross-module record mixing and destructive schema changes', () => {
+  assert.ok(storage.invariants.some(rule => rule.includes('own report and archive sheets')));
+  assert.ok(storage.invariants.some(rule => rule.includes('moduleId and owner')));
+  assert.ok(storage.invariants.some(rule => rule.includes('preserved')));
 });
