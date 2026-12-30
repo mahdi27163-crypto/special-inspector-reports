@@ -77,18 +77,27 @@ async function derive(password,salt){
 async function remoteCall(fn,...args){
  if(!API_URL)throw new TypeError('نشانی API سرویس تنظیم نشده است.');
  const _started=performance.now();let response;
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ const timeoutId=controller?setTimeout(()=>controller.abort(),45000):null;
  try{
   response=await fetch(API_URL,{
    method:'POST',
    redirect:'follow',
    cache:'no-store',
    headers:{'Content-Type':'text/plain;charset=utf-8'},
-   body:JSON.stringify({action:fn,args:args})
+   body:JSON.stringify({action:fn,args:args}),
+   ...(controller?{signal:controller.signal}:{})
   });
  }catch(error){
-  const e=new Error('ارتباط مستقیم با Apps Script برقرار نشد؛ اتصال اینترنت یا نشانی Web App را بررسی کنید.');
+  const timedOut=!!(controller&&error&&error.name==='AbortError');
+  const e=new Error(timedOut
+   ?'مهلت ۴۵ ثانیه‌ای دریافت پاسخ از سرویس به پایان رسید؛ اتصال یا وضعیت Web App را بررسی کنید.'
+   :'ارتباط مستقیم با Apps Script برقرار نشد؛ اتصال اینترنت یا نشانی Web App را بررسی کنید.');
   e.cause=error;
+  e.timeout=timedOut;
   throw e;
+ }finally{
+  if(timeoutId!==null)clearTimeout(timeoutId);
  }
  let payload;
  try{payload=await response.json();}
