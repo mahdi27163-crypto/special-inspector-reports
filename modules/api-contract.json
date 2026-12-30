@@ -85,7 +85,7 @@
     },
     {
       "action": "saveModuleBaseData",
-      "capability": "base-data-admin",
+      "capability": "system-admin-and-base-data",
       "readOnly": false,
       "args": [
         "token",
