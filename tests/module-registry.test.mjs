@@ -92,6 +92,11 @@ test('permissions are explicit and system administration is separately protected
   assert.ok(permissions.systemAdminOnlyCapabilities.includes('user-management'));
   assert.ok(permissions.moduleCapabilities.includes('entry'));
   assert.ok(permissions.moduleCapabilities.includes('base-data'));
+  assert.ok(permissions.moduleCapabilities.includes('dashboard'));
+  assert.equal(permissions.migrationPolicy.preserveCurrentModuleId, 'special-inspector');
+  assert.equal(permissions.migrationPolicy.newModulesDefaultToNoAccess, true);
+  assert.deepEqual(permissions.migrationPolicy.legacyRoleMapping.inspector, ['entry', 'history', 'reports', 'dashboard']);
+  assert.ok(permissions.migrationPolicy.note.includes('not infer module access from role'));
   assert.ok(permissions.rules.some(rule => rule.includes('server')));
 });
 
