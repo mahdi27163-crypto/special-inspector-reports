@@ -138,6 +138,8 @@
     "Do not create or migrate sheets as a side effect of login or read-only requests.",
     "Provision waste report and archive sheets only through the explicit administrator initialization operation after the module is enabled.",
     "A user with history permission sees only their own records; the shared read-only records view requires the reports capability.",
-    "Only an administrator with archive capability can restore an archived waste record."
+    "Only an administrator with archive capability can restore an archived waste record.",
+    "Waste writes synchronized from offline devices must include a client mutation ID; the server binds replay to the authenticated owner and target record.",
+    "Offline caches and queues are partitioned by username and module ID; cached permissions are not a substitute for server authorization."
   ]
 }
