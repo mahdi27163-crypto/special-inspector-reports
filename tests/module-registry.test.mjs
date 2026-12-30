@@ -153,3 +153,12 @@ test('server security rules reject planned modules and prevent cross-module acce
   assert.ok(api.securityRules.some(rule => rule.includes('owner from the authenticated session')));
   assert.ok(api.securityRules.some(rule => rule.includes('side effect of login')));
 });
+
+test('Google Sheets migration preflight is strictly read-only', async () => {
+  const source = await readFile(new URL('../apps-script/ModulePreflight.gs', import.meta.url), 'utf8');
+  for (const mutation of ['insertSheet(', 'deleteSheet(', 'deleteRow(', 'appendRow(', '.setValue(', '.setValues(', '.clearContent(', '.clear(']) {
+    assert.equal(source.includes(mutation), false, `preflight must not contain mutation: ${mutation}`);
+  }
+  assert.ok(source.includes('function moduleMigrationPreflight()'));
+  assert.ok(source.includes('readOnly: true'));
+});
