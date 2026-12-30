@@ -27,7 +27,13 @@
         "ترتیب",
         "فعال"
       ],
-      "migrationRule": "Never reorder, rename, clear or rewrite the existing first eight columns. Add namespaced module rows only in extension columns after backup and preflight validation."
+      "migrationRule": "Never reorder, rename, clear or rewrite the existing first eight columns. Shared shifts, inspectors, operators, defects, customers and products are read only from those columns. Store only shared waste-specific stations, parts and causes in extension columns after backup and preflight validation.",
+      "extensionScope": "shared",
+      "extensionGroups": [
+        "stations",
+        "parts",
+        "causes"
+      ]
     }
   },
   "modules": {
@@ -101,6 +107,8 @@
     "Each module writes only to its own report and archive sheets.",
     "The existing inspector report and archive schemas are preserved during rollout.",
     "Waste cause columns are module-local and append-only; removing a cause must not erase historical values.",
-    "Every record is scoped by moduleId and owner on the server."
+    "Every record is scoped by moduleId and owner on the server.",
+    "Shifts, inspectors, operators, defects, customers and products are shared from the existing eight base-data columns across every module; inspectors and operators remain distinct identities.",
+    "Waste-specific stations, parts and causes are shared by all waste modules and are never duplicated per module."
   ]
 }
