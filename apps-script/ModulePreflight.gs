@@ -1,0 +1,87 @@
+/**
+ * Read-only preflight for the modular rollout.
+ * This function inspects the bound spreadsheet and NEVER creates, renames,
+ * clears, formats, or edits any sheet or row.
+ *
+ * Run manually from Apps Script only after this file has been added to the
+ * bound project. Review the returned JSON before any migration is approved.
+ */
+function moduleMigrationPreflight() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('فایل Google Sheets متصل به پروژه پیدا نشد.');
+
+  const expectedBaseHeaders = [
+    'شیفت کاری', 'کد بازرس', 'نام بازرس', 'کد اپراتور',
+    'نام اپراتور', 'نوع عیب', 'مشتری', 'محصول'
+  ];
+  const expectedUserHeaders = [
+    'نام کاربری', 'نام نمایشی', 'نقش', 'نمک رمز',
+    'هش رمز', 'فعال', 'کد بازرس', 'عکس پروفایل'
+  ];
+  const requiredNames = [CFG.USERS, CFG.BASE, CFG.REPORTS, CFG.ARCHIVE];
+  const checks = [];
+  const addCheck = (id, ok, detail) => checks.push({ id: id, ok: Boolean(ok), detail: String(detail || '') });
+
+  const sheetByName = name => ss.getSheetByName(name);
+  const missing = requiredNames.filter(name => !sheetByName(name));
+  addCheck('required-sheets', missing.length === 0,
+    missing.length ? 'شیت‌های ضروری پیدا نشدند: ' + missing.join('، ') : 'همه شیت‌های ضروری موجود هستند.');
+
+  const base = sheetByName(CFG.BASE);
+  let baseHeaders = [];
+  if (base && base.getLastRow() >= 1 && base.getLastColumn() >= 8) {
+    baseHeaders = base.getRange(1, 1, 1, 8).getDisplayValues()[0].map(String);
+  }
+  const baseHeadersMatch = JSON.stringify(baseHeaders) === JSON.stringify(expectedBaseHeaders);
+  addCheck('legacy-base-headers', baseHeadersMatch,
+    baseHeadersMatch ? 'هشت ستون فعلی اطلاعات پایه دقیقاً حفظ شده‌اند.' : 'سرستون‌های هشت‌گانه اطلاعات پایه با الگوی فعلی یکسان نیستند؛ مهاجرت متوقف بماند.');
+
+  const users = sheetByName(CFG.USERS);
+  let userHeaders = [];
+  if (users && users.getLastRow() >= 1 && users.getLastColumn() >= 8) {
+    userHeaders = users.getRange(1, 1, 1, 8).getDisplayValues()[0].map(String);
+  }
+  const userHeadersMatch = JSON.stringify(userHeaders) === JSON.stringify(expectedUserHeaders);
+  addCheck('legacy-user-headers', userHeadersMatch,
+    userHeadersMatch ? 'ساختار هشت‌ستونی کاربران حفظ شده است.' : 'ساختار شیت کاربران نیازمند بررسی دستی است.');
+
+  const existingCore = [CFG.REPORTS, CFG.ARCHIVE].map(name => {
+    const sh = sheetByName(name);
+    return {
+      name,
+      exists: Boolean(sh),
+      lastRow: sh ? sh.getLastRow() : 0,
+      lastColumn: sh ? sh.getLastColumn() : 0
+    };
+  });
+  addCheck('inspection-report-sheets', existingCore.every(x => x.exists),
+    'وضعیت شیت‌های فعلی گزارش بازرسان ثبت شد؛ هیچ داده‌ای خوانده یا تغییر داده نشد.');
+
+  const planned = [
+    { moduleId: 'waste-aluminum', report: 'گزارش ضایعات آلومینیوم', archive: 'بایگانی ضایعات آلومینیوم' },
+    { moduleId: 'waste-tanks', report: 'گزارش ضایعات مخازن', archive: 'بایگانی ضایعات مخازن' }
+  ].map(item => {
+    const report = sheetByName(item.report);
+    const archive = sheetByName(item.archive);
+    return {
+      moduleId: item.moduleId,
+      report: { name: item.report, exists: Boolean(report), lastRow: report ? report.getLastRow() : 0 },
+      archive: { name: item.archive, exists: Boolean(archive), lastRow: archive ? archive.getLastRow() : 0 },
+      safeToCreateAfterApproval: (!report || report.getLastRow() === 0) && (!archive || archive.getLastRow() === 0)
+    };
+  });
+  addCheck('planned-sheet-name-collisions', planned.every(x => x.safeToCreateAfterApproval),
+    planned.every(x => x.safeToCreateAfterApproval) ? 'نام شیت‌های مقصد آزاد است یا شیت موجود خالی است.' : 'حداقل یک شیت مقصد از قبل دارای داده است؛ پیش از هر اقدامی بررسی دستی لازم است.');
+
+  const blocking = checks.filter(x => !x.ok);
+  return {
+    readOnly: true,
+    spreadsheetName: ss.getName(),
+    checkedAt: new Date().toISOString(),
+    ok: blocking.length === 0,
+    checks,
+    existingInspectionSheets: existingCore,
+    plannedWasteSheets: planned,
+    note: 'این گزارش فقط بررسی می‌کند. هیچ شیت، سلول، مجوز یا داده‌ای ایجاد یا تغییر داده نشده است.'
+  };
+}
