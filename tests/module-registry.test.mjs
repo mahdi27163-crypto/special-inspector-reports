@@ -315,6 +315,49 @@ test('admin can prepare disabled waste storage without enabling user-facing modu
     'ordinary waste APIs must still reject disabled modules');
 });
 
+test('waste storage schema rejects cause collisions and duplicate headers before provisioning', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const sandbox = { CFG: { REPORTS: 'مرجع ثبت', ARCHIVE: 'بایگانی' } };
+  new Script(source + '\nglobalThis.__wasteSchema = { build: wasteBuildHeaders_, validate: validateWasteSheet_, pair: validateWasteSheetPair_ };',
+    { filename: 'Waste schema safety' }).runInNewContext(sandbox);
+  const helpers = sandbox.__wasteSchema;
+  assert.equal(helpers.build(['ترک سطحی']).at(-1), 'ترک سطحی');
+  assert.throws(() => helpers.build(['محصول']), /تداخل/);
+  assert.throws(() => helpers.build(['ترک', 'ترک']), /تداخل/);
+  assert.throws(() => helpers.build(['   ']), /خالی/);
+  const makeSheet = (name, headers) => ({
+    getName: () => name,
+    getLastRow: () => 1,
+    getLastColumn: () => headers.length,
+    getRange: (row, col, count, width) => ({
+      getDisplayValues: () => [headers.slice(col - 1, col - 1 + width).map(String)]
+    })
+  });
+  const fixed = [
+    'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO',
+    'شیفت کاری','کد اپراتور','نام اپراتور','ایستگاه','کد دستگاه',
+    'قطعه / شبکه','محصول','تعداد ضایعات','جمع وزن (گرم)','توضیحات',
+    'زمان ثبت','آخرین ویرایش','زمان حذف','شناسه درخواست آفلاین'
+  ];
+  assert.throws(() => helpers.validate(makeSheet('گزارش', fixed.concat(['محصول'])), {}), /تداخل/);
+  assert.throws(() => helpers.validate(makeSheet('گزارش', fixed.concat(['علت', 'علت'])), {}), /تکراری/);
+  const report = makeSheet('گزارش', fixed.concat(['علت الف', 'علت ب']));
+  const archiveSameSetDifferentOrder = makeSheet('بایگانی', fixed.concat(['علت ب', 'علت الف']));
+  assert.doesNotThrow(() => helpers.pair(report, archiveSameSetDifferentOrder, {}));
+  assert.throws(() => helpers.pair(report, makeSheet('بایگانی', fixed.concat(['علت الف'])), {}), /هم‌خوان نیستند/);
+});
+
+test('waste schema synchronization preserves historical cause columns in both sheets', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const start = source.indexOf('function wasteSyncCauseColumns_(');
+  const end = source.indexOf('\nfunction ', start + 10);
+  const fn = source.slice(start, end < 0 ? source.length : end);
+  assert.ok(fn.includes('archiveSchema.dynamic.concat(desired)'));
+  assert.ok(fn.includes('reportSchema.dynamic.concat(desired)'));
+  assert.ok(fn.includes('validateWasteSheetPair_(report, archive, module)'));
+  assert.ok(fn.includes('Existing columns and their data are never reordered or deleted.'));
+});
+
 test('waste record services are isolated, permission-gated and never provision sheets during reads', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   for (const name of ['getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'restoreModuleRecord', 'initializeModuleStorage']) {
