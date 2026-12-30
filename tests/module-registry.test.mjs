@@ -253,6 +253,24 @@ test('combined Apps Script installation file contains all services and parses', 
   assert.equal(bundle, code + '\n' + modules + '\n' + preflight, 'installation bundle must exactly match the three maintained source files');
 });
 
+test('admin can prepare disabled waste storage without enabling user-facing module APIs', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const definitionStart = source.indexOf('function wasteModuleDefinition_(');
+  const definitionEnd = source.indexOf('\\nfunction ', definitionStart + 10);
+  const definition = source.slice(definitionStart, definitionEnd);
+  assert.ok(definition.includes("item.kind !== 'waste'"));
+  const initStart = source.indexOf('function initializeModuleStorage(');
+  const initEnd = source.indexOf('\\nfunction ', initStart + 10);
+  const init = source.slice(initStart, initEnd);
+  assert.ok(init.includes("normalizeRole_(user.role) !== 'admin'"));
+  assert.ok(init.includes('wasteModuleDefinition_(moduleId)'));
+  assert.equal(init.includes('wasteModule_(moduleId)'), false,
+    'provisioning must not depend on enabling the module first');
+  const guarded = source.slice(source.indexOf('function wasteModule_('), source.indexOf('\\nfunction ', source.indexOf('function wasteModule_(') + 10));
+  assert.ok(guarded.includes('if (!module.enabled)'),
+    'ordinary waste APIs must still reject disabled modules');
+});
+
 test('waste record services are isolated, permission-gated and never provision sheets during reads', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   for (const name of ['getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'restoreModuleRecord', 'initializeModuleStorage']) {
