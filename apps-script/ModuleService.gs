@@ -288,9 +288,11 @@ function moduleValidateBaseData_(input) {
         const code = String(item.code || '').trim();
         const name = String(item.name || '').trim();
         if (!code || !name) throw new Error('کد و نام همه اپراتورها الزامی است.');
+        if (code.length > 80 || name.length > 200) throw new Error('کد یا نام اپراتور بیش از حد مجاز طولانی است.');
         return { code, name };
       }
       const value = String(item === null || item === undefined ? '' : item).trim();
+      if (value.length > 200) throw new Error('یکی از مقادیر اطلاعات پایه بیش از حد مجاز طولانی است.');
       return value;
     }).filter(item => group === 'people' ? item.code && item.name : Boolean(item));
 
@@ -370,6 +372,12 @@ function saveModuleBaseData(token, moduleId, input) {
     const headerRange = sh.getRange(1, MODULE_BASE_EXTENSION_START_, 1, MODULE_BASE_EXTENSION_HEADERS_.length);
     const headers = headerRange.getDisplayValues()[0].map(String);
     if (headers.every(value => !value.trim())) {
+      const preflightLastRow = sh.getLastRow();
+      if (preflightLastRow >= 2) {
+        const extensionData = sh.getRange(2, MODULE_BASE_EXTENSION_START_, preflightLastRow - 1, MODULE_BASE_EXTENSION_HEADERS_.length).getValues();
+        const occupied = extensionData.some(row => row.some(value => value !== '' && value !== null));
+        if (occupied) throw new Error('در ستون‌های افزوده اطلاعات پایه داده‌ای بدون سرستون وجود دارد؛ پیش از هر تغییری بررسی دستی لازم است.');
+      }
       headerRange.setValues([MODULE_BASE_EXTENSION_HEADERS_]);
       headerRange.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold')
         .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
