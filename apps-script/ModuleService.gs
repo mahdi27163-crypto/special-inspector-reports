@@ -426,3 +426,391 @@ function saveModuleBaseData(token, moduleId, input) {
     lock.releaseLock();
   }
 }
+
+
+// -----------------------------------------------------------------------------
+// Waste-module record service. Sheets are provisioned only by an explicit
+// administrator action after the module has been enabled in the server registry.
+// -----------------------------------------------------------------------------
+const WASTE_FIXED_HEADERS_ = [
+  'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO',
+  'شیفت کاری','کد اپراتور','نام اپراتور','ایستگاه','کد دستگاه',
+  'قطعه / شبکه','محصول','تعداد ضایعات','جمع وزن (گرم)','توضیحات',
+  'زمان ثبت','آخرین ویرایش','زمان حذف'
+];
+
+function wasteModule_(moduleId) {
+  const module = moduleRegistry_().find(item => item.id === String(moduleId || '').trim());
+  if (!module || module.kind !== 'waste') throw new Error('شناسه ماژول ضایعات معتبر نیست.');
+  if (!module.enabled) throw new Error('این ماژول هنوز فعال نشده است.');
+  return module;
+}
+
+function wasteModuleGrants_(user, moduleId) {
+  const sh = modulePermissionSheet_(false);
+  const grants = moduleCapabilitiesForUser_(user, moduleId, sh);
+  if (!grants.length) throw new Error('برای این ماژول مجوز دسترسی ندارید.');
+  return grants;
+}
+
+function wasteSheetHeaders_(sh) {
+  if (!sh || sh.getLastRow() < 1) return [];
+  return sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getDisplayValues()[0]
+    .map(value => String(value || '').trim());
+}
+
+function validateWasteSheet_(sh, module) {
+  if (!sh) throw new Error('ساختار ذخیره‌سازی ماژول ایجاد نشده است؛ ابتدا راه‌اندازی صریح مدیر را اجرا کنید.');
+  const headers = wasteSheetHeaders_(sh);
+  if (WASTE_FIXED_HEADERS_.some((header, index) => headers[index] !== header)) {
+    throw new Error('سرستون‌های ثابت شیت «' + sh.getName() + '» معتبر نیست؛ هیچ داده‌ای تغییر نکرد.');
+  }
+  const dynamic = headers.slice(WASTE_FIXED_HEADERS_.length);
+  if (dynamic.some(name => !name)) throw new Error('در ستون‌های پویای علت ضایعات سرستون خالی وجود دارد.');
+  if (new Set(dynamic.map(name => name.toLocaleLowerCase())).size !== dynamic.length) {
+    throw new Error('در ستون‌های پویای علت ضایعات سرستون تکراری وجود دارد.');
+  }
+  return { headers, dynamic, index: Object.fromEntries(headers.map((name, index) => [name, index])) };
+}
+
+function initializeModuleStorage(token, moduleId) {
+  const user = session_(token);
+  if (normalizeRole_(user.role) !== 'admin') throw new Error('فقط مدیر سیستم می‌تواند فضای ذخیره‌سازی ماژول را راه‌اندازی کند.');
+  const module = wasteModule_(moduleId);
+  const ss = SpreadsheetApp.getActive();
+  if (!ss) throw new Error('فایل Google Sheets متصل به پروژه پیدا نشد.');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
+  try {
+    let report = ss.getSheetByName(module.reportSheet);
+    let archive = ss.getSheetByName(module.archiveSheet);
+    if (!!report !== !!archive) throw new Error('فقط یکی از دو شیت گزارش و بایگانی وجود دارد؛ برای جلوگیری از ساختار ناقص، راه‌اندازی متوقف شد.');
+    if (report) {
+      validateWasteSheet_(report, module);
+      validateWasteSheet_(archive, module);
+      return { initialized: true, alreadyInitialized: true, moduleId: module.id };
+    }
+    const base = readModuleBaseData_();
+    const headers = WASTE_FIXED_HEADERS_.concat(base.causes || []);
+    report = ss.insertSheet(module.reportSheet);
+    try {
+      archive = ss.insertSheet(module.archiveSheet);
+      [report, archive].forEach(sh => {
+        sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+        sh.setRightToLeft(true);
+        sh.setFrozenRows(1);
+        sh.getRange(1, 1, 1, headers.length).setFontFamily('Calibri').setFontSize(11)
+          .setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+      });
+    } catch (error) {
+      // Do not silently leave a half-created module schema.
+      if (archive && archive.getLastRow() === 0) ss.deleteSheet(archive);
+      if (report && report.getLastRow() === 0) ss.deleteSheet(report);
+      throw error;
+    }
+    return { initialized: true, alreadyInitialized: false, moduleId: module.id, columns: headers.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function wasteSyncCauseColumns_(module, base) {
+  const ss = SpreadsheetApp.getActive();
+  const report = ss.getSheetByName(module.reportSheet);
+  const archive = ss.getSheetByName(module.archiveSheet);
+  const reportSchema = validateWasteSheet_(report, module);
+  const archiveSchema = validateWasteSheet_(archive, module);
+  const desired = (base.causes || []).map(value => String(value || '').trim()).filter(Boolean);
+  const additions = desired.filter(name =>
+    !reportSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
+  );
+  if (!additions.length) return { report, archive, reportSchema, archiveSchema };
+  const archiveMissing = additions.filter(name =>
+    !archiveSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
+  );
+  if (reportSchema.dynamic.some(name => desired.some(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()) === false)) {
+    // Removed causes remain as historical columns and are intentionally preserved.
+  }
+  report.getRange(1, reportSchema.headers.length + 1, 1, additions.length).setValues([additions]);
+  if (archiveMissing.length) {
+    archive.getRange(1, archiveSchema.headers.length + 1, 1, archiveMissing.length).setValues([archiveMissing]);
+  }
+  return {
+    report, archive,
+    reportSchema: validateWasteSheet_(report, module),
+    archiveSchema: validateWasteSheet_(archive, module)
+  };
+}
+
+function wasteSerializeRow_(schema, row) {
+  const value = name => schema.index[name] === undefined ? '' : row[schema.index[name]];
+  const weights = {};
+  schema.dynamic.forEach(name => { weights[name] = Math.max(0, Number(value(name)) || 0); });
+  const dateValue = value('تاریخ شمسی');
+  return {
+    id: String(value('شناسه رکورد') || ''),
+    owner: String(value('کاربر ثبت‌کننده') || ''),
+    date: String(dateValue || ''),
+    dateISO: String(value('تاریخ میلادی ISO') || ''),
+    shift: String(value('شیفت کاری') || ''),
+    personCode: String(value('کد اپراتور') || ''),
+    personName: String(value('نام اپراتور') || ''),
+    station: String(value('ایستگاه') || ''),
+    machine: value('کد دستگاه') === '' ? '' : Number(value('کد دستگاه')),
+    part: String(value('قطعه / شبکه') || ''),
+    product: String(value('محصول') || ''),
+    quantity: Math.max(0, Number(value('تعداد ضایعات')) || 0),
+    weights,
+    totalWeight: Math.max(0, Number(value('جمع وزن (گرم)')) || 0),
+    notes: String(value('توضیحات') || ''),
+    createdAt: value('زمان ثبت'),
+    updatedAt: value('آخرین ویرایش'),
+    deletedAt: value('زمان حذف')
+  };
+}
+
+function wasteReadRows_(sh, module, includeDeleted) {
+  const schema = validateWasteSheet_(sh, module);
+  if (sh.getLastRow() < 2) return [];
+  const values = sh.getRange(2, 1, sh.getLastRow() - 1, schema.headers.length).getValues();
+  return values.map(row => wasteSerializeRow_(schema, row)).filter(record =>
+    record.id && (includeDeleted || !record.deletedAt)
+  );
+}
+
+function wasteModuleStats_(records) {
+  return records.reduce((stats, record) => {
+    stats.records++;
+    stats.quantity += Number(record.quantity) || 0;
+    stats.totalWeight += Number(record.totalWeight) || 0;
+    return stats;
+  }, { records: 0, quantity: 0, totalWeight: 0 });
+}
+
+function getModuleAppData(token, moduleId) {
+  const user = session_(token);
+  const module = wasteModule_(moduleId);
+  const grants = wasteModuleGrants_(user, module.id);
+  if (!grants.some(value => ['entry', 'history', 'reports', 'dashboard', 'archive'].includes(value))) {
+    throw new Error('برای مشاهده اطلاعات این ماژول مجوز ندارید.');
+  }
+  const base = readModuleBaseData_();
+  const ss = SpreadsheetApp.getActive();
+  const reportSheet = ss.getSheetByName(module.reportSheet);
+  const archiveSheet = ss.getSheetByName(module.archiveSheet);
+  const reports = reportSheet ? wasteReadRows_(reportSheet, module, false) : [];
+  const archived = archiveSheet && grants.includes('archive') && normalizeRole_(user.role) === 'admin'
+    ? wasteReadRows_(archiveSheet, module, true) : [];
+  const visible = grants.includes('reports')
+    ? reports
+    : reports.filter(record => record.owner === String(user.username));
+  return {
+    apiVersion: 'waste-v1',
+    module: { id: module.id, title: module.title, kind: module.kind },
+    user: {
+      username: String(user.username),
+      displayName: String(user.displayName || user.username),
+      role: String(user.role || 'user')
+    },
+    grants,
+    base,
+    reports: visible.map(clientSafeReport_),
+    archived: archived.map(clientSafeReport_),
+    stats: wasteModuleStats_(visible)
+  };
+}
+
+function listModuleRecords(token, moduleId, filters) {
+  const user = session_(token);
+  const module = wasteModule_(moduleId);
+  const grants = wasteModuleGrants_(user, module.id);
+  filters = filters && typeof filters === 'object' && !Array.isArray(filters) ? filters : {};
+  const allRecords = filters.scope === 'all';
+  if (allRecords && !grants.includes('reports')) throw new Error('برای مشاهده سوابق مشترک مجوز گزارش‌ها را ندارید.');
+  if (!allRecords && !grants.includes('history') && !grants.includes('reports')) {
+    throw new Error('برای مشاهده سوابق مجوز ندارید.');
+  }
+  const sh = SpreadsheetApp.getActive().getSheetByName(module.reportSheet);
+  const records = sh ? wasteReadRows_(sh, module, false) : [];
+  const scoped = allRecords ? records : records.filter(record => record.owner === String(user.username));
+  const keys = ['date', 'shift', 'personCode', 'station', 'machine', 'part', 'product'];
+  return scoped.filter(record => keys.every(key => {
+    const wanted = String(filters[key] || '').trim();
+    return !wanted || String(record[key] || '').toLocaleLowerCase().includes(wanted.toLocaleLowerCase());
+  })).map(clientSafeReport_);
+}
+
+function wasteNormalizeInteger_(value, label, required) {
+  if (value === '' || value === null || value === undefined) {
+    if (required) throw new Error('فیلد «' + label + '» الزامی است.');
+    return '';
+  }
+  const number = Number(String(value).replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+    .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  if (!Number.isSafeInteger(number) || number < 0) throw new Error('فیلد «' + label + '» باید عدد صحیح نامنفی باشد.');
+  return number;
+}
+
+function wasteFindRow_(sh, schema, recordId) {
+  if (sh.getLastRow() < 2) return null;
+  const ids = sh.getRange(2, schema.index['شناسه رکورد'] + 1, sh.getLastRow() - 1, 1).getDisplayValues();
+  for (let index = 0; index < ids.length; index++) {
+    if (String(ids[index][0]) === String(recordId)) {
+      return { rowNumber: index + 2, values: sh.getRange(index + 2, 1, 1, schema.headers.length).getValues()[0] };
+    }
+  }
+  return null;
+}
+
+function saveModuleRecord(token, moduleId, record) {
+  const user = session_(token);
+  const module = wasteModule_(moduleId);
+  const grants = wasteModuleGrants_(user, module.id);
+  if (!record || typeof record !== 'object' || Array.isArray(record)) throw new Error('اطلاعات گزارش معتبر نیست.');
+  const recordId = String(record.id || '').trim();
+  if (recordId ? !(grants.includes('edit-own') || grants.includes('edit-any')) : !grants.includes('entry')) {
+    throw new Error('برای این عملیات مجوز ثبت یا ویرایش ندارید.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
+  try {
+    const base = readModuleBaseData_();
+    const sheets = wasteSyncCauseColumns_(module, base);
+    const sh = sheets.report;
+    const schema = sheets.reportSchema;
+    let old = null;
+    if (recordId) {
+      const found = wasteFindRow_(sh, schema, recordId);
+      if (!found) throw new Error('گزارش موردنظر در همین ماژول پیدا نشد.');
+      old = found;
+      const owner = String(old.values[schema.index['کاربر ثبت‌کننده']] || '');
+      if (owner !== String(user.username) && !grants.includes('edit-any')) {
+        throw new Error('فقط صاحب گزارش یا کاربر دارای مجوز ویرایش همه گزارش‌ها مجاز است.');
+      }
+      if (old.values[schema.index['زمان حذف']]) throw new Error('گزارش بایگانی‌شده قابل ویرایش نیست.');
+    }
+    const date = String(record.date || '').trim().replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+      .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/-/g, '/');
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date)) throw new Error('تاریخ شمسی معتبر را وارد کنید.');
+    const dateISO = jalaliToIso_(date);
+    const shift = String(record.shift || '').trim();
+    const operatorCode = String(record.personCode || '').trim().replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+      .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
+    const operator = (base.operators || []).find(item => String(item.code).trim().replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)) === operatorCode);
+    const station = String(record.station || '').trim();
+    const product = String(record.product || '').trim();
+    const part = String(record.part || '').trim();
+    const shifts = (base.shifts || []).map(item => String(item.title || '').trim());
+    const stations = base.stations || [], parts = base.parts || [];
+    const products = (base.products || []).map(item => String(item.title || '').trim());
+    if (!shifts.includes(shift)) throw new Error('شیفت انتخاب‌شده در اطلاعات پایه مشترک وجود ندارد.');
+    if (!operator) throw new Error('کد اپراتور در فهرست اپراتورهای مشترک پیدا نشد.');
+    if (!stations.includes(station)) throw new Error('ایستگاه انتخاب‌شده در اطلاعات پایه ضایعات وجود ندارد.');
+    if (!products.includes(product)) throw new Error('محصول انتخاب‌شده در اطلاعات پایه مشترک وجود ندارد.');
+    if (part && !parts.includes(part)) throw new Error('قطعه / شبکه انتخاب‌شده در اطلاعات پایه ضایعات وجود ندارد.');
+    const machine = wasteNormalizeInteger_(record.machine, 'کد دستگاه', false);
+    const quantity = wasteNormalizeInteger_(record.quantity, 'تعداد ضایعات', true);
+    const incoming = record.weights && typeof record.weights === 'object' && !Array.isArray(record.weights)
+      ? record.weights : {};
+    const allowedCauses = base.causes || [];
+    Object.keys(incoming).forEach(name => {
+      if (!allowedCauses.includes(name)) throw new Error('علت ضایعات «' + name + '» در فهرست مشترک فعال نیست.');
+    });
+    const weights = {};
+    let totalWeight = 0;
+    allowedCauses.forEach(name => {
+      const value = wasteNormalizeInteger_(incoming[name] === undefined ? 0 : incoming[name], 'وزن ' + name, true);
+      weights[name] = value;
+      totalWeight += value;
+    });
+    if (!allowedCauses.length) throw new Error('ابتدا حداقل یک علت ضایعات را در اطلاعات پایه تعریف کنید.');
+    const id = recordId || Utilities.getUuid();
+    const now = new Date();
+    const row = new Array(schema.headers.length).fill('');
+    const set = (name, value) => { if (schema.index[name] !== undefined) row[schema.index[name]] = value; };
+    set('شناسه رکورد', id);
+    set('کاربر ثبت‌کننده', old ? old.values[schema.index['کاربر ثبت‌کننده']] : user.username);
+    set('تاریخ شمسی', date);
+    set('تاریخ میلادی ISO', dateISO);
+    set('شیفت کاری', shift);
+    set('کد اپراتور', operatorCode);
+    set('نام اپراتور', String(operator.title || ''));
+    set('ایستگاه', station);
+    set('کد دستگاه', machine);
+    set('قطعه / شبکه', part);
+    set('محصول', product);
+    set('تعداد ضایعات', quantity);
+    set('جمع وزن (گرم)', totalWeight);
+    set('توضیحات', String(record.notes || '').trim().slice(0, 2000));
+    set('زمان ثبت', old ? old.values[schema.index['زمان ثبت']] : now);
+    set('آخرین ویرایش', now);
+    set('زمان حذف', '');
+    schema.dynamic.forEach(name => set(name, weights[name] === undefined ? 0 : weights[name]));
+    if (old) sh.getRange(old.rowNumber, 1, 1, schema.headers.length).setValues([row]);
+    else sh.getRange(sh.getLastRow() + 1, 1, 1, schema.headers.length).setValues([row]);
+    return { saved: true, id, totalWeight, quantity };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteModuleRecord(token, moduleId, recordId) {
+  const user = session_(token);
+  const module = wasteModule_(moduleId);
+  const grants = wasteModuleGrants_(user, module.id);
+  if (!(grants.includes('edit-own') || grants.includes('edit-any'))) throw new Error('برای انتقال گزارش به بایگانی مجوز ویرایش ندارید.');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
+  try {
+    const ss = SpreadsheetApp.getActive();
+    const report = ss.getSheetByName(module.reportSheet);
+    const archive = ss.getSheetByName(module.archiveSheet);
+    const schema = validateWasteSheet_(report, module);
+    const archiveSchema = validateWasteSheet_(archive, module);
+    const found = wasteFindRow_(report, schema, recordId);
+    if (!found) throw new Error('گزارش در سوابق فعال همین ماژول پیدا نشد.');
+    const owner = String(found.values[schema.index['کاربر ثبت‌کننده']] || '');
+    if (owner !== String(user.username) && !grants.includes('edit-any')) throw new Error('فقط صاحب گزارش یا مدیر دارای مجوز مجاز است.');
+    const archived = new Array(archiveSchema.headers.length).fill('');
+    archiveSchema.headers.forEach((name, index) => {
+      if (schema.index[name] !== undefined) archived[index] = found.values[schema.index[name]];
+    });
+    if (archiveSchema.index['زمان حذف'] !== undefined) archived[archiveSchema.index['زمان حذف']] = new Date();
+    archive.getRange(archive.getLastRow() + 1, 1, 1, archiveSchema.headers.length).setValues([archived]);
+    report.deleteRow(found.rowNumber);
+    return { archived: true, id: String(recordId) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function restoreModuleRecord(token, moduleId, recordId) {
+  const user = session_(token);
+  const module = wasteModule_(moduleId);
+  const grants = wasteModuleGrants_(user, module.id);
+  if (normalizeRole_(user.role) !== 'admin' || !grants.includes('archive')) {
+    throw new Error('فقط مدیر دارای مجوز بایگانی می‌تواند گزارش را بازیابی کند.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
+  try {
+    const ss = SpreadsheetApp.getActive();
+    const report = ss.getSheetByName(module.reportSheet);
+    const archive = ss.getSheetByName(module.archiveSheet);
+    const reportSchema = validateWasteSheet_(report, module);
+    const archiveSchema = validateWasteSheet_(archive, module);
+    const found = wasteFindRow_(archive, archiveSchema, recordId);
+    if (!found) throw new Error('گزارش بایگانی‌شده پیدا نشد.');
+    if (wasteFindRow_(report, reportSchema, recordId)) throw new Error('شناسه گزارش هم‌اکنون در سوابق فعال وجود دارد.');
+    const restored = new Array(reportSchema.headers.length).fill('');
+    reportSchema.headers.forEach((name, index) => {
+      if (archiveSchema.index[name] !== undefined) restored[index] = found.values[archiveSchema.index[name]];
+    });
+    if (reportSchema.index['زمان حذف'] !== undefined) restored[reportSchema.index['زمان حذف']] = '';
+    report.getRange(report.getLastRow() + 1, 1, 1, reportSchema.headers.length).setValues([restored]);
+    archive.deleteRow(found.rowNumber);
+    return { restored: true, id: String(recordId) };
+  } finally {
+    lock.releaseLock();
+  }
+}
