@@ -494,3 +494,23 @@ test('waste forms use the existing shared operator and product lists', () => {
   assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'parts', 'causes']);
   assert.equal(waste.masterDataKeys.includes('people'), false);
 });
+
+
+test('waste cause synchronization never requests a zero-width sheet range', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const start = source.indexOf('function wasteSyncCauseColumns_(');
+  const end = source.indexOf('\nfunction ', start + 10);
+  const fn = source.slice(start, end < 0 ? source.length : end);
+  assert.ok(fn.includes('if (additions.length) {'));
+  assert.ok(fn.includes('report.getRange(1, reportSchema.headers.length + 1, 1, additions.length)'));
+  assert.ok(fn.includes('if (archiveMissing.length)'));
+});
+
+test('all module UI actions are exposed through the authenticated Apps Script bridge', async () => {
+  const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
+  const dispatch = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
+  const calls = [...new Set([...ui.matchAll(/call\(['"]([^'"]+)['"]/g)].map(match => match[1]))];
+  for (const action of calls) {
+    assert.ok(dispatch.includes('allowed.' + action + '=' + action), 'Apps Script bridge missing UI action: ' + action);
+  }
+});
