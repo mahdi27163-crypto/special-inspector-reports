@@ -1645,7 +1645,8 @@ function wasteSyncCauseColumns_(module, base) {
   const additions = desired.filter(name =>
     !reportSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
   );
-  if (!additions.length) return { report, archive, reportSchema, archiveSchema };
+  // Keep the archive schema synchronized even when the report already has
+  // every active cause: historical archive sheets may be missing a column.
   const archiveMissing = reportSchema.dynamic.concat(additions).filter((name, index, all) =>
     all.findIndex(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()) === index &&
     !archiveSchema.dynamic.some(existing => existing.toLocaleLowerCase() === name.toLocaleLowerCase())
