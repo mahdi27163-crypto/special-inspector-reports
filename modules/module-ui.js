@@ -70,6 +70,48 @@ async function loadBase(){try{const b=await call('getModuleBaseData',token,activ
 async function saveBase(){const split=id=>$(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);try{await call('saveModuleBaseData',token,active,{stations:split('mw-stations'),parts:split('mw-parts'),causes:split('mw-cause-list')});alertBox('mw-base-alert','فهرست‌های مشترک ذخیره شدند.','success');await reload();}catch(e){alertBox('mw-base-alert',e.message,'error');}}
 function renderArchive(){const r=state.archived||[];$('mw-archive').innerHTML=r.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.personName)+'</td><td>'+esc(x.station)+'</td><td>'+esc(x.product)+'</td><td>'+fa(x.quantity)+'</td><td>'+fa(x.totalWeight)+'</td><td>'+esc(x.owner)+'</td><td><button class="btn soft small" onclick="ModuleUI.restore(\''+esc(x.id)+'\')">بازیابی</button></td></tr>').join('')||'<tr><td colspan="8" class="module-empty">بایگانی خالی است یا دسترسی ندارید.</td></tr>';}
 async function restore(id){try{await call('restoreModuleRecord',token,active,id);await reload();renderArchive();}catch(e){alert(e.message||'بازیابی ناموفق بود.');}}
+
+let permissionUser='',permissionRows=[];
+const capabilityLabels={entry:'ثبت گزارش',history:'سوابق شخصی',reports:'مشاهده سوابق مشترک',dashboard:'داشبورد', 'base-data':'اطلاعات پایه',archive:'بایگانی', 'edit-own':'ویرایش گزارش‌های خود', 'edit-any':'ویرایش همه گزارش‌ها'};
+function attachUserPermissionButtons(users){
+ if(!isAdmin()||!document.getElementById('usersBody'))return;
+ const rows=[...document.querySelectorAll('#usersBody tr')];
+ rows.forEach((tr,i)=>{
+  const u=(users||[])[i];if(!u||u.role==='admin'||tr.querySelector('.module-perm-btn'))return;
+  const cell=tr.lastElementChild;if(!cell)return;
+  const b=document.createElement('button');b.type='button';b.className='btn soft small module-perm-btn';b.textContent='مجوز ماژول‌ها';b.addEventListener('click',()=>openPermissions(u.username));
+  cell.appendChild(b);
+ });
+}
+async function openPermissions(username){
+ if(!online()){alert('برای مدیریت مجوزها اتصال اینترنت لازم است.');return;}
+ try{
+  await refresh();
+  const enabled=modules.filter(m=>m.enabled);
+  if(!enabled.length){alert('ماژول فعالی برای تنظیم مجوز وجود ندارد.');return;}
+  permissionUser=String(username);
+  const result=await call('getUserModulePermissions',token,permissionUser);
+  permissionRows=result.grants||[];
+  let modal=document.getElementById('modulePermissionDialog');
+  if(!modal){modal=document.createElement('div');modal.id='modulePermissionDialog';modal.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(7,20,42,.58);display:flex;align-items:center;justify-content:center;padding:16px;';document.body.appendChild(modal);}
+  modal.innerHTML='<div style="background:#fff;border-radius:18px;width:min(560px,100%);max-height:88vh;overflow:auto;padding:20px;box-shadow:0 20px 60px #06152b55" dir="rtl"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">مجوزهای ماژول کاربر</h3><button class="btn soft small" type="button" onclick="ModuleUI.closePermissions()">بستن</button></div><p style="color:#60738b;font-size:13px">کاربر: <b>'+esc(permissionUser)+'</b></p><div class="field"><label>ماژول</label><select id="modulePermSelect">'+enabled.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+'</option>').join('')+'</select></div><div id="modulePermChecks" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0"></div><div class="module-alert">مجوزهای انتخاب‌شده جایگزین مجوزهای قبلی همین کاربر در ماژول انتخابی می‌شوند. هیچ دسترسی به‌صورت خودکار اعطا نمی‌شود.</div><div class="module-actions"><button class="btn" type="button" onclick="ModuleUI.savePermissions()">ذخیره مجوزها</button><button class="btn soft" type="button" onclick="ModuleUI.closePermissions()">انصراف</button></div></div>';
+  const select=document.getElementById('modulePermSelect');select.addEventListener('change',drawPermissionChecks);drawPermissionChecks();modal.style.display='flex';
+ }catch(e){alert(e.message||'دریافت مجوزها ناموفق بود.');}
+}
+function drawPermissionChecks(){
+ const moduleId=document.getElementById('modulePermSelect')?.value||'';
+ const row=permissionRows.find(x=>x.moduleId===moduleId&&x.active);
+ const checks=document.getElementById('modulePermChecks');if(!checks)return;
+ checks.innerHTML=Object.keys(capabilityLabels).map(k=>'<label style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #e0e8f1;border-radius:10px;font-size:13px"><input type="checkbox" value="'+k+'" '+(row?.capabilities?.includes(k)?'checked':'')+'> '+capabilityLabels[k]+'</label>').join('');
+}
+async function savePermissions(){
+ const moduleId=document.getElementById('modulePermSelect')?.value||'';
+ const selected=[...document.querySelectorAll('#modulePermChecks input:checked')].map(x=>x.value);
+ try{await call('setUserModulePermissions',token,permissionUser,moduleId,selected);permissionRows=permissionRows.filter(x=>x.moduleId!==moduleId);permissionRows.push({moduleId,capabilities:selected,active:true});alert('مجوزهای انتخاب‌شده ذخیره شدند.');closePermissions();}
+ catch(e){alert(e.message||'ذخیره مجوزها ناموفق بود.');}
+}
+function closePermissions(){const modal=document.getElementById('modulePermissionDialog');if(modal)modal.remove();permissionUser='';permissionRows=[];}
+
 async function afterLogin(){ensure();if(active!=='special-inspector'){document.querySelectorAll('.main > .page').forEach(p=>p.classList.remove('active'));return;}await refresh();}
-window.ModuleUI={afterLogin,refresh,switchTo,go,save,clearForm,loadRecords,edit,archive,loadBase,saveBase,restore};
+window.ModuleUI={afterLogin,refresh,switchTo,go,save,clearForm,loadRecords,edit,archive,loadBase,saveBase,restore,attachUserPermissionButtons,openPermissions,savePermissions,closePermissions};
 })();
