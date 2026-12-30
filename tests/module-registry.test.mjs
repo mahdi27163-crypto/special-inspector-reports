@@ -256,17 +256,19 @@ test('combined Apps Script installation file contains all services and parses', 
 test('admin can prepare disabled waste storage without enabling user-facing module APIs', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const definitionStart = source.indexOf('function wasteModuleDefinition_(');
-  const definitionEnd = source.indexOf('\\nfunction ', definitionStart + 10);
+  const definitionEnd = source.indexOf('\nfunction ', definitionStart + 10);
   const definition = source.slice(definitionStart, definitionEnd);
   assert.ok(definition.includes("module.kind !== 'waste'"));
   const initStart = source.indexOf('function initializeModuleStorage(');
-  const initEnd = source.indexOf('\\nfunction ', initStart + 10);
+  const initEnd = source.indexOf('\nfunction ', initStart + 10);
   const init = source.slice(initStart, initEnd);
   assert.ok(init.includes("normalizeRole_(user.role) !== 'admin'"));
   assert.ok(init.includes('wasteModuleDefinition_(moduleId)'));
   assert.equal(init.includes('wasteModule_(moduleId)'), false,
     'provisioning must not depend on enabling the module first');
-  const guarded = source.slice(source.indexOf('function wasteModule_('), source.indexOf('\\nfunction ', source.indexOf('function wasteModule_(') + 10));
+  const guardedStart = source.indexOf('function wasteModule_(');
+  const guardedEnd = source.indexOf('\nfunction ', guardedStart + 10);
+  const guarded = source.slice(guardedStart, guardedEnd);
   assert.ok(guarded.includes('if (!module.enabled)'),
     'ordinary waste APIs must still reject disabled modules');
 });
