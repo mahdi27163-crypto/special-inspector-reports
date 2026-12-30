@@ -358,6 +358,54 @@ test('waste schema synchronization preserves historical cause columns in both sh
   assert.ok(fn.includes('Existing columns and their data are never reordered or deleted.'));
 });
 
+test('waste cause synchronization reconciles historical columns without moving or deleting data columns', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const sandbox = {
+    CFG: { REPORTS: 'مرجع ثبت', ARCHIVE: 'بایگانی' },
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheets[name] }) }
+  };
+  const fixed = [
+    'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO',
+    'شیفت کاری','کد اپراتور','نام اپراتور','ایستگاه','کد دستگاه',
+    'قطعه / شبکه','محصول','تعداد ضایعات','جمع وزن (گرم)','توضیحات',
+    'زمان ثبت','آخرین ویرایش','زمان حذف','شناسه درخواست آفلاین'
+  ];
+  const makeSheet = (name, headers) => ({
+    headers: headers.slice(),
+    getName: () => name,
+    getLastRow: () => 1,
+    getLastColumn() { return this.headers.length; },
+    getRange(row, col, count, width) {
+      return {
+        getDisplayValues: () => [this.headers.slice(col - 1, col - 1 + width).map(String)],
+        setValues: values => {
+          this.headers.splice(col - 1, width, ...values[0]);
+        }
+      };
+    }
+  });
+  const sheets = {
+    گزارش: makeSheet('گزارش', fixed.concat(['علت گزارش'])),
+    بایگانی: makeSheet('بایگانی', fixed.concat(['علت بایگانی']))
+  };
+  new Script(source + '\nglobalThis.__syncCauses = wasteSyncCauseColumns_;',
+    { filename: 'Waste cause synchronization' }).runInNewContext(sandbox);
+  sandbox.__syncCauses({ reportSheet: 'گزارش', archiveSheet: 'بایگانی' }, { causes: ['علت جدید'] });
+  const reportDynamic = sheets.گزارش.headers.slice(fixed.length);
+  const archiveDynamic = sheets.بایگانی.headers.slice(fixed.length);
+  assert.equal(reportDynamic[0], 'علت گزارش', 'existing report columns must not be reordered');
+  assert.equal(archiveDynamic[0], 'علت بایگانی', 'existing archive columns must not be reordered');
+  assert.deepEqual([...reportDynamic].sort(), [...archiveDynamic].sort());
+  assert.deepEqual([...reportDynamic].sort(), ['علت بایگانی', 'علت جدید', 'علت گزارش'].sort());
+
+  const beforeReport = sheets.گزارش.headers.slice();
+  const beforeArchive = sheets.بایگانی.headers.slice();
+  assert.throws(() => sandbox.__syncCauses(
+    { reportSheet: 'گزارش', archiveSheet: 'بایگانی' }, { causes: ['محصول'] }), /تداخل/);
+  assert.deepEqual(sheets.گزارش.headers, beforeReport);
+  assert.deepEqual(sheets.بایگانی.headers, beforeArchive);
+});
+
 test('waste record services are isolated, permission-gated and never provision sheets during reads', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   for (const name of ['getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'restoreModuleRecord', 'initializeModuleStorage']) {
