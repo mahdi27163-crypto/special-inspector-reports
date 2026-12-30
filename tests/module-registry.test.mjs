@@ -307,6 +307,10 @@ test('waste module UI uses the shared shell, explicit grants and guarded online 
   assert.ok(html.includes('ModuleUI.afterLogin()'));
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(worker.includes("'./modules/module-ui.js'"));
+  const workflow = await readFile(new URL('../.github/workflows/build-installers.yml', import.meta.url), 'utf8');
+  assert.ok(workflow.includes("'modules/module-ui.js'"));
+  assert.ok(workflow.includes('cp modules/module-ui.js native-web/modules/'));
+  assert.ok(workflow.includes('Copy-Item modules/module-ui.js native-web/modules/'));
 });
 
 test('waste module offline cache and synchronization are user-scoped and retry-safe', async () => {
