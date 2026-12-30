@@ -273,6 +273,65 @@ test('waste record services are isolated, permission-gated and never provision s
   }
 });
 
+test('waste server replays an active record mutation by applying the newest payload', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const start = source.indexOf('function saveModuleRecord(');
+  const end = source.indexOf('\\nfunction ', start + 10);
+  const fn = source.slice(start, end < 0 ? source.length : end);
+  const headers = [
+    'شناسه رکورد','کاربر ثبت‌کننده','تاریخ شمسی','تاریخ میلادی ISO','شیفت کاری',
+    'کد اپراتور','نام اپراتور','ایستگاه','کد دستگاه','قطعه / شبکه','محصول',
+    'تعداد ضایعات','جمع وزن (گرم)','توضیحات','زمان ثبت','آخرین ویرایش',
+    'زمان حذف','شناسه درخواست آفلاین','علت'
+  ];
+  const index = Object.fromEntries(headers.map((name, i) => [name, i]));
+  const old = Array(headers.length).fill('');
+  old[index['شناسه رکورد']] = 'record-1';
+  old[index['کاربر ثبت‌کننده']] = 'sajjad';
+  old[index['شناسه درخواست آفلاین']] = 'mutation-12345678';
+  old[index['زمان ثبت']] = new Date('2026-12-30T08:00:00Z');
+  let written = null;
+  const report = {
+    getLastRow: () => 2,
+    getRange: (row, col, count, width) => ({
+      getDisplayValues: () => row === 2 && col === index['شناسه درخواست آفلاین'] + 1 ? [['mutation-12345678']] : [],
+      getValues: () => row === 2 && col === 1 ? [old] : [],
+      setValues: values => { written = values[0]; }
+    })
+  };
+  const archive = { getLastRow: () => 1 };
+  const schema = { headers, dynamic: ['علت'], index };
+  const sandbox = {
+    session_: () => ({ username: 'sajjad', role: 'user' }),
+    wasteModule_: () => ({ id: 'waste-aluminum', reportSheet: 'R', archiveSheet: 'A' }),
+    wasteModuleGrants_: () => ['entry', 'edit-own'],
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    readModuleBaseData_: () => ({
+      shifts: [{ title: 'صبح' }],
+      operators: [{ code: '1', title: 'اپراتور یک' }],
+      stations: ['خط یک'], products: [{ title: 'محصول یک' }],
+      parts: [], causes: ['علت']
+    }),
+    wasteSyncCauseColumns_: () => ({ report, archive, reportSchema: schema, archiveSchema: schema }),
+    wasteFindRow_: () => ({ rowNumber: 2, values: old }),
+    jalaliToIso_: () => '2026-12-30',
+    wasteNormalizeInteger_: value => value === '' ? '' : Number(value),
+    wasteNormalizeWeight_: value => Number(value),
+    Utilities: { getUuid: () => 'new-record-id' }
+  };
+  const record = {
+    id: 'record-1', clientMutationId: 'mutation-12345678',
+    date: '1405/10/09', shift: 'صبح', personCode: '1',
+    station: 'خط یک', machine: '', part: '', product: 'محصول یک',
+    quantity: '2', weights: { علت: '12.5' }, notes: 'اصلاح آفلاین'
+  };
+  new Script(fn + '\\nglobalThis.result = saveModuleRecord("token", "waste-aluminum", globalThis.record);',
+    { filename: 'saveModuleRecord replay' }).runInNewContext({ ...sandbox, record });
+  assert.equal(written[index['جمع وزن (گرم)']], 12.5);
+  assert.equal(written[index['توضیحات']], 'اصلاح آفلاین');
+  assert.equal(written[index['شناسه رکورد']], 'record-1');
+});
+
 test('waste cause synchronization repairs missing archive columns even when report causes are already current', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const start = source.indexOf('function wasteSyncCauseColumns_(');
