@@ -343,6 +343,18 @@ test('waste cause synchronization repairs missing archive columns even when repo
     'archive schema reconciliation must not be skipped when report needs no new cause columns');
 });
 
+test('offline mutation replay verifies ownership before returning archived replay status', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const start = source.indexOf('function saveModuleRecord(');
+  const end = source.indexOf('\\nfunction ', start + 10);
+  const fn = source.slice(start, end < 0 ? source.length : end);
+  const ownerCheck = fn.indexOf("if (priorOwner !== String(user.username) && !grants.includes('edit-any'))");
+  const archivedReturn = fn.indexOf('if (target.archived)');
+  assert.ok(ownerCheck >= 0 && ownerCheck < archivedReturn,
+    'record ownership must be checked before archived replay can return record metadata');
+  assert.ok(fn.includes("if (recordId && priorId !== recordId)"));
+});
+
 test('offline replay applies the latest payload when an edit retains its original mutation ID', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const start = source.indexOf('function saveModuleRecord(');
