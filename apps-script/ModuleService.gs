@@ -70,6 +70,12 @@ function modulePermissionSheet_(createIfMissing) {
     sh.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length)
       .setFontWeight('bold').setWrap(true);
   }
+  if (sh && sh.getLastRow() >= 1) {
+    const headers = sh.getRange(1, 1, 1, MODULE_PERMISSION_HEADERS_.length).getDisplayValues()[0];
+    if (JSON.stringify(headers) !== JSON.stringify(MODULE_PERMISSION_HEADERS_)) {
+      throw new Error('سرستون‌های شیت مجوزهای ماژول معتبر نیست؛ هیچ دسترسی تغییر داده نشد.');
+    }
+  }
   return sh;
 }
 
