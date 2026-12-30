@@ -271,7 +271,7 @@ test('waste record services are isolated, permission-gated and never provision s
 test('waste numeric validators accept Persian digits and decimal gram weights but reject invalid values', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const sandbox = {};
-  new Script(source + '\\nglobalThis.__wasteValidators = { weight: wasteNormalizeWeight_, integer: wasteNormalizeInteger_ };', { filename: 'ModuleService validators' }).runInNewContext(sandbox);
+  new Script(source + '\nglobalThis.__wasteValidators = { weight: wasteNormalizeWeight_, integer: wasteNormalizeInteger_ };', { filename: 'ModuleService validators' }).runInNewContext(sandbox);
   assert.equal(sandbox.__wasteValidators.weight('۱۲٫۵'), 12.5);
   assert.equal(sandbox.__wasteValidators.weight('١٢.٢٥'), 12.25);
   assert.equal(sandbox.__wasteValidators.integer('۱۲', 'تعداد', true), 12);
