@@ -141,7 +141,7 @@ test('storage invariants prohibit cross-module record mixing and destructive sch
 test('module API requires a session and explicit capability checks', () => {
   assert.equal(api.transport.authentication, 'existing-session-token');
   const actions = new Set(api.operations.map(operation => operation.action));
-  for (const action of ['getModuleRegistry', 'getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'listModuleBaseData', 'saveModuleBaseData', 'setUserModulePermissions']) {
+  for (const action of ['getModuleRegistry', 'getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'getModuleBaseData', 'saveModuleBaseData', 'initializeModuleStorage', 'setUserModulePermissions']) {
     assert.ok(actions.has(action), `missing API operation: ${action}`);
   }
   for (const operation of api.operations) {
@@ -244,6 +244,23 @@ test('combined Apps Script installation file contains all services and parses', 
   const modules = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   const preflight = await readFile(new URL('../apps-script/ModulePreflight.gs', import.meta.url), 'utf8');
   assert.equal(bundle, code + '\n' + modules + '\n' + preflight, 'installation bundle must exactly match the three maintained source files');
+});
+
+test('waste record services are isolated, permission-gated and never provision sheets during reads', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  for (const name of ['getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'restoreModuleRecord', 'initializeModuleStorage']) {
+    assert.ok(source.includes('function ' + name + '('), 'missing waste service: ' + name);
+  }
+  assert.ok(source.includes("if (!module.enabled) throw new Error('این ماژول هنوز فعال نشده است.')"));
+  assert.ok(source.includes("filters.scope === 'all'"));
+  assert.ok(source.includes("owner !== String(user.username) && !grants.includes('edit-any')"));
+  assert.ok(source.includes('wasteSyncCauseColumns_'));
+  assert.ok(source.includes('schema.dynamic.forEach(name => {'));
+  assert.ok(source.includes('if (old) sh.getRange(old.rowNumber'));
+  const dispatch = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
+  for (const action of ['listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'restoreModuleRecord', 'initializeModuleStorage']) {
+    assert.ok(dispatch.includes('allowed.' + action + '=' + action), 'bridge missing ' + action);
+  }
 });
 
 test('waste forms use the existing shared operator and product lists', () => {
