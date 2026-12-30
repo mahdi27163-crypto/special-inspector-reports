@@ -528,7 +528,9 @@ function wasteSyncCauseColumns_(module, base) {
   if (reportSchema.dynamic.some(name => desired.some(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()) === false)) {
     // Removed causes remain as historical columns and are intentionally preserved.
   }
-  report.getRange(1, reportSchema.headers.length + 1, 1, additions.length).setValues([additions]);
+  if (additions.length) {
+    report.getRange(1, reportSchema.headers.length + 1, 1, additions.length).setValues([additions]);
+  }
   if (archiveMissing.length) {
     archive.getRange(1, archiveSchema.headers.length + 1, 1, archiveMissing.length).setValues([archiveMissing]);
   }
