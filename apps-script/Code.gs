@@ -64,6 +64,8 @@ function bridgeCall(action,args){
     allowed.migrateLegacyModulePermissions=migrateLegacyModulePermissions;
     allowed.getUserModulePermissions=getUserModulePermissions;
     allowed.setUserModulePermissions=setUserModulePermissions;
+    allowed.getModuleBaseData=getModuleBaseData;
+    allowed.saveModuleBaseData=saveModuleBaseData;
   }
   action=String(action||'');
   if(!Object.prototype.hasOwnProperty.call(allowed,action)) throw new Error('عملیات درخواستی مجاز نیست.');
