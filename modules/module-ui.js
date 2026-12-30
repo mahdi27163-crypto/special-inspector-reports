@@ -26,13 +26,13 @@ function buildPages(){
  ].join('');
  root.innerHTML=html;
 }
-function drawSwitcher(){if(!selector)return;const a=modules.filter(m=>m.enabled&&m.available);if(a.length<2){selector.parentElement.classList.add('hidden');return;}selector.parentElement.classList.remove('hidden');selector.innerHTML=a.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+'</option>').join('');selector.value=active;}
+function drawSwitcher(){if(!selector)return;const a=modules.filter(m=>m.enabled&&m.available);if(!a.some(m=>m.id!=='special-inspector')){selector.parentElement.classList.add('hidden');return;}if(!a.some(m=>m.id==='special-inspector'))a.unshift({id:'special-inspector',title:'گزارش بازرسان ویژه'});selector.parentElement.classList.remove('hidden');selector.innerHTML=a.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title)+'</option>').join('');selector.value=active;}
 async function refresh(){ensure();if(!online())return;try{const r=await call('getModuleRegistry',token);modules=r.modules||[];drawSwitcher();}catch(e){console.warn('Module registry:',e);}}
 async function switchTo(id){
  if(id===active)return;const m=modules.find(x=>x.id===id&&x.enabled&&x.available);if(!m){alert('ماژول فعال نیست یا مجوز دسترسی آن ثبت نشده است.');drawSwitcher();return;}
  if(id==='special-inspector'){active=id;state=null;root.innerHTML='';nav.innerHTML=originalNav;selector.value=id;await window.refresh();await refresh();return;}
  if(!online()){alert('برای ورود به ماژول ضایعات اتصال اینترنت لازم است.');drawSwitcher();return;}
- try{const r=await call('getModuleAppData',token,id);if(!r||r.apiVersion!=='waste-v1'||!Array.isArray(r.grants))throw new Error('پاسخ ماژول معتبر نیست.');active=id;state=r;renderNav('entry');buildPages();selector.value=id;go(visiblePages()[0]?.[0]||'entry');}
+ try{const r=await call('getModuleAppData',token,id);if(!r||r.apiVersion!=='waste-v1'||!Array.isArray(r.grants))throw new Error('پاسخ ماژول معتبر نیست.');active=id;state=r;document.querySelectorAll('.main > .page').forEach(p=>p.classList.remove('active'));renderNav('entry');buildPages();selector.value=id;go(visiblePages()[0]?.[0]||'entry');}
  catch(e){alert(e.message||'بارگذاری ماژول ناموفق بود.');selector.value=active;}
 }
 function go(name){if(!visiblePages().some(p=>p[0]===name))return;root.querySelectorAll('.module-page').forEach(p=>p.classList.toggle('active',p.id==='mw-page-'+name));nav.querySelectorAll('button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const h={entry:['ثبت گزارش ضایعات','فرم ثبت اطلاعات ضایعات','✚'],history:['سوابق ضایعات','سوابق شخصی یا مشترک','▤'],reports:['گزارش‌های ضایعات','فهرست و جمع‌بندی گزارش‌ها','▥'],dashboard:['داشبورد ضایعات','شاخص‌های کلیدی','▦'],base:['اطلاعات پایه مشترک','فهرست‌های تکمیلی ضایعات','◫'],archive:['بایگانی ضایعات','بازیابی گزارش‌های حذف‌شده','▣']}[name];$('headingTitle').textContent=h[0];$('headingSub').textContent=h[1];$('headingIcon').textContent=h[2];if(name==='entry')renderForm();if(name==='history'||name==='reports')loadRecords(name==='reports');if(name==='dashboard')renderDashboard();if(name==='base')loadBase();if(name==='archive')renderArchive();}
@@ -70,6 +70,6 @@ async function loadBase(){try{const b=await call('getModuleBaseData',token,activ
 async function saveBase(){const split=id=>$(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);try{await call('saveModuleBaseData',token,active,{stations:split('mw-stations'),parts:split('mw-parts'),causes:split('mw-cause-list')});alertBox('mw-base-alert','فهرست‌های مشترک ذخیره شدند.','success');await reload();}catch(e){alertBox('mw-base-alert',e.message,'error');}}
 function renderArchive(){const r=state.archived||[];$('mw-archive').innerHTML=r.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.personName)+'</td><td>'+esc(x.station)+'</td><td>'+esc(x.product)+'</td><td>'+fa(x.quantity)+'</td><td>'+fa(x.totalWeight)+'</td><td>'+esc(x.owner)+'</td><td><button class="btn soft small" onclick="ModuleUI.restore(\''+esc(x.id)+'\')">بازیابی</button></td></tr>').join('')||'<tr><td colspan="8" class="module-empty">بایگانی خالی است یا دسترسی ندارید.</td></tr>';}
 async function restore(id){try{await call('restoreModuleRecord',token,active,id);await reload();renderArchive();}catch(e){alert(e.message||'بازیابی ناموفق بود.');}}
-async function afterLogin(){ensure();await refresh();}
+async function afterLogin(){ensure();if(active!=='special-inspector'){document.querySelectorAll('.main > .page').forEach(p=>p.classList.remove('active'));return;}await refresh();}
 window.ModuleUI={afterLogin,refresh,switchTo,go,save,clearForm,loadRecords,edit,archive,loadBase,saveBase,restore};
 })();
