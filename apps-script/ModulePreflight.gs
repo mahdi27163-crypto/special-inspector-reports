@@ -83,34 +83,24 @@ function moduleMigrationPreflight() {
         duplicateUsernames.map(item => item.row + ' (' + item.username + ')').join('، ')
       : 'نام‌های کاربری خالی از تعارض هستند.');
 
-  // The one-time migration is safe only when the permission sheet is absent,
-  // blank, or contains exactly the expected header row.
+  // Existing permission rows are authoritative. Audit them without changing them;
+  // a valid populated sheet means migration has already happened, not that it failed.
   const permissionSheetName = MODULE_CONFIG_.PERMISSION_SHEET;
   const permissionSheet = sheetByName(permissionSheetName);
-  let permissionSheetOk = true;
-  let permissionSheetDetail = 'شیت مجوزها هنوز وجود ندارد؛ وضعیت مناسب برای مهاجرت اولیه است.';
-  if (permissionSheet) {
-    const permissionLastRow = permissionSheet.getLastRow();
-    if (permissionLastRow === 0) {
-      permissionSheetDetail = 'شیت مجوزها خالی است؛ مهاجرت می‌تواند سرستون‌ها را ایجاد کند.';
-    } else {
-      const permissionHeaders = permissionSheet.getRange(
-        1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length
-      ).getDisplayValues()[0].map(String);
-      const permissionHeadersMatch =
-        JSON.stringify(permissionHeaders) === JSON.stringify(MODULE_CONFIG_.PERMISSION_HEADERS);
-      if (!permissionHeadersMatch) {
-        permissionSheetOk = false;
-        permissionSheetDetail = 'سرستون‌های شیت مجوزها با الگوی مورد انتظار مطابقت ندارند.';
-      } else if (permissionLastRow > 1) {
-        permissionSheetOk = false;
-        permissionSheetDetail = 'شیت مجوزها دارای داده است؛ مهاجرت یک‌باره برای جلوگیری از بازنویسی متوقف خواهد شد.';
-      } else {
-        permissionSheetDetail = 'شیت مجوزها فقط سرستون معتبر دارد و برای مهاجرت اولیه آماده است.';
-      }
-    }
+  const permissionAudit = moduleInspectPermissionRows_(permissionSheet, users);
+  let permissionSheetDetail = '';
+  if (permissionAudit.state === 'missing') {
+    permissionSheetDetail = 'شیت مجوزها هنوز وجود ندارد؛ برای مهاجرت اولیه آماده است.';
+  } else if (permissionAudit.state === 'empty') {
+    permissionSheetDetail = 'شیت مجوزها خالی است؛ سرستون‌ها در زمان مهاجرت اولیه ایجاد می‌شوند.';
+  } else if (permissionAudit.state === 'header-only') {
+    permissionSheetDetail = 'سرستون‌ها معتبرند و هنوز ردیف مجوزی ثبت نشده است؛ مهاجرت اولیه آماده است.';
+  } else if (permissionAudit.state === 'existing-valid') {
+    permissionSheetDetail = 'ردیف‌های مجوز موجود معتبرند؛ مهاجرت قبلاً انجام شده و اطلاعات باید بدون بازنویسی حفظ شوند.';
+  } else {
+    permissionSheetDetail = 'ساختار یا محتوای شیت مجوزها نیازمند بررسی است: ' + permissionAudit.errors.join(' | ');
   }
-  addCheck('module-permission-sheet', permissionSheetOk, permissionSheetDetail);
+  addCheck('module-permission-sheet', permissionAudit.ok, permissionSheetDetail);
 
   const existingCore = [CFG.REPORTS, CFG.ARCHIVE].map(name => {
     const sh = sheetByName(name);
@@ -149,6 +139,7 @@ function moduleMigrationPreflight() {
     checks,
     existingInspectionSheets: existingCore,
     plannedWasteSheets: planned,
+    permissionSheetAudit: permissionAudit,
     note: 'این گزارش فقط بررسی می‌کند. هیچ شیت، سلول، مجوز یا داده‌ای ایجاد یا تغییر داده نشده است.'
   };
 }
