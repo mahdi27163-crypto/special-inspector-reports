@@ -696,7 +696,12 @@ function saveModuleRecord(token, moduleId, record) {
       const priorIndex = mutationValues.findIndex(row => String(row[0]) === clientMutationId);
       if (priorIndex >= 0) {
         const priorRow = sh.getRange(priorIndex + 2, 1, 1, schema.headers.length).getValues()[0];
-        return { saved: true, id: String(priorRow[schema.index['شناسه رکورد']] || ''), alreadyApplied: true,
+        const priorId = String(priorRow[schema.index['شناسه رکورد']] || '');
+        const priorOwner = String(priorRow[schema.index['کاربر ثبت‌کننده']] || '');
+        if (recordId ? priorId !== recordId : priorOwner !== String(user.username)) {
+          throw new Error('شناسه درخواست آفلاین با این کاربر یا گزارش مطابقت ندارد.');
+        }
+        return { saved: true, id: priorId, alreadyApplied: true,
           totalWeight: Number(priorRow[schema.index['جمع وزن (گرم)']]) || 0,
           quantity: Number(priorRow[schema.index['تعداد ضایعات']]) || 0 };
       }
