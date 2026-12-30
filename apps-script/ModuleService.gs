@@ -678,7 +678,7 @@ function saveModuleRecord(token, moduleId, record) {
   const module = wasteModule_(moduleId);
   const grants = wasteModuleGrants_(user, module.id);
   if (!record || typeof record !== 'object' || Array.isArray(record)) throw new Error('اطلاعات گزارش معتبر نیست.');
-  const recordId = String(record.id || '').trim();
+  let recordId = String(record.id || '').trim();
   if (recordId ? !(grants.includes('edit-own') || grants.includes('edit-any')) : !grants.includes('entry')) {
     throw new Error('برای این عملیات مجوز ثبت یا ویرایش ندارید.');
   }
@@ -707,7 +707,18 @@ function saveModuleRecord(token, moduleId, record) {
         if (recordId ? priorId !== recordId : priorOwner !== String(user.username)) {
           throw new Error('شناسه درخواست آفلاین با این کاربر یا گزارش مطابقت ندارد.');
         }
-        return { saved: true, id: priorId, alreadyApplied: true, archived: target.archived,
+        if (target.archived) {
+          return { saved: true, id: priorId, alreadyApplied: true, archived: true,
+            totalWeight: Number(priorRow[target.schema.index['جمع وزن (گرم)']]) || 0,
+            quantity: Number(priorRow[target.schema.index['تعداد ضایعات']]) || 0 };
+        }
+        if (!recordId) {
+          // A create may have reached Sheets while its response was lost. Reuse its ID
+          // and apply the latest queued form values instead of creating a duplicate.
+          recordId = priorId;
+          break;
+        }
+        return { saved: true, id: priorId, alreadyApplied: true, archived: false,
           totalWeight: Number(priorRow[target.schema.index['جمع وزن (گرم)']]) || 0,
           quantity: Number(priorRow[target.schema.index['تعداد ضایعات']]) || 0 };
       }
