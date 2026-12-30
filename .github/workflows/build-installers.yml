@@ -12,6 +12,7 @@ on:
       - 'sw.js'
       - 'modules/module-ui.js'
       - 'tests/**'
+      - 'apps-script/**'
       - 'icons/**'
       - 'native-export-bridge-entry.js'
       - 'electron-main.cjs'
