@@ -113,8 +113,30 @@ async function remoteCall(fn,...args){
  console.info('[SIR performance]',fn,{clientTotalMs:_clientTotalMs,serverTiming:_serverTiming||null});
  return _data;
 }
-async function cacheSnapshot(snapshot){if(snapshot&&snapshot.user)await put(STORES.meta,snapshot,'snapshot');}
-async function getSnapshot(){return get(STORES.meta,'snapshot');}
+function userSnapshotKey(username){
+ const key=String(username||'').trim();
+ if(!key)throw new Error('شناسه کاربر برای حافظه آفلاین مشخص نیست.');
+ return 'snapshot::'+key;
+}
+async function cacheSnapshot(snapshot){
+ if(!snapshot||!snapshot.user||!snapshot.user.username)return;
+ const username=String(snapshot.user.username);
+ await put(STORES.meta,snapshot,userSnapshotKey(username));
+}
+async function getSnapshot(username){
+ const target=String(username||activeSnapshotUser||'').trim();
+ if(!target)return null;
+ const key=userSnapshotKey(target);
+ const cached=await get(STORES.meta,key);
+ if(cached&&cached.user&&String(cached.user.username)===target)return cached;
+ // One-time compatibility read for snapshots created by older app versions.
+ const legacy=await get(STORES.meta,'snapshot');
+ if(legacy&&legacy.user&&String(legacy.user.username)===target){
+  await put(STORES.meta,legacy,key);
+  return legacy;
+ }
+ return null;
+}
 async function getQueue(){return (await all(STORES.queue)).sort((a,b)=>a.createdAt-b.createdAt);}
 function moduleSnapshotKey(username,moduleId){return String(username||'')+'::'+String(moduleId||'');}
 async function cacheModuleSnapshot(snapshot){
@@ -182,15 +204,15 @@ function jalaliToISO(value){const m=String(value||'').match(/^(\d{4})\/(\d{1,2})
 function recalc(s){const r=s.reports||[];s.stats={count:r.length,inspected:r.reduce((a,x)=>a+(Number(x.inspectedCount)||0),0),defects:r.reduce((a,x)=>a+(Number(x.total)||0),0)};return s;}
 async function applyQueued(s){if(!s)return s;const q=(await getQueue()).filter(x=>x.username===String(s.user.username));for(const item of q){if(item.action==='saveReport'){const d=item.payload,old=(s.reports||[]).find(x=>String(x.id)===String(d.id));const base=s.base||{},ins=(base.inspectors||[]).find(x=>String(x.code)===String(d.inspectorCode||s.user.inspectorCode));const defects={...(old?.defects||{}),...(d.defects||{})};const total=Object.values(defects).reduce((a,v)=>a+(Number(v)||0),0),inspected=Number(d.inspectedCount)||0;const row={...(old||{}),id:d.id,owner:old?.owner||s.user.username,inspectorCode:old?.inspectorCode||s.user.inspectorCode||d.inspectorCode,inspectorName:old?.inspectorName||ins?.title||'',date:d.date,dateISO:jalaliToISO(d.date),shift:d.shift,line:d.line,customer:d.customer,product:d.product,operators:d.operators||{},inspectedCount:inspected,defects,total,percentage:inspected?total/inspected*100:0,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),_pending:true};s.reports=s.reports||[];const at=s.reports.findIndex(x=>String(x.id)===String(d.id));if(at>=0)s.reports[at]=row;else s.reports.unshift(row);}else if(item.action==='deleteReport'){const at=(s.reports||[]).findIndex(x=>String(x.id)===String(item.payload.id));if(at>=0){const [r]=s.reports.splice(at,1);if(s.user.role==='admin'){s.archived=s.archived||[];s.archived.unshift({...r,deletedAt:new Date().toISOString(),_pending:true});}}}}return recalc(s);}
 async function enqueue(action,payload,username){const item={id:uuid(),action,payload,username:String(username||activeSnapshotUser),createdAt:Date.now()};await put(STORES.queue,item);return item;}
-async function localSave(d){const s=await getSnapshot();if(!s||!s.user)throw new Error('برای ثبت آفلاین، ابتدا یک بار با اینترنت وارد برنامه شوید.');if(s.user.role==='admin'&&!d.id)throw new Error('مدیر امکان ایجاد گزارش جدید ندارد.');d={...d,id:d.id||uuid()};await enqueue('saveReport',d,s.user.username);const next=await applyQueued(s);await cacheSnapshot(next);return{queued:true,id:d.id};}
-async function localDelete(id){const s=await getSnapshot();if(!s||!s.user)throw new Error('اطلاعات محلی کاربر در دسترس نیست.');const row=(s.reports||[]).find(x=>String(x.id)===String(id));if(!row)throw new Error('گزارش در اطلاعات ذخیره‌شده این دستگاه پیدا نشد.');if(s.user.role!=='admin'&&row.owner!==s.user.username)throw new Error('اجازه حذف این گزارش را ندارید.');await enqueue('deleteReport',{id},s.user.username);const next=await applyQueued(s);await cacheSnapshot(next);return{queued:true,id};}
-async function call(fn,...args){if(fn==='getAppDataV2_20261207'){if(navigator.onLine&&sessionToken){try{const s=await remoteCall(fn,...args);await cacheSnapshot(s);return applyQueued(s);}catch(e){if(e.remote)throw e;}}const s=await getSnapshot();if(!s)throw new Error('هنوز اطلاعاتی برای استفاده آفلاین روی این دستگاه ذخیره نشده است.');return applyQueued(s);}
+async function localSave(d){const s=await getSnapshot(activeSnapshotUser);if(!s||!s.user||String(s.user.username)!==String(activeSnapshotUser))throw new Error('اطلاعات آفلاین حساب فعال روی این دستگاه موجود نیست.');if(s.user.role==='admin'&&!d.id)throw new Error('مدیر امکان ایجاد گزارش جدید ندارد.');d={...d,id:d.id||uuid()};await enqueue('saveReport',d,s.user.username);const next=await applyQueued(s);await cacheSnapshot(next);return{queued:true,id:d.id};}
+async function localDelete(id){const s=await getSnapshot(activeSnapshotUser);if(!s||!s.user||String(s.user.username)!==String(activeSnapshotUser))throw new Error('اطلاعات محلی کاربر در دسترس نیست.');const row=(s.reports||[]).find(x=>String(x.id)===String(id));if(!row)throw new Error('گزارش در اطلاعات ذخیره‌شده این دستگاه پیدا نشد.');if(s.user.role!=='admin'&&row.owner!==s.user.username)throw new Error('اجازه حذف این گزارش را ندارید.');await enqueue('deleteReport',{id},s.user.username);const next=await applyQueued(s);await cacheSnapshot(next);return{queued:true,id};}
+async function call(fn,...args){if(fn==='getAppDataV2_20261207'){if(navigator.onLine&&sessionToken){try{const s=await remoteCall(fn,...args);await cacheSnapshot(s);return applyQueued(s);}catch(e){if(e.remote)throw e;}}const s=await getSnapshot(activeSnapshotUser);if(!s)throw new Error('هنوز اطلاعاتی برای استفاده آفلاین این کاربر روی این دستگاه ذخیره نشده است.');return applyQueued(s);}
  if(fn==='saveReport'){if(!sessionToken||!navigator.onLine)return localSave(args[1]);try{const result=await remoteCall(fn,...args);return result;}catch(e){if(e.remote)throw e;return localSave(args[1]);}}
  if(fn==='deleteReport'){if(!sessionToken||!navigator.onLine)return localDelete(args[1]);try{return await remoteCall(fn,...args);}catch(e){if(e.remote)throw e;return localDelete(args[1]);}}
  return remoteCall(fn,...args);
 }
 async function rememberOfflineAccess(username,password,snapshot){if(!snapshot||!snapshot.user)return;activeSnapshotUser=String(username);const salt=uuid()+uuid(),verifier=await derive(password,salt);await put(STORES.credentials,{username:String(username),salt,verifier,user:snapshot.user,updatedAt:Date.now()});await cacheSnapshot(snapshot);const users=await get(STORES.meta,'loginUsers')||[];if(!users.some(x=>x.username===username)){users.push({username,displayName:snapshot.user.displayName||username});await put(STORES.meta,users,'loginUsers');}}
-async function offlineLogin(username,password){const c=await get(STORES.credentials,String(username));if(!c)return null;const v=await derive(password,c.salt);if(v!==c.verifier)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const snapshot=await getSnapshot();if(!snapshot||!snapshot.user||snapshot.user.username!==String(username))throw new Error('نسخه محلی اطلاعات این کاربر موجود نیست.');activeSnapshotUser=String(username);await cacheSnapshot(snapshot);return{user:c.user,snapshot};}
+async function offlineLogin(username,password){const c=await get(STORES.credentials,String(username));if(!c)return null;const v=await derive(password,c.salt);if(v!==c.verifier)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const snapshot=await getSnapshot(username);if(!snapshot||!snapshot.user||String(snapshot.user.username)!==String(username))throw new Error('نسخه محلی اطلاعات این کاربر موجود نیست.');activeSnapshotUser=String(username);await cacheSnapshot(snapshot);return{user:c.user,snapshot};}
 async function syncPending(token){
  if(!navigator.onLine||!token)return{sent:0,pending:(await getQueue()).length+(await getModuleQueue()).length};
  let sent=0;
