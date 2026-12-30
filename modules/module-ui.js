@@ -92,7 +92,7 @@ async function openPermissions(username){
  if(!online()){alert('برای مدیریت مجوزها اتصال اینترنت لازم است.');return;}
  try{
   await refresh();
-  const enabled=modules.filter(m=>m.enabled);
+  const enabled=modules.filter(m=>m.enabled&&m.kind==='waste');
   if(!enabled.length){alert('ماژول فعالی برای تنظیم مجوز وجود ندارد.');return;}
   permissionUser=String(username);
   const result=await call('getUserModulePermissions',token,permissionUser);
