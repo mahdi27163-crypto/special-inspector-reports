@@ -74,16 +74,6 @@
       "result": "restored record in its original module"
     },
     {
-      "action": "listModuleBaseData",
-      "capability": "base-data",
-      "readOnly": true,
-      "args": [
-        "token",
-        "moduleId"
-      ],
-      "result": "namespaced master-data lists"
-    },
-    {
       "action": "saveModuleBaseData",
       "capability": "system-admin-and-base-data",
       "readOnly": false,
@@ -92,7 +82,7 @@
         "moduleId",
         "baseData"
       ],
-      "result": "validated module-specific base data"
+      "result": "shared waste-specific stations, parts and causes; legacy eight columns remain read-only to this API"
     },
     {
       "action": "getUserModulePermissions",
@@ -111,9 +101,20 @@
       "args": [
         "token",
         "username",
-        "grants"
+        "moduleId",
+        "capabilities"
       ],
       "result": "validated explicit per-module capability grants"
+    },
+    {
+      "action": "initializeModuleStorage",
+      "capability": "system-admin-and-enabled-module",
+      "readOnly": false,
+      "args": [
+        "token",
+        "moduleId"
+      ],
+      "result": "explicitly provisions that enabled waste module's report and archive sheets; never called during login"
     }
   ],
   "securityRules": [
@@ -124,6 +125,9 @@
     "Scope all record lookups by both moduleId and recordId.",
     "Check the required capability before accessing a module sheet.",
     "Use script locks for writes and schema changes.",
-    "Do not create or migrate sheets as a side effect of login or read-only requests."
+    "Do not create or migrate sheets as a side effect of login or read-only requests.",
+    "Provision waste report and archive sheets only through the explicit administrator initialization operation after the module is enabled.",
+    "A user with history permission sees only their own records; the shared read-only records view requires the reports capability.",
+    "Only an administrator with archive capability can restore an archived waste record."
   ]
 }
