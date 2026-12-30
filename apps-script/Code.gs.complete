@@ -1773,7 +1773,7 @@ function listModuleRecords(token, moduleId, filters) {
   filters = filters && typeof filters === 'object' && !Array.isArray(filters) ? filters : {};
   const allRecords = filters.scope === 'all';
   if (allRecords && !grants.includes('reports')) throw new Error('برای مشاهده سوابق مشترک مجوز گزارش‌ها را ندارید.');
-  if (!allRecords && !grants.includes('history') && !grants.includes('reports')) {
+  if (!allRecords && !grants.includes('history')) {
     throw new Error('برای مشاهده سوابق مجوز ندارید.');
   }
   const ss = SpreadsheetApp.getActive();
