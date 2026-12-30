@@ -180,3 +180,19 @@ test('module permission service is server-authoritative and migration is admin-o
   assert.ok(source.includes('newModulesRemainDenied: true'));
   assert.ok(source.includes('moduleCapabilitiesForUser_'));
 });
+
+test('Apps Script module registry stays aligned with the declarative registry', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  for (const module of registry.modules) {
+    assert.ok(source.includes(`id: '${module.id}'`), `server registry missing ${module.id}`);
+    assert.ok(source.includes(`title: '${module.title}'`), `server registry title mismatch for ${module.id}`);
+    assert.ok(source.includes(`dataNamespace: '${module.dataNamespace}'`), `server data namespace mismatch for ${module.id}`);
+  }
+});
+
+test('legacy API dispatch remains backward-compatible when ModuleService is absent', async () => {
+  const source = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
+  assert.ok(source.includes("if(typeof getModuleRegistry==='function')"));
+  assert.ok(source.includes('allowed.getModuleRegistry=getModuleRegistry'));
+  assert.ok(source.includes('allowed.migrateLegacyModulePermissions=migrateLegacyModulePermissions'));
+});
