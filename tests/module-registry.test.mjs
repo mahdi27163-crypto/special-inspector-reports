@@ -266,6 +266,13 @@ test('waste record services are isolated, permission-gated and never provision s
     'module reads must fail closed if either required storage sheet is missing');
   assert.ok(appData.includes('فضای ذخیره‌سازی این ماژول کامل راه‌اندازی نشده است'),
     'users must not see an empty report list when module storage was never initialized');
+  const listStart = source.indexOf('function listModuleRecords(');
+  const listEnd = source.indexOf('\\nfunction ', listStart + 10);
+  const listHandler = source.slice(listStart, listEnd < 0 ? source.length : listEnd);
+  assert.ok(listHandler.includes("if (!sh || !archive)"),
+    'direct history reads must fail closed if either required storage sheet is missing');
+  assert.ok(listHandler.includes('validateWasteSheet_(sh, module)'));
+  assert.ok(listHandler.includes('validateWasteSheet_(archive, module)'));
   assert.ok(source.includes("filters.scope === 'all'"));
   assert.ok(source.includes("owner !== String(user.username) && !grants.includes('edit-any')"));
   assert.ok(source.includes('wasteSyncCauseColumns_'));
