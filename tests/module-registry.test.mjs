@@ -181,7 +181,7 @@ test('module permission service is server-authoritative and migration is admin-o
   assert.ok(source.includes('getAppDataForUser_(user)'));
   assert.ok(source.includes('newModulesRemainDenied: true'));
   assert.ok(source.includes('moduleCapabilitiesForUser_'));
-  const functionNames = [...source.matchAll(/function\\s+([A-Za-z0-9_$]+)\\s*\\(/g)].map(match => match[1]);
+  const functionNames = [...source.matchAll(/function\s+([A-Za-z0-9_$]+)\s*\(/g)].map(match => match[1]);
   assert.equal(new Set(functionNames).size, functionNames.length, 'module service must not contain duplicate function declarations');
 });
 
