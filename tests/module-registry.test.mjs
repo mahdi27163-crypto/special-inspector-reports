@@ -8,6 +8,7 @@ const inspection = await readJson('../modules/templates/inspection-v1.json');
 const waste = await readJson('../modules/templates/waste-v1.json');
 const permissions = await readJson('../modules/permission-model.json');
 const storage = await readJson('../modules/storage-schema.json');
+const api = await readJson('../modules/api-contract.json');
 const duplicates = values => values.filter((value, index) => values.indexOf(value) !== index);
 
 test('registry has a supported schema and one central spreadsheet contract', () => {
@@ -132,4 +133,23 @@ test('storage invariants prohibit cross-module record mixing and destructive sch
   assert.ok(storage.invariants.some(rule => rule.includes('own report and archive sheets')));
   assert.ok(storage.invariants.some(rule => rule.includes('moduleId and owner')));
   assert.ok(storage.invariants.some(rule => rule.includes('preserved')));
+});
+
+test('module API requires a session and explicit capability checks', () => {
+  assert.equal(api.transport.authentication, 'existing-session-token');
+  const actions = new Set(api.operations.map(operation => operation.action));
+  for (const action of ['getModuleRegistry', 'getModuleAppData', 'listModuleRecords', 'saveModuleRecord', 'deleteModuleRecord', 'listModuleBaseData', 'saveModuleBaseData', 'setUserModulePermissions']) {
+    assert.ok(actions.has(action), `missing API operation: ${action}`);
+  }
+  for (const operation of api.operations) {
+    assert.ok(operation.capability);
+    assert.ok(Array.isArray(operation.args));
+  }
+});
+
+test('server security rules reject planned modules and prevent cross-module access', () => {
+  assert.ok(api.securityRules.some(rule => rule.includes('disabled or planned')));
+  assert.ok(api.securityRules.some(rule => rule.includes('moduleId and recordId')));
+  assert.ok(api.securityRules.some(rule => rule.includes('owner from the authenticated session')));
+  assert.ok(api.securityRules.some(rule => rule.includes('side effect of login')));
 });
