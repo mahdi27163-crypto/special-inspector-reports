@@ -44,13 +44,19 @@ function renderForm(r){
 }
 function clearForm(){renderForm();}
 async function save(){
- if(busy)return;if(!online()){alertBox('mw-form-alert','ثبت آفلاین این ماژول هنوز فعال نشده است؛ برای جلوگیری از ثبت ناقص، اتصال اینترنت لازم است.','error');return;}
+ if(busy)return;
  const v=id=>$('mw-'+id)?.value??'',r={id:$('mw-id').value||'',date:v('date'),shift:v('shift'),personCode:v('personCode'),station:v('station'),machine:v('machine'),part:v('part'),product:v('product'),quantity:v('quantity'),notes:v('notes'),weights:{}};
  document.querySelectorAll('#mw-causes [data-cause]').forEach(e=>r.weights[e.dataset.cause]=e.value);
+ const digits=x=>String(x??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');
  if(!r.date||!r.shift||!r.personCode||!r.station||!r.product||r.quantity===''){alertBox('mw-form-alert','فیلدهای ستاره‌دار را کامل کنید.','error');return;}
+ if(!/^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/.test(digits(r.date))||!/^\d+$/.test(digits(r.quantity))||(r.machine!==''&&!/^\d+$/.test(digits(r.machine)))||Object.values(r.weights).some(x=>!Number.isFinite(Number(digits(x)))||Number(digits(x))<0)){alertBox('mw-form-alert','تاریخ، تعداد، کد دستگاه یا وزن واردشده معتبر نیست.','error');return;}
  const b=$('mw-save');busy=true;b.disabled=true;b.textContent='در حال ذخیره...';
- try{const x=await call('saveModuleRecord',token,active,r);if(!x||!x.saved)throw new Error('پاسخ ذخیره‌سازی معتبر نیست.');alertBox('mw-form-alert','گزارش با موفقیت ذخیره شد.','success');renderForm();await reload();}
- catch(e){alertBox('mw-form-alert',e.message||'ذخیره گزارش ناموفق بود.','error');}finally{busy=false;b.disabled=false;b.textContent='ذخیره گزارش';}
+ try{
+  if(online()){const x=await call('saveModuleRecord',token,active,r);if(!x||!x.saved)throw new Error('پاسخ ذخیره‌سازی معتبر نیست.');alertBox('mw-form-alert','گزارش با موفقیت ذخیره شد.','success');}
+  else{await PWA.localModuleSave(active,r);alertBox('mw-form-alert','گزارش در حافظه دستگاه ذخیره شد و پس از اتصال اینترنت همگام می‌شود.','success');}
+  renderForm();await reload();
+ }catch(e){alertBox('mw-form-alert',e.message||'ذخیره گزارش ناموفق بود.','error');}
+ finally{busy=false;b.disabled=false;b.textContent='ذخیره گزارش';}
 }
 async function reload(){if(online()){state=await call('getModuleAppData',token,active);await PWA.cacheModuleSnapshot(state);}else{const cached=await PWA.getModuleSnapshot(data?.user?.username,active);if(cached)state=cached;}}
 async function loadRecords(reportMode){
@@ -62,7 +68,7 @@ async function loadRecords(reportMode){
 }
 function rowActions(r){const edit=(r.owner===state.user.username&&has('edit-own'))||has('edit-any');return (edit?'<button class="btn soft small" onclick="ModuleUI.edit(\''+esc(r.id)+'\')">ویرایش</button> <button class="btn danger small" onclick="ModuleUI.archive(\''+esc(r.id)+'\')">بایگانی</button>':'—');}
 function edit(id){const r=(state.reports||[]).find(x=>String(x.id)===String(id));if(!r)return;go('entry');renderForm(r);}
-async function archive(id){if(!online()){alert('انتقال به بایگانی در حالت آفلاین هنوز فعال نشده است.');return;}if(!confirm('گزارش به بایگانی منتقل شود؟'))return;try{await call('deleteModuleRecord',token,active,id);await reload();await loadRecords(false);}catch(e){alert(e.message||'بایگانی ناموفق بود.');}}
+async function archive(id){if(!confirm('گزارش به بایگانی منتقل شود؟'))return;try{if(online())await call('deleteModuleRecord',token,active,id);else await PWA.localModuleDelete(active,id);await reload();await loadRecords(false);}catch(e){alert(e.message||'بایگانی ناموفق بود.');}}
 function stats(rows){const q=rows.reduce((a,r)=>a+(Number(r.quantity)||0),0),w=rows.reduce((a,r)=>a+(Number(r.totalWeight)||0),0);return [['تعداد گزارش',rows.length],['تعداد ضایعات',q],['وزن کل (گرم)',w]].map(x=>'<div class="module-stat"><small>'+x[0]+'</small><strong>'+fa(x[1])+'</strong></div>').join('');}
 function renderDashboard(){const r=state.reports||[],s=state.stats||{};$('mw-dashboard').innerHTML=[['تعداد گزارش',s.records??r.length],['تعداد ضایعات',s.quantity??0],['وزن کل (گرم)',s.totalWeight??0]].map(x=>'<div class="module-stat"><small>'+x[0]+'</small><strong>'+fa(x[1])+'</strong></div>').join('');$('mw-latest').innerHTML='<table class="module-table"><thead><tr><th>تاریخ</th><th>اپراتور</th><th>ایستگاه</th><th>محصول</th><th>تعداد</th><th>وزن کل</th></tr></thead><tbody>'+(r.slice(0,8).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.personName)+'</td><td>'+esc(x.station)+'</td><td>'+esc(x.product)+'</td><td>'+fa(x.quantity)+'</td><td>'+fa(x.totalWeight)+'</td></tr>').join('')||'<tr><td colspan="6">گزارشی وجود ندارد.</td></tr>')+'</tbody></table>';}
 async function loadBase(){try{const b=online()?await call('getModuleBaseData',token,active):state.base;$('mw-stations').value=(b.stations||[]).join('\n');$('mw-parts').value=(b.parts||[]).join('\n');$('mw-cause-list').value=(b.causes||[]).join('\n');alertBox('mw-base-alert','اطلاعات پایه مشترک دریافت شد.','success');}catch(e){alertBox('mw-base-alert',e.message,'error');}}
