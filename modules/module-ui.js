@@ -5,7 +5,7 @@ let modules=[],active='special-inspector',state=null,nav=null,originalNav='',roo
 const $=id=>document.getElementById(id), online=()=>navigator.onLine&&!!token;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=v=>String(v??'').replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
-const has=k=>(state?.grants||[]).includes(k),isAdmin=()=>['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(String(state?.user?.role||'').trim().toLowerCase());
+const has=k=>(state?.grants||[]).includes(k),isAdmin=()=>['admin','administrator','ادمین','مدیر','مدیر سامانه','مدیرکل','مدیر کل'].includes(String(state?.user?.role||data?.user?.role||'').trim().toLowerCase());
 function ensure(){
  if(!nav){nav=document.querySelector('.nav');if(!nav)return;originalNav=nav.innerHTML;}
  if(!root){root=document.createElement('div');root.id='modulePageRoot';const foot=document.querySelector('.footer-note');(foot?.parentNode||document.querySelector('.main')).insertBefore(root,foot||null);}
