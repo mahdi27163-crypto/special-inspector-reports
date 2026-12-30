@@ -514,3 +514,18 @@ test('all module UI actions are exposed through the authenticated Apps Script br
     assert.ok(dispatch.includes('allowed.' + action + '=' + action), 'Apps Script bridge missing UI action: ' + action);
   }
 });
+
+
+test('personal waste history remains owner-scoped even when shared reports permission is also granted', async () => {
+  const service = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../modules/module-ui.js', import.meta.url), 'utf8');
+  const start = service.indexOf('function listModuleRecords(');
+  const end = service.indexOf('\\nfunction ', start + 10);
+  const handler = service.slice(start, end < 0 ? service.length : end);
+  assert.ok(handler.includes("if (allRecords && !grants.includes('reports'))"));
+  assert.ok(handler.includes("if (!allRecords && !grants.includes('history'))"));
+  assert.ok(handler.includes("const scoped = allRecords ? records : records.filter(record => record.owner === String(user.username))"));
+  assert.ok(ui.includes("{scope:reportMode?'all':'mine'}"));
+  assert.ok(ui.includes("(state.reports||[]).filter(r=>r.owner===state.user.username)"));
+  assert.ok(ui.includes('if(reportMode){state.reports=rows||[];'));
+});
