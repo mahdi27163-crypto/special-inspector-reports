@@ -713,15 +713,12 @@ function saveModuleRecord(token, moduleId, record) {
             totalWeight: Number(priorRow[target.schema.index['جمع وزن (گرم)']]) || 0,
             quantity: Number(priorRow[target.schema.index['تعداد ضایعات']]) || 0 };
         }
-        if (!recordId) {
-          // A create may have reached Sheets while its response was lost. Reuse its ID
-          // and apply the latest queued form values instead of creating a duplicate.
-          recordId = priorId;
-          break;
-        }
-        return { saved: true, id: priorId, alreadyApplied: true, archived: false,
-          totalWeight: Number(priorRow[target.schema.index['جمع وزن (گرم)']]) || 0,
-          quantity: Number(priorRow[target.schema.index['تعداد ضایعات']]) || 0 };
+        // Reuse the server ID for an uncertain create, and do not short-circuit
+        // edits that retain this mutation key: offline edits must apply their newest
+        // payload rather than being mistaken for a completed create replay.
+        if (!recordId) recordId = priorId;
+        else if (recordId !== priorId) throw new Error('شناسه درخواست آفلاین با شناسه گزارش مطابقت ندارد.');
+        break;
       }
     }
     let old = null;
