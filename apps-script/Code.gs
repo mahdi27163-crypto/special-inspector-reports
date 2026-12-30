@@ -66,6 +66,11 @@ function bridgeCall(action,args){
     allowed.setUserModulePermissions=setUserModulePermissions;
     allowed.getModuleBaseData=getModuleBaseData;
     allowed.saveModuleBaseData=saveModuleBaseData;
+    allowed.listModuleRecords=listModuleRecords;
+    allowed.saveModuleRecord=saveModuleRecord;
+    allowed.deleteModuleRecord=deleteModuleRecord;
+    allowed.restoreModuleRecord=restoreModuleRecord;
+    allowed.initializeModuleStorage=initializeModuleStorage;
   }
   action=String(action||'');
   if(!Object.prototype.hasOwnProperty.call(allowed,action)) throw new Error('عملیات درخواستی مجاز نیست.');
