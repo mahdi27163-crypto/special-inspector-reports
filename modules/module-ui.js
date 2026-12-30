@@ -1,7 +1,7 @@
 /* Waste modules use the existing application shell and server-side grants. */
 (()=>{
 'use strict';
-let modules=[],active='special-inspector',state=null,nav=null,originalNav='',root=null,selector=null,busy=false;
+let modules=[],active='special-inspector',state=null,nav=null,originalNav='',root=null,selector=null,busy=false,pendingMutationId='';
 const $=id=>document.getElementById(id), online=()=>navigator.onLine&&!!token;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=v=>String(v??'').replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
@@ -42,18 +42,21 @@ function renderForm(r){
  $('mw-fields').innerHTML=f.map(x=>'<div class="field"><label>'+x[1]+(['date','shift','personCode','station','product','quantity'].includes(x[0])?' *':'')+'</label>'+(x[2]==='select'?'<select id="mw-'+x[0]+'">'+options(x[4],x[3])+'</select>':x[2]==='textarea'?'<textarea id="mw-'+x[0]+'" rows="2">'+esc(x[3])+'</textarea>':'<input id="mw-'+x[0]+'" type="'+x[2]+'" value="'+esc(x[3])+'" '+(x[2]==='number'?'min="0" step="1" inputmode="numeric"':'')+' placeholder="'+esc(x[5]||'')+'">')+'</div>').join('');
  $('mw-causes').innerHTML=(b.causes||[]).map(n=>'<div class="module-cause"><label>'+esc(n)+'</label><input type="number" min="0" step="0.001" inputmode="decimal" data-cause="'+esc(n)+'" value="'+esc(r.weights?.[n]??0)+'"></div>').join('')||'<div class="module-empty">علت ضایعاتی در اطلاعات پایه تعریف نشده است.</div>';alertBox('mw-form-alert','');
 }
-function clearForm(){renderForm();}
+function clearForm(){pendingMutationId='';renderForm();}
 async function save(){
  if(busy)return;
  const v=id=>$('mw-'+id)?.value??'',r={id:$('mw-id').value||'',date:v('date'),shift:v('shift'),personCode:v('personCode'),station:v('station'),machine:v('machine'),part:v('part'),product:v('product'),quantity:v('quantity'),notes:v('notes'),weights:{}};
  document.querySelectorAll('#mw-causes [data-cause]').forEach(e=>r.weights[e.dataset.cause]=e.value);
  const digits=x=>String(x??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');
  if(!r.date||!r.shift||!r.personCode||!r.station||!r.product||r.quantity===''){alertBox('mw-form-alert','فیلدهای ستاره‌دار را کامل کنید.','error');return;}
- if(!/^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/.test(digits(r.date))||!/^\d+$/.test(digits(r.quantity))||(r.machine!==''&&!/^\d+$/.test(digits(r.machine)))||Object.values(r.weights).some(x=>!Number.isFinite(Number(digits(x)))||Number(digits(x))<0)){alertBox('mw-form-alert','تاریخ، تعداد، کد دستگاه یا وزن واردشده معتبر نیست.','error');return;}
+ const normalizedDate=digits(r.date).replace(/-/g,'/').split('/');
+ if(normalizedDate.length===3&&/^\\d{4}$/.test(normalizedDate[0])&&/^\\d{1,2}$/.test(normalizedDate[1])&&/^\\d{1,2}$/.test(normalizedDate[2]))r.date=normalizedDate[0]+'/'+normalizedDate[1].padStart(2,'0')+'/'+normalizedDate[2].padStart(2,'0');
+ if(!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(r.date)||!/^\\d+$/.test(digits(r.quantity))||(r.machine!==''&&!/^\\d+$/.test(digits(r.machine)))||Object.values(r.weights).some(x=>!Number.isFinite(Number(digits(x)))||Number(digits(x))<0)){alertBox('mw-form-alert','تاریخ، تعداد، کد دستگاه یا وزن واردشده معتبر نیست.','error');return;}
+ if(!r.id){pendingMutationId=pendingMutationId||((crypto&&crypto.randomUUID)?crypto.randomUUID():('waste-'+Date.now()+'-'+Math.random().toString(36).slice(2)));r.clientMutationId=pendingMutationId;}
  const b=$('mw-save');busy=true;b.disabled=true;b.textContent='در حال ذخیره...';
  try{
-  if(online()){const x=await call('saveModuleRecord',token,active,r);if(!x||!x.saved)throw new Error('پاسخ ذخیره‌سازی معتبر نیست.');alertBox('mw-form-alert','گزارش با موفقیت ذخیره شد.','success');}
-  else{await PWA.localModuleSave(active,r);alertBox('mw-form-alert','گزارش در حافظه دستگاه ذخیره شد و پس از اتصال اینترنت همگام می‌شود.','success');}
+  if(online()){const x=await call('saveModuleRecord',token,active,r);if(!x||!x.saved)throw new Error('پاسخ ذخیره‌سازی معتبر نیست.');pendingMutationId='';alertBox('mw-form-alert','گزارش با موفقیت ذخیره شد.','success');}
+  else{await PWA.localModuleSave(active,r);pendingMutationId='';alertBox('mw-form-alert','گزارش در حافظه دستگاه ذخیره شد و پس از اتصال اینترنت همگام می‌شود.','success');}
   renderForm();await reload();
  }catch(e){alertBox('mw-form-alert',e.message||'ذخیره گزارش ناموفق بود.','error');}
  finally{busy=false;b.disabled=false;b.textContent='ذخیره گزارش';}
