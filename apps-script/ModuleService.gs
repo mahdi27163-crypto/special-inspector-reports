@@ -147,6 +147,128 @@ function getModuleRegistry(token) {
   };
 }
 
+/**
+ * Read-only audit of the explicit module-permission sheet.
+ * Existing rows are authoritative: this helper never repairs or rewrites them.
+ */
+function moduleInspectPermissionRows_(permissionSheet, usersSheet) {
+  const result = {
+    ok: true,
+    state: 'missing',
+    rowCount: 0,
+    validRows: 0,
+    activeRows: 0,
+    errors: []
+  };
+  if (!permissionSheet) return result;
+
+  const lastRow = permissionSheet.getLastRow();
+  if (lastRow === 0) {
+    result.state = 'empty';
+    return result;
+  }
+
+  const expectedHeaders = MODULE_CONFIG_.PERMISSION_HEADERS;
+  const headers = permissionSheet.getRange(1, 1, 1, expectedHeaders.length)
+    .getDisplayValues()[0].map(value => String(value || '').trim());
+  if (JSON.stringify(headers) !== JSON.stringify(expectedHeaders)) {
+    result.ok = false;
+    result.state = 'invalid';
+    result.errors.push('سرستون‌های شیت مجوزهای ماژول با ساختار مصوب مطابقت ندارند.');
+    return result;
+  }
+
+  if (lastRow === 1) {
+    result.state = 'header-only';
+    return result;
+  }
+
+  const userNames = new Set();
+  if (usersSheet && usersSheet.getLastRow() >= 2) {
+    usersSheet.getRange(2, 1, usersSheet.getLastRow() - 1, 1)
+      .getDisplayValues().forEach(row => {
+        const name = String(row[0] || '').trim();
+        if (name) userNames.add(name.toLocaleLowerCase());
+      });
+  }
+
+  const registry = moduleRegistry_();
+  const moduleById = new Map(registry.map(module => [module.id, module]));
+  const width = Math.max(expectedHeaders.length, permissionSheet.getLastColumn());
+  const values = permissionSheet.getRange(2, 1, lastRow - 1, width).getValues();
+  const seen = new Set();
+
+  values.forEach((row, index) => {
+    const sheetRow = index + 2;
+    const hasData = row.some(value => value !== '' && value !== null);
+    if (!hasData) return;
+    result.rowCount++;
+
+    const fields = row.slice(0, expectedHeaders.length);
+    const [rawUsername, rawModuleId, rawCapabilities, rawActive] = fields;
+    const username = String(rawUsername || '').trim();
+    const moduleId = String(rawModuleId || '').trim();
+
+    if (row.slice(expectedHeaders.length).some(value => value !== '' && value !== null)) {
+      result.errors.push('ردیف ' + sheetRow + ': داده خارج از شش ستون مجاز وجود دارد.');
+    }
+    if (!username) result.errors.push('ردیف ' + sheetRow + ': نام کاربری خالی است.');
+    else if (!userNames.has(username.toLocaleLowerCase())) {
+      result.errors.push('ردیف ' + sheetRow + ': کاربر «' + username + '» در شیت کاربران وجود ندارد.');
+    }
+
+    const module = moduleById.get(moduleId);
+    if (!module) result.errors.push('ردیف ' + sheetRow + ': شناسه ماژول «' + moduleId + '» ناشناخته است.');
+
+    const key = username.toLocaleLowerCase() + '::' + moduleId;
+    if (username && moduleId && seen.has(key)) {
+      result.errors.push('ردیف ' + sheetRow + ': ترکیب نام کاربری و شناسه ماژول تکراری است.');
+    } else if (username && moduleId) {
+      seen.add(key);
+    }
+
+    let capabilities = null;
+    try {
+      capabilities = Array.isArray(rawCapabilities)
+        ? rawCapabilities
+        : JSON.parse(String(rawCapabilities || ''));
+      if (!Array.isArray(capabilities)) throw new Error('not-array');
+      const normalized = capabilities.map(value => String(value || '').trim());
+      if (normalized.some(value => !value)) throw new Error('blank-capability');
+      if (new Set(normalized).size !== normalized.length) throw new Error('duplicate-capability');
+      const unknown = normalized.filter(value => MODULE_CONFIG_.CAPABILITIES.indexOf(value) < 0);
+      if (unknown.length) throw new Error('unknown-capability');
+    } catch (error) {
+      result.errors.push('ردیف ' + sheetRow + ': JSON یا فهرست مجوزها معتبر نیست.');
+    }
+
+    let active = null;
+    if (rawActive === true || rawActive === 1 || String(rawActive).trim().toUpperCase() === 'TRUE') {
+      active = true;
+      result.activeRows++;
+    } else if (rawActive === false || rawActive === 0 || String(rawActive).trim().toUpperCase() === 'FALSE') {
+      active = false;
+    } else {
+      result.errors.push('ردیف ' + sheetRow + ': مقدار ستون فعال باید TRUE یا FALSE باشد.');
+    }
+
+    if (module && module.kind === 'waste' && module.enabled !== true && active === true) {
+      result.errors.push('ردیف ' + sheetRow + ': برای ماژول ضایعات غیرفعال مجوز فعال ثبت شده است.');
+    }
+
+    if (!result.errors.some(message => message.indexOf('ردیف ' + sheetRow + ':') === 0)) {
+      result.validRows++;
+    }
+  });
+
+  result.ok = result.errors.length === 0;
+  result.state = result.ok ? (result.rowCount ? 'existing-valid' : 'header-only') : 'invalid';
+  if (result.errors.length > 25) {
+    result.errors = result.errors.slice(0, 25).concat(['نمایش خطاها به ۲۵ مورد اول محدود شده است.']);
+  }
+  return result;
+}
+
 function migrateLegacyModulePermissions(token) {
   const user = session_(token);
   if (normalizeRole_(user.role) !== 'admin') throw new Error('فقط مدیر سیستم مجاز به اجرای مهاجرت مجوزهاست.');
@@ -158,8 +280,6 @@ function migrateLegacyModulePermissions(token) {
     const users = ss.getSheetByName(CFG.USERS);
     if (!users) throw new Error('شیت کاربران پیدا نشد؛ مهاجرت انجام نشد.');
 
-    // Validate all usernames before creating or changing the permission sheet.
-    // Usernames are case-folded here to prevent ambiguous login identities.
     const values = users.getDataRange().getValues();
     const seenUsernames = new Set();
     for (let i = 1; i < values.length; i++) {
@@ -174,20 +294,30 @@ function migrateLegacyModulePermissions(token) {
 
     let permissionSheet = ss.getSheetByName(MODULE_CONFIG_.PERMISSION_SHEET);
     if (permissionSheet) {
-      const lastRow = permissionSheet.getLastRow();
-      if (lastRow > 1) throw new Error('شیت مجوزهای ماژول از قبل دارای داده است؛ مهاجرت خودکار برای جلوگیری از بازنویسی متوقف شد.');
-      if (lastRow === 0) {
+      const audit = moduleInspectPermissionRows_(permissionSheet, users);
+      if (!audit.ok) {
+        throw new Error('شیت مجوزهای موجود معتبر نیست؛ برای جلوگیری از تغییر یا از دست رفتن مجوزها مهاجرت متوقف شد: ' + audit.errors.join(' | '));
+      }
+      if (audit.state === 'existing-valid') {
+        return {
+          migrated: false,
+          alreadyMigrated: true,
+          noChanges: true,
+          readOnly: true,
+          preservedRows: audit.rowCount,
+          validRows: audit.validRows,
+          activeRows: audit.activeRows,
+          newModulesRemainDenied: true,
+          message: 'مجوزهای موجود معتبر هستند و بدون هیچ تغییری حفظ شدند. مهاجرت اولیه دوباره اجرا نشد.'
+        };
+      }
+      if (audit.state === 'empty') {
         permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
           .setValues([MODULE_CONFIG_.PERMISSION_HEADERS]);
         permissionSheet.setRightToLeft(true);
         permissionSheet.setFrozenRows(1);
         permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length)
           .setFontWeight('bold').setWrap(true);
-      } else {
-        const headers = permissionSheet.getRange(1, 1, 1, MODULE_CONFIG_.PERMISSION_HEADERS.length).getDisplayValues()[0];
-        if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.PERMISSION_HEADERS)) {
-          throw new Error('سرستون‌های شیت مجوزهای ماژول متفاوت است؛ مهاجرت متوقف شد.');
-        }
       }
     } else {
       permissionSheet = modulePermissionSheet_(true);
@@ -216,6 +346,8 @@ function migrateLegacyModulePermissions(token) {
     }
     return {
       migrated: true,
+      alreadyMigrated: false,
+      noChanges: false,
       readOnly: false,
       usersGranted: rows.length,
       moduleId: 'special-inspector',
