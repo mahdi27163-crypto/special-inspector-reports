@@ -272,11 +272,11 @@ test('module base-data service reuses legacy lists and isolates waste-specific e
   assert.ok(source.includes('readModuleBaseData_'));
   assert.ok(source.includes('saveModuleBaseData'));
   assert.ok(source.includes('MODULE_CONFIG_.BASE_EXTENSION_START'));
-  assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'parts', 'causes'])"));
+  assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'products'])"));
   assert.ok(source.includes("BASE_SHARED_SCOPE: 'shared'"));
   assert.ok(source.includes("BASE_EMPTY_OVERRIDE_CODE: '__empty_override__'"));
   assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'products'])"));
-  assert.ok(source.includes("const batch = '__batch__:' + Utilities.getUuid()"));
+  assert.ok(source.includes("const batch='__batch__:'+Utilities.getUuid()"));
   assert.ok(source.includes('const base = readBase_()'));
   assert.ok(source.includes('readModuleBaseData_(moduleId)'));
   assert.ok(source.includes('sharedAcrossWasteModules: false'));
@@ -672,7 +672,7 @@ test('waste module offline cache and synchronization are user-scoped and retry-s
 
 test('waste forms use the existing shared operator and product lists', () => {
   assert.equal(waste.fields.find(field => field.id === 'personCode').masterKey, 'operators');
-  assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'parts', 'causes']);
+  assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'machines', 'parts', 'causes']);
   assert.equal(waste.masterDataKeys.includes('people'), false);
 });
 
@@ -715,6 +715,6 @@ test('personal waste history remains owner-scoped even when shared reports permi
 
 test('service worker cache version advances when modular UI assets change', async () => {
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v218';"));
+  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v219';"));
   assert.ok(worker.includes("'./modules/module-ui.js'"));
 });
