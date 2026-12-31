@@ -34,6 +34,7 @@
         "machines",
         "parts",
         "causes",
+        "customers",
         "products"
       ],
       "extensionScopeValues": [
@@ -41,13 +42,14 @@
         "waste-tanks"
       ],
       "legacySharedScope": "shared",
-      "legacyFallbackRule": "For each waste module and group, use active module-scoped values when present; otherwise use active legacy shared values for stations, machines, parts and causes, and all canonical shared products when no product allow-list exists. Explicit empty markers override fallback without deleting historical rows. New scoped saves append a complete version batch and readers select the last active batch per group; legacy rows and prior batches remain unchanged.",
+      "legacyFallbackRule": "For each waste module and group, use active module-scoped values when present; otherwise use active legacy shared values for stations, machines, parts and causes, and all canonical shared customers/products when no module allow-list exists. Explicit empty markers override fallback without deleting historical rows. New scoped saves append a complete version batch and readers select the last active batch per group; legacy rows and prior batches remain unchanged.",
       "groupSemantics": {
         "stations": "Module-owned station names.",
         "machines": "Module-owned machine codes stored as text; alphanumeric codes are supported.",
         "parts": "Module-owned part or network names.",
         "causes": "Module-owned waste causes.",
-        "products": "Module-specific allow-list of titles selected from the canonical shared products column; the canonical product list is never copied or rewritten."
+        "products": "Module-specific allow-list of titles selected from the canonical shared products column; the canonical product list is never copied or rewritten.",
+        "customers": "Module-specific allow-list of titles selected from the canonical shared customers column; the canonical customer list is never copied or rewritten."
       }
     }
   },
