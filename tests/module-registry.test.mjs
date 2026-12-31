@@ -677,7 +677,7 @@ test('waste module offline cache and synchronization are user-scoped and retry-s
 
 test('waste forms use the existing shared operator and product lists', () => {
   assert.equal(waste.fields.find(field => field.id === 'personCode').masterKey, 'operators');
-  assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'products', 'stations', 'machines', 'parts', 'causes']);
+  assert.deepEqual(waste.masterDataKeys, ['shifts', 'operators', 'customers', 'products', 'stations', 'machines', 'parts', 'causes']);
   assert.equal(waste.masterDataKeys.includes('people'), false);
 });
 
