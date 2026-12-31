@@ -41,9 +41,10 @@
     {
       "id": "machine",
       "label": "کد دستگاه",
-      "type": "integer",
+      "type": "master-select",
       "min": 0,
-      "required": false
+      "required": false,
+      "masterKey": "machines"
     },
     {
       "id": "part",
@@ -95,8 +96,10 @@
   "masterDataKeys": [
     "shifts",
     "operators",
+    "customers",
     "products",
     "stations",
+    "machines",
     "parts",
     "causes"
   ]

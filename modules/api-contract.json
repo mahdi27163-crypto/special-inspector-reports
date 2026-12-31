@@ -81,7 +81,7 @@
         "token",
         "moduleId"
       ],
-      "result": "shared legacy identity, shift and product lists plus module-scoped waste stations, parts and causes; legacy shared waste extensions are fallback-only until overridden"
+      "result": "shared legacy identity, shift and canonical customer/product lists plus module-scoped stations, machine codes, parts and causes; customers and products are filtered by explicit module allow-lists when configured"
     },
     {
       "action": "saveModuleBaseData",
@@ -92,7 +92,7 @@
         "moduleId",
         "baseData"
       ],
-      "result": "module-scoped waste stations, parts and causes; append-only scoped versions preserve legacy shared rows and other modules; legacy eight columns remain read-only"
+      "result": "module-scoped stations, machine codes, parts, causes and shared-customer/product allow-lists; append-only version batches preserve legacy rows and other modules"
     },
     {
       "action": "getUserModulePermissions",
@@ -141,6 +141,8 @@
     "Only an administrator with archive capability can restore an archived waste record.",
     "Waste writes synchronized from offline devices must include a client mutation ID; the server binds replay to the authenticated owner and target record.",
     "Offline caches and queues are partitioned by username and module ID; cached permissions are not a substitute for server authorization.",
-    "Waste-specific stations, parts and causes are read and written only within the requested waste module scope; legacy shared extension rows are read-only fallback and are never cleared by module-specific saves."
+    "Waste-specific stations, parts and causes are read and written only within the requested waste module scope; legacy shared extension rows are read-only fallback and are never cleared by module-specific saves.",
+    "Waste machine codes are validated against the selected module's machine master list; product selection is a module-specific allow-list over canonical shared products, never a duplicate product master.",
+    "Waste customer and product selections are module-specific allow-lists over canonical shared master data; the shared customer/product rows are never copied, rewritten or deleted by waste modules."
   ]
 }

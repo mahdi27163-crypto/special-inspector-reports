@@ -27,19 +27,30 @@
         "ترتیب",
         "فعال"
       ],
-      "migrationRule": "Never reorder, rename, clear or rewrite the existing first eight columns. Shifts, inspectors, operators, defects, customers and products remain shared and read-only to the waste module API. New waste stations, parts and causes are scoped to the owning waste module in extension columns. Existing rows with scope 'shared' remain read-only legacy fallback for a group until that module has an explicit scoped list; the first module-specific save must preserve legacy rows and all other module rows.",
+      "migrationRule": "Never reorder, rename, clear or rewrite the existing first eight columns. Shifts, inspectors, operators, defects, customers and products remain canonical shared data. Waste stations, machines, parts and causes are module-owned extensions. Customer and product associations are module-specific allow-lists referencing the shared canonical names; they never duplicate or rewrite the shared master lists. Existing rows with scope 'shared' remain read-only fallback until a module has an explicit scoped list. Every new module-specific save appends a complete version batch; prior and other-module rows remain unchanged.",
       "extensionScope": "module",
       "extensionGroups": [
         "stations",
+        "machines",
         "parts",
-        "causes"
+        "causes",
+        "customers",
+        "products"
       ],
       "extensionScopeValues": [
         "waste-aluminum",
         "waste-tanks"
       ],
       "legacySharedScope": "shared",
-      "legacyFallbackRule": "For each waste module and group, use its active module-scoped values when present; otherwise read active legacy shared values. An explicit empty marker overrides legacy fallback without deleting historical rows."
+      "legacyFallbackRule": "For each waste module and group, use active module-scoped values when present; otherwise use active legacy shared values for stations, machines, parts and causes, and all canonical shared customers/products when no module allow-list exists. Explicit empty markers override fallback without deleting historical rows. New scoped saves append a complete version batch and readers select the last active batch per group; legacy rows and prior batches remain unchanged.",
+      "groupSemantics": {
+        "stations": "Module-owned station names.",
+        "machines": "Module-owned machine codes stored as text; alphanumeric codes are supported.",
+        "parts": "Module-owned part or network names.",
+        "causes": "Module-owned waste causes.",
+        "products": "Module-specific allow-list of titles selected from the canonical shared products column; the canonical product list is never copied or rewritten.",
+        "customers": "Module-specific allow-list of titles selected from the canonical shared customers column; the canonical customer list is never copied or rewritten."
+      }
     }
   },
   "modules": {
@@ -117,7 +128,7 @@
     "Waste cause columns are module-local and append-only; removing a cause must not erase historical values.",
     "Every record is scoped by moduleId and owner on the server.",
     "Shifts, inspectors, operators, defects, customers and products are shared from the existing eight base-data columns across every module; inspectors and operators remain distinct identities.",
-    "Waste-specific stations, parts and causes are scoped independently to each waste module; legacy shared rows are read-only fallback until explicitly overridden per module.",
+    "Waste-specific stations, machines, parts and causes are scoped independently to each waste module; products remain canonical shared master data with a module-specific allow-list. Legacy shared extension rows are read-only fallback until explicitly overridden per module.",
     "Waste record create and edit requests carry a client mutation ID so a lost network response can be retried without duplicate records.",
     "Offline module snapshots and queued writes are isolated by username and module ID; server authorization remains authoritative during synchronization."
   ]

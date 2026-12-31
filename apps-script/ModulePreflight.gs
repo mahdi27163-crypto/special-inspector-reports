@@ -59,7 +59,7 @@ function moduleMigrationPreflight() {
   try {
     const moduleBases = ['waste-aluminum', 'waste-tanks'].map(moduleId => {
       const base = readModuleBaseData_(moduleId);
-      return { moduleId, headers: wasteBuildHeaders_(base.causes || []) };
+      return { moduleId, headers: wasteBuildHeaders_(base.causes || []), stations: (base.stations || []).length, machines: (base.machines || []).length, parts: (base.parts || []).length, customers: (base.customers || []).length, products: (base.products || []).length };
     });
     wasteHeaderAudit.modules = moduleBases;
     wasteHeaderAudit.ok = moduleBases.length === 2;
