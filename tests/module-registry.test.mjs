@@ -272,10 +272,10 @@ test('module base-data service reuses legacy lists and isolates waste-specific e
   assert.ok(source.includes('readModuleBaseData_'));
   assert.ok(source.includes('saveModuleBaseData'));
   assert.ok(source.includes('MODULE_CONFIG_.BASE_EXTENSION_START'));
-  assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'products'])"));
+  assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'customers', 'products'])"));
   assert.ok(source.includes("BASE_SHARED_SCOPE: 'shared'"));
   assert.ok(source.includes("BASE_EMPTY_OVERRIDE_CODE: '__empty_override__'"));
-  assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'products'])"));
+  assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'customers', 'products'])"));
   assert.ok(source.includes("const batch='__batch__:'+Utilities.getUuid()"));
   assert.ok(source.includes('const base=readBase_()'));
   assert.ok(source.includes('readModuleBaseData_(moduleId)'));
@@ -307,10 +307,12 @@ test('waste base-data reads isolate machines and product allow-lists and retain 
   ['waste-aluminum','causes','','علت آلومینیوم',1,true],
   ['waste-aluminum','products','__batch__:alu-old','محصول مخازن',1,true],
   ['waste-aluminum','products','__batch__:alu-v1','محصول آلومینیوم',1,true],
-  ['waste-tanks','products','__batch__:tank-v1','محصول مخازن',1,true]
+  ['waste-tanks','products','__batch__:tank-v1','محصول مخازن',1,true],
+  ['waste-aluminum','customers','__batch__:alu-c1','مشتری آلومینیوم',1,true],
+  ['waste-tanks','customers','__batch__:tank-c1','مشتری مخازن',1,true]
  ];
  const sheet={getLastColumn:()=>14,getLastRow:()=>rows.length+1,getRange(row,col,count,width){if(row===1)return{getDisplayValues:()=>[headers.slice(0,width)]};return{getValues:()=>rows.slice(row-2,row-2+count).map(x=>x.slice(0,width))};}};
- const sandbox={CFG:{BASE:'اطلاعات پایه',REPORTS:'مرجع ثبت',ARCHIVE:'بایگانی'},SpreadsheetApp:{getActive:()=>({getSheetByName:()=>sheet})},readBase_:()=>({shifts:[{title:'روز'}],inspectors:[],operators:[{code:'1',title:'اپراتور'}],defects:[],customers:[],products:[{title:'محصول آلومینیوم'},{title:'محصول مخازن'}]})};
+ const sandbox={CFG:{BASE:'اطلاعات پایه',REPORTS:'مرجع ثبت',ARCHIVE:'بایگانی'},SpreadsheetApp:{getActive:()=>({getSheetByName:()=>sheet})},readBase_:()=>({shifts:[{title:'روز'}],inspectors:[],operators:[{code:'1',title:'اپراتور'}],defects:[],customers:[{title:'مشتری آلومینیوم'},{title:'مشتری مخازن'}],products:[{title:'محصول آلومینیوم'},{title:'محصول مخازن'}]})};
  new Script(source+'\nglobalThis.__readModuleBase=readModuleBaseData_;',{filename:'module base scope regression'}).runInNewContext(sandbox);
  const aluminum=sandbox.__readModuleBase('waste-aluminum'),tanks=sandbox.__readModuleBase('waste-tanks');
  assert.deepEqual(Array.from(aluminum.stations),['ایستگاه آلومینیوم']);
@@ -323,6 +325,8 @@ test('waste base-data reads isolate machines and product allow-lists and retain 
  assert.deepEqual(Array.from(tanks.causes),['علت قدیمی']);
  assert.deepEqual(Array.from(aluminum.products).map(x=>x.title),['محصول آلومینیوم']);
  assert.deepEqual(Array.from(tanks.products).map(x=>x.title),['محصول مخازن']);
+ assert.deepEqual(Array.from(aluminum.customers).map(x=>x.title),['مشتری آلومینیوم']);
+ assert.deepEqual(Array.from(tanks.customers).map(x=>x.title),['مشتری مخازن']);
  assert.equal(aluminum.availableProducts.length,2);
 });
 test('base-data APIs are exposed only when the optional module service is installed', async () => {
