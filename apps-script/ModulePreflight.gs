@@ -57,15 +57,18 @@ function moduleMigrationPreflight() {
 
   let wasteHeaderAudit = { ok: false, headers: [], errors: [] };
   try {
-    const sharedWasteBase = readModuleBaseData_();
-    wasteHeaderAudit.headers = wasteBuildHeaders_(sharedWasteBase.causes || []);
-    wasteHeaderAudit.ok = true;
+    const moduleBases = ['waste-aluminum', 'waste-tanks'].map(moduleId => {
+      const base = readModuleBaseData_(moduleId);
+      return { moduleId, headers: wasteBuildHeaders_(base.causes || []) };
+    });
+    wasteHeaderAudit.modules = moduleBases;
+    wasteHeaderAudit.ok = moduleBases.length === 2;
   } catch (error) {
     wasteHeaderAudit.errors.push(String(error && error.message || error));
   }
   addCheck('waste-cause-header-safety', wasteHeaderAudit.ok,
     wasteHeaderAudit.ok
-      ? 'علت‌های ضایعات با ستون‌های ثابت تداخل یا تکرار ندارند.'
+      ? 'علت‌های ضایعات هر ماژول جداگانه با ستون‌های ثابت بررسی شدند و تداخل یا تکرار ندارند.'
       : 'ساختار علت‌های ضایعات برای ایجاد شیت امن نیست: ' + wasteHeaderAudit.errors.join(' | '));
 
 

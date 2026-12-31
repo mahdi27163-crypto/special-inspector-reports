@@ -81,7 +81,7 @@
         "token",
         "moduleId"
       ],
-      "result": "shared legacy lists plus shared waste-specific lists, gated by explicit base-data grant"
+      "result": "shared legacy identity, shift and product lists plus module-scoped waste stations, parts and causes; legacy shared waste extensions are fallback-only until overridden"
     },
     {
       "action": "saveModuleBaseData",
@@ -92,7 +92,7 @@
         "moduleId",
         "baseData"
       ],
-      "result": "shared waste-specific stations, parts and causes; legacy eight columns remain read-only to this API"
+      "result": "module-scoped waste stations, parts and causes; append-only scoped versions preserve legacy shared rows and other modules; legacy eight columns remain read-only"
     },
     {
       "action": "getUserModulePermissions",
@@ -140,6 +140,7 @@
     "A user with history permission sees only their own records; the shared read-only records view requires the reports capability.",
     "Only an administrator with archive capability can restore an archived waste record.",
     "Waste writes synchronized from offline devices must include a client mutation ID; the server binds replay to the authenticated owner and target record.",
-    "Offline caches and queues are partitioned by username and module ID; cached permissions are not a substitute for server authorization."
+    "Offline caches and queues are partitioned by username and module ID; cached permissions are not a substitute for server authorization.",
+    "Waste-specific stations, parts and causes are read and written only within the requested waste module scope; legacy shared extension rows are read-only fallback and are never cleared by module-specific saves."
   ]
 }

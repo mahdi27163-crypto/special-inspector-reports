@@ -1153,7 +1153,8 @@ const MODULE_CONFIG_ = Object.freeze({
     'شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'
   ]),
   BASE_GROUPS: Object.freeze(['stations', 'parts', 'causes']),
-  BASE_SHARED_SCOPE: 'shared'
+  BASE_SHARED_SCOPE: 'shared',
+  BASE_EMPTY_OVERRIDE_CODE: '__empty_override__'
 });
 
 function moduleRegistry_() {
@@ -1566,7 +1567,8 @@ function moduleValidateBaseData_(input) {
   return output;
 }
 
-function readModuleBaseData_() {
+function readModuleBaseData_(moduleId) {
+  const module = wasteModuleDefinition_(moduleId);
   const sh = SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
   if (!sh) throw new Error('شیت اطلاعات پایه پیدا نشد.');
   const base = readBase_();
@@ -1588,34 +1590,50 @@ function readModuleBaseData_() {
   }
   if (sh.getLastRow() < 2) return result;
   const rows = sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, sh.getLastRow() - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues();
-  const seen = { stations: new Set(), parts: new Set(), causes: new Set() };
+  const wasteModuleIds = moduleRegistry_().filter(item => item.kind === 'waste').map(item => item.id);
+  const buckets = {
+    shared: { stations: [], parts: [], causes: [] },
+    [module.id]: { stations: [], parts: [], causes: [] }
+  };
+  const hasActiveScope = {
+    shared: { stations: false, parts: false, causes: false },
+    [module.id]: { stations: false, parts: false, causes: false }
+  };
+  const seen = {
+    shared: { stations: new Set(), parts: new Set(), causes: new Set() },
+    [module.id]: { stations: new Set(), parts: new Set(), causes: new Set() }
+  };
   rows.forEach(row => {
     const scope = String(row[0] || '').trim();
     if (!scope) {
       if (row.some(value => value !== '' && value !== null)) throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ خواندن متوقف شد.');
       return;
     }
-    if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE) {
+    if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE && wasteModuleIds.indexOf(scope) < 0) {
       throw new Error('ردیف اطلاعات تکمیلی با دامنه ناشناخته وجود دارد؛ برای جلوگیری از تداخل، خواندن متوقف شد.');
     }
     const group = String(row[1] || '').trim();
     if (MODULE_CONFIG_.BASE_GROUPS.indexOf(group) < 0) throw new Error('گروه اطلاعات پایه ناشناخته است: ' + group);
+    if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE && scope !== module.id) return;
     const active = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
     if (!active) return;
+    hasActiveScope[scope][group] = true;
     const value = String(row[3] || '').trim();
-    if (!value) return;
+    if (!value && String(row[2] || '') === MODULE_CONFIG_.BASE_EMPTY_OVERRIDE_CODE) return;
+    if (!value) throw new Error('ردیف فعال اطلاعات پایه مقدار معتبری ندارد؛ خواندن متوقف شد.');
     const key = value.toLocaleLowerCase();
-    if (seen[group].has(key)) throw new Error('در فهرست مشترک ' + group + ' مقدار تکراری وجود دارد.');
-    seen[group].add(key);
-    result[group].push({ value, sortOrder: Number(row[4]) || 0 });
+    if (seen[scope][group].has(key)) throw new Error('در فهرست ' + group + ' دامنه ' + scope + ' مقدار تکراری وجود دارد.');
+    seen[scope][group].add(key);
+    buckets[scope][group].push({ value, sortOrder: Number(row[4]) || 0 });
   });
   MODULE_CONFIG_.BASE_GROUPS.forEach(group => {
-    result[group].sort((a, b) => a.sortOrder - b.sortOrder);
-    result[group] = result[group].map(item => item.value);
+    const selectedScope = hasActiveScope[module.id][group] ? module.id : MODULE_CONFIG_.BASE_SHARED_SCOPE;
+    const selected = buckets[selectedScope][group];
+    selected.sort((a, b) => a.sortOrder - b.sortOrder);
+    result[group] = selected.map(item => item.value);
   });
   return result;
 }
-
 function getModuleBaseData(token, moduleId) {
   const user = session_(token);
   moduleId = String(moduleId || '').trim();
@@ -1625,7 +1643,7 @@ function getModuleBaseData(token, moduleId) {
   const permissionSheet = modulePermissionSheet_(false);
   const grants = moduleCapabilitiesForUser_(user, moduleId, permissionSheet);
   if (grants.indexOf('base-data') < 0) throw new Error('برای مشاهده اطلاعات پایه این ماژول مجوز ندارید.');
-  return moduleId === 'special-inspector' ? readBase_() : readModuleBaseData_();
+  return moduleId === 'special-inspector' ? readBase_() : readModuleBaseData_(moduleId);
 }
 
 function saveModuleBaseData(token, moduleId, input) {
@@ -1660,12 +1678,15 @@ function saveModuleBaseData(token, moduleId, input) {
     } else if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.BASE_EXTENSION_HEADERS)) {
       throw new Error('ستون‌های افزوده اطلاعات پایه با الگوی ماژول سازگار نیستند؛ هیچ داده‌ای تغییر نکرد.');
     }
+
+    // Validate every existing extension row before making the first change.
     const lastRow = sh.getLastRow();
     const existing = lastRow >= 2
       ? sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, lastRow - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues()
       : [];
-    const preserved = [];
-    existing.forEach(row => {
+    const validWasteIds = moduleRegistry_().filter(item => item.kind === 'waste').map(item => item.id);
+    const rowsToDeactivate = [];
+    existing.forEach((row, index) => {
       const scope = String(row[0] || '').trim();
       if (!scope) {
         if (row.some(value => value !== '' && value !== null)) {
@@ -1673,30 +1694,52 @@ function saveModuleBaseData(token, moduleId, input) {
         }
         return;
       }
-      if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE) {
+      if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE && validWasteIds.indexOf(scope) < 0) {
         throw new Error('داده‌ای با دامنه ناشناخته در ستون‌های افزوده وجود دارد؛ ذخیره متوقف شد.');
       }
       const group = String(row[1] || '').trim();
       if (MODULE_CONFIG_.BASE_GROUPS.indexOf(group) < 0) {
         throw new Error('گروه اطلاعات تکمیلی ناشناخته است؛ ذخیره متوقف شد.');
       }
+      const active = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
+      if (scope === moduleId && active) rowsToDeactivate.push(index + 2);
     });
+
+    // Validate active values and duplicates in the selected module and legacy fallback.
+    readModuleBaseData_(moduleId);
+
+    // Preserve legacy shared rows and every other module's rows. Old versions
+    // remain as inactive audit history; no extension rows are cleared or deleted.
+    rowsToDeactivate.forEach(rowNumber => {
+      sh.getRange(rowNumber, MODULE_CONFIG_.BASE_EXTENSION_START + 5).setValue(false);
+    });
+
     const next = [];
     MODULE_CONFIG_.BASE_GROUPS.forEach(group => {
-      clean[group].forEach((value, index) => {
-        next.push([MODULE_CONFIG_.BASE_SHARED_SCOPE, group, '', value, index + 1, true]);
-      });
+      if (clean[group].length) {
+        clean[group].forEach((value, index) => {
+          next.push([moduleId, group, '', value, index + 1, true]);
+        });
+      } else {
+        // An explicit empty marker prevents legacy shared fallback for this group.
+        next.push([moduleId, group, MODULE_CONFIG_.BASE_EMPTY_OVERRIDE_CODE, '', 1, true]);
+      }
     });
-    const clearCount = Math.max(0, lastRow - 1, existing.length);
-    if (clearCount) sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, clearCount, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).clearContent();
-    if (next.length) sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, next.length, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).setValues(next);
-    return { saved: true, scope: MODULE_CONFIG_.BASE_SHARED_SCOPE, sharedAcrossWasteModules: true,
-      counts: Object.fromEntries(MODULE_CONFIG_.BASE_GROUPS.map(group => [group, clean[group].length])) };
+    if (next.length) {
+      const appendAt = Math.max(2, sh.getLastRow() + 1);
+      sh.getRange(appendAt, MODULE_CONFIG_.BASE_EXTENSION_START, next.length, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).setValues(next);
+    }
+    return {
+      saved: true,
+      scope: moduleId,
+      sharedAcrossWasteModules: false,
+      legacySharedFallbackAvailable: true,
+      counts: Object.fromEntries(MODULE_CONFIG_.BASE_GROUPS.map(group => [group, clean[group].length]))
+    };
   } finally {
     lock.releaseLock();
   }
 }
-
 
 // -----------------------------------------------------------------------------
 // Waste-module record service. Sheets are provisioned only by an explicit
@@ -1796,7 +1839,7 @@ function initializeModuleStorage(token, moduleId) {
       validateWasteSheetPair_(report, archive, module);
       return { initialized: true, alreadyInitialized: true, moduleId: module.id };
     }
-    const base = readModuleBaseData_();
+    const base = readModuleBaseData_(module.id);
     const headers = wasteBuildHeaders_(base.causes || []);
     report = ss.insertSheet(module.reportSheet);
     try {
@@ -1915,7 +1958,7 @@ function getModuleAppData(token, moduleId) {
   if (!grants.some(value => ['entry', 'history', 'reports', 'dashboard', 'archive'].includes(value))) {
     throw new Error('برای مشاهده اطلاعات این ماژول مجوز ندارید.');
   }
-  const base = readModuleBaseData_();
+  const base = readModuleBaseData_(moduleId);
   const ss = SpreadsheetApp.getActive();
   const reportSheet = ss.getSheetByName(module.reportSheet);
   const archiveSheet = ss.getSheetByName(module.archiveSheet);
@@ -2016,7 +2059,7 @@ function saveModuleRecord(token, moduleId, record) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
   try {
-    const base = readModuleBaseData_();
+    const base = readModuleBaseData_(moduleId);
     const sheets = wasteSyncCauseColumns_(module, base);
     const sh = sheets.report;
     const schema = sheets.reportSchema;
@@ -2280,15 +2323,18 @@ function moduleMigrationPreflight() {
 
   let wasteHeaderAudit = { ok: false, headers: [], errors: [] };
   try {
-    const sharedWasteBase = readModuleBaseData_();
-    wasteHeaderAudit.headers = wasteBuildHeaders_(sharedWasteBase.causes || []);
-    wasteHeaderAudit.ok = true;
+    const moduleBases = ['waste-aluminum', 'waste-tanks'].map(moduleId => {
+      const base = readModuleBaseData_(moduleId);
+      return { moduleId, headers: wasteBuildHeaders_(base.causes || []) };
+    });
+    wasteHeaderAudit.modules = moduleBases;
+    wasteHeaderAudit.ok = moduleBases.length === 2;
   } catch (error) {
     wasteHeaderAudit.errors.push(String(error && error.message || error));
   }
   addCheck('waste-cause-header-safety', wasteHeaderAudit.ok,
     wasteHeaderAudit.ok
-      ? 'علت‌های ضایعات با ستون‌های ثابت تداخل یا تکرار ندارند.'
+      ? 'علت‌های ضایعات هر ماژول جداگانه با ستون‌های ثابت بررسی شدند و تداخل یا تکرار ندارند.'
       : 'ساختار علت‌های ضایعات برای ایجاد شیت امن نیست: ' + wasteHeaderAudit.errors.join(' | '));
 
 

@@ -107,14 +107,16 @@ test('module sort order is deterministic', () => {
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
 });
 
-test('storage schema preserves the eight legacy columns and shares waste extensions', () => {
+test('storage schema preserves the eight legacy columns and scopes waste extensions by module', () => {
   const base = storage.sharedSheets.baseData;
   assert.equal(base.name, 'اطلاعات پایه');
   assert.equal(base.extensionStartColumn, 9);
   assert.equal(base.legacyColumns.length, 8);
   assert.deepEqual(base.extensionColumns, ['شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال']);
   assert.ok(base.migrationRule.includes('Never reorder'));
-  assert.equal(base.extensionScope, 'shared');
+  assert.equal(base.extensionScope, 'module');
+  assert.deepEqual(base.extensionScopeValues, ['waste-aluminum', 'waste-tanks']);
+  assert.equal(base.legacySharedScope, 'shared');
   assert.deepEqual(base.extensionGroups, ['stations', 'parts', 'causes']);
 });
 
@@ -262,7 +264,7 @@ test('legacy API dispatch remains backward-compatible when ModuleService is abse
   assert.ok(source.includes('allowed.migrateLegacyModulePermissions=migrateLegacyModulePermissions'));
 });
 
-test('module base-data service reuses legacy lists and shares only waste-specific extensions', async () => {
+test('module base-data service reuses legacy lists and isolates waste-specific extensions', async () => {
   const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
   assert.ok(source.includes('const MODULE_CONFIG_ = Object.freeze({'));
   assert.ok(source.includes('BASE_EXTENSION_START: 9'));
@@ -272,9 +274,55 @@ test('module base-data service reuses legacy lists and shares only waste-specifi
   assert.ok(source.includes('MODULE_CONFIG_.BASE_EXTENSION_START'));
   assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'parts', 'causes'])"));
   assert.ok(source.includes("BASE_SHARED_SCOPE: 'shared'"));
+  assert.ok(source.includes("BASE_EMPTY_OVERRIDE_CODE: '__empty_override__'"));
   assert.ok(source.includes('const base = readBase_()'));
-  assert.ok(source.includes('sharedAcrossWasteModules: true'));
+  assert.ok(source.includes('readModuleBaseData_(moduleId)'));
+  assert.ok(source.includes('sharedAcrossWasteModules: false'));
+  assert.ok(source.includes('legacySharedFallbackAvailable: true'));
+  const saveStart = source.indexOf('function saveModuleBaseData(');
+  const saveEnd = source.indexOf('function wasteModuleDefinition_(', saveStart);
+  const saveHandler = source.slice(saveStart, saveEnd);
+  assert.ok(saveHandler.includes('rowsToDeactivate'));
+  assert.ok(saveHandler.includes('sh.getRange(appendAt'));
+  assert.equal(saveHandler.includes('.clearContent('), false, 'module-specific save must not clear shared or other-module rows');
   assert.equal(source.includes("['shifts', 'people', 'stations', 'parts', 'products', 'causes']"), false);
+});
+
+
+test('waste base-data reads prefer module-scoped lists and safely fall back to legacy shared rows', async () => {
+  const source = await readFile(new URL('../apps-script/ModuleService.gs', import.meta.url), 'utf8');
+  const headers = ['شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'];
+  const rows = [
+    ['shared', 'stations', '', 'ایستگاه قدیمی', 1, true],
+    ['waste-aluminum', 'stations', '', 'ایستگاه آلومینیوم', 1, true],
+    ['waste-tanks', 'stations', '', 'ایستگاه مخازن', 1, true],
+    ['shared', 'parts', '', 'قطعه مشترک قدیمی', 1, true],
+    ['shared', 'causes', '', 'علت قدیمی', 1, true],
+    ['waste-aluminum', 'causes', '', 'علت آلومینیوم', 1, true]
+  ];
+  const sheet = {
+    getLastColumn: () => 14,
+    getLastRow: () => rows.length + 1,
+    getRange(row, col, count, width) {
+      if (row === 1) return { getDisplayValues: () => [headers.slice(0, width)] };
+      return { getValues: () => rows.slice(row - 2, row - 2 + count).map(item => item.slice(0, width)) };
+    }
+  };
+  const sandbox = {
+    CFG: { BASE: 'اطلاعات پایه', REPORTS: 'مرجع ثبت', ARCHIVE: 'بایگانی' },
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: () => sheet }) },
+    readBase_: () => ({ shifts: ['روز'], inspectors: [], operators: ['1'], defects: [], customers: [], products: ['محصول مشترک'] })
+  };
+  new Script(source + '\nglobalThis.__readModuleBase = readModuleBaseData_;', { filename: 'Module base-data scope regression' }).runInNewContext(sandbox);
+  const aluminum = sandbox.__readModuleBase('waste-aluminum');
+  const tanks = sandbox.__readModuleBase('waste-tanks');
+  assert.deepEqual(Array.from(aluminum.stations), ['ایستگاه آلومینیوم']);
+  assert.deepEqual(Array.from(tanks.stations), ['ایستگاه مخازن']);
+  assert.deepEqual(Array.from(aluminum.parts), ['قطعه مشترک قدیمی']);
+  assert.deepEqual(Array.from(tanks.parts), ['قطعه مشترک قدیمی']);
+  assert.deepEqual(Array.from(aluminum.causes), ['علت آلومینیوم']);
+  assert.deepEqual(Array.from(tanks.causes), ['علت قدیمی']);
+  assert.deepEqual(Array.from(aluminum.products), ['محصول مشترک']);
 });
 
 test('base-data APIs are exposed only when the optional module service is installed', async () => {
@@ -668,6 +716,6 @@ test('personal waste history remains owner-scoped even when shared reports permi
 
 test('service worker cache version advances when modular UI assets change', async () => {
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v217';"));
+  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v218';"));
   assert.ok(worker.includes("'./modules/module-ui.js'"));
 });
