@@ -27,7 +27,7 @@
         "ترتیب",
         "فعال"
       ],
-      "migrationRule": "Never reorder, rename, clear or rewrite the existing first eight columns. Shifts, inspectors, operators, defects, customers and products remain shared and read-only to the waste module API. New waste stations, parts and causes are scoped to the owning waste module in extension columns. Existing rows with scope 'shared' remain read-only legacy fallback for a group until that module has an explicit scoped list; the first module-specific save must preserve legacy rows and all other module rows.",
+      "migrationRule": "Never reorder, rename, clear or rewrite the existing first eight columns. Shifts, inspectors, operators, defects, customers and products remain canonical shared data. Waste stations, machines, parts and causes are module-owned extensions. Customer and product associations are module-specific allow-lists referencing the shared canonical names; they never duplicate or rewrite the shared master lists. Existing rows with scope 'shared' remain read-only fallback until a module has an explicit scoped list. Every new module-specific save appends a complete version batch; prior and other-module rows remain unchanged.",
       "extensionScope": "module",
       "extensionGroups": [
         "stations",
