@@ -720,6 +720,6 @@ test('personal waste history remains owner-scoped even when shared reports permi
 
 test('service worker cache version advances when modular UI assets change', async () => {
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v219';"));
+  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v220';"));
   assert.ok(worker.includes("'./modules/module-ui.js'"));
 });
