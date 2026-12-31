@@ -279,13 +279,13 @@ test('module base-data service reuses legacy lists and isolates waste-specific e
   assert.ok(source.includes("const batch='__batch__:'+Utilities.getUuid()"));
   assert.ok(source.includes('const base = readBase_()'));
   assert.ok(source.includes('readModuleBaseData_(moduleId)'));
-  assert.ok(source.includes('sharedAcrossWasteModules: false'));
-  assert.ok(source.includes('legacySharedFallbackAvailable: true'));
+  assert.ok(source.includes('sharedAcrossWasteModules:false'));
+  assert.ok(source.includes('legacySharedFallbackAvailable:true'));
   const saveStart = source.indexOf('function saveModuleBaseData(');
   const saveEnd = source.indexOf('function wasteModuleDefinition_(', saveStart);
   const saveHandler = source.slice(saveStart, saveEnd);
   assert.ok(saveHandler.includes('versionedAppend:true'));
-  assert.ok(saveHandler.includes('const batch ='));
+  assert.ok(saveHandler.includes('const batch='));
   assert.ok(saveHandler.includes('sh.getRange(appendAt'));
   assert.equal(saveHandler.includes('.clearContent('), false, 'module-specific save must not clear shared or other-module rows');
   assert.equal(saveHandler.includes('setValue(false)'), false, 'module-specific saves must not mutate previous versions');
