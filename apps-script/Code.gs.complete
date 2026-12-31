@@ -1152,7 +1152,7 @@ const MODULE_CONFIG_ = Object.freeze({
   BASE_EXTENSION_HEADERS: Object.freeze([
     'شناسه ماژول', 'گروه اطلاعات', 'کد', 'عنوان', 'ترتیب', 'فعال'
   ]),
-  BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'products']),
+  BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'customers', 'products']),
   BASE_SHARED_SCOPE: 'shared',
   BASE_EMPTY_OVERRIDE_CODE: '__empty_override__'
 });
@@ -1562,39 +1562,103 @@ function moduleValidateBaseData_(input){
 }
 
 function readModuleBaseData_(moduleId) {
- const module=wasteModuleDefinition_(moduleId),sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
- if(!sh)throw new Error('شیت اطلاعات پایه پیدا نشد.');
- const base=readBase_(),result={shifts:base.shifts||[],inspectors:base.inspectors||[],operators:base.operators||[],defects:base.defects||[],customers:base.customers||[],products:base.products||[],availableProducts:base.products||[],stations:[],machines:[],parts:[],causes:[]};
- if(sh.getLastColumn()<MODULE_CONFIG_.BASE_EXTENSION_START||sh.getLastRow()<1)return result;
- const headers=sh.getRange(1,MODULE_CONFIG_.BASE_EXTENSION_START,1,MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getDisplayValues()[0].map(String);
- if(headers.every(x=>!x.trim()))return result;
- if(JSON.stringify(headers)!==JSON.stringify(MODULE_CONFIG_.BASE_EXTENSION_HEADERS))throw new Error('ساختار ستون‌های افزوده اطلاعات پایه معتبر نیست؛ خواندن متوقف شد.');
- if(sh.getLastRow()<2)return result;
- const rows=sh.getRange(2,MODULE_CONFIG_.BASE_EXTENSION_START,sh.getLastRow()-1,MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues();
- const ids=moduleRegistry_().filter(x=>x.kind==='waste').map(x=>x.id),empty=()=>({stations:[],machines:[],parts:[],causes:[],products:[]});
- const buckets={shared:empty(),[module.id]:empty()},has={shared:{stations:false,machines:false,parts:false,causes:false,products:false},[module.id]:{stations:false,machines:false,parts:false,causes:false,products:false}},latest={shared:{},[module.id]:{}};
- rows.forEach(row=>{
-  const scope=String(row[0]||'').trim();if(!scope){if(row.some(v=>v!==''&&v!==null))throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ خواندن متوقف شد.');return;}
-  if(scope!=='shared'&&!ids.includes(scope))throw new Error('ردیف اطلاعات تکمیلی با دامنه ناشناخته وجود دارد؛ خواندن متوقف شد.');
-  const group=String(row[1]||'').trim();if(!MODULE_CONFIG_.BASE_GROUPS.includes(group))throw new Error('گروه اطلاعات پایه ناشناخته است: '+group);
-  if(scope!=='shared'&&scope!==module.id)return;
-  if(!(row[5]===true||String(row[5]).toUpperCase()==='TRUE'))return;
-  has[scope][group]=true;
-  const code=String(row[2]||'').trim(),batch=/^__batch__:.+$/.test(code),emptyBatch=/^__empty_override__:.+$/.test(code);
-  if(batch||emptyBatch)latest[scope][group]=code;
-  const value=String(row[3]||'').trim();if(!value&&(code==='__empty_override__'||emptyBatch))return;
-  if(!value)throw new Error('ردیف فعال اطلاعات پایه مقدار معتبری ندارد؛ خواندن متوقف شد.');
-  buckets[scope][group].push({value,sortOrder:Number(row[4])||0,code});
- });
- MODULE_CONFIG_.BASE_GROUPS.forEach(group=>{
-  const scope=has[module.id][group]?module.id:'shared',all=buckets[scope][group],batch=latest[scope][group];
-  const selected=(batch?all.filter(x=>x.code===batch):all).sort((x,y)=>x.sortOrder-y.sortOrder),seen=new Set();
-  selected.forEach(x=>{const k=x.value.toLocaleLowerCase();if(seen.has(k))throw new Error('در فهرست '+group+' دامنه '+scope+' مقدار تکراری وجود دارد.');seen.add(k);});
-  const values=selected.map(x=>x.value);
-  if(group==='products'){const allowed=new Set(values.map(x=>x.toLocaleLowerCase()));result.products=has[scope][group]?result.availableProducts.filter(x=>allowed.has(String(x.title||'').trim().toLocaleLowerCase())):result.availableProducts.slice();}
-  else result[group]=values;
- });
- return result;
+  const module = wasteModuleDefinition_(moduleId);
+  const sh = SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
+  if (!sh) throw new Error('شیت اطلاعات پایه پیدا نشد.');
+
+  const base = readBase_();
+  const result = {
+    shifts: base.shifts || [],
+    inspectors: base.inspectors || [],
+    operators: base.operators || [],
+    defects: base.defects || [],
+    customers: base.customers || [],
+    availableCustomers: base.customers || [],
+    products: base.products || [],
+    availableProducts: base.products || [],
+    stations: [],
+    machines: [],
+    parts: [],
+    causes: []
+  };
+
+  if (sh.getLastColumn() < MODULE_CONFIG_.BASE_EXTENSION_START || sh.getLastRow() < 1) return result;
+  const headers = sh.getRange(1, MODULE_CONFIG_.BASE_EXTENSION_START, 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length)
+    .getDisplayValues()[0].map(String);
+  if (headers.every(value => !value.trim())) return result;
+  if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.BASE_EXTENSION_HEADERS)) {
+    throw new Error('ساختار ستون‌های افزوده اطلاعات پایه معتبر نیست؛ خواندن متوقف شد.');
+  }
+  if (sh.getLastRow() < 2) return result;
+
+  const rows = sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, sh.getLastRow() - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues();
+  const wasteModuleIds = moduleRegistry_().filter(item => item.kind === 'waste').map(item => item.id);
+  const emptyLists = () => ({ stations: [], machines: [], parts: [], causes: [], customers: [], products: [] });
+  const buckets = { shared: emptyLists(), [module.id]: emptyLists() };
+  const hasActiveScope = {
+    shared: { stations: false, machines: false, parts: false, causes: false, customers: false, products: false },
+    [module.id]: { stations: false, machines: false, parts: false, causes: false, customers: false, products: false }
+  };
+  const latestBatch = { shared: {}, [module.id]: {} };
+
+  rows.forEach(row => {
+    const scope = String(row[0] || '').trim();
+    if (!scope) {
+      if (row.some(value => value !== '' && value !== null)) {
+        throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ خواندن متوقف شد.');
+      }
+      return;
+    }
+    if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE && wasteModuleIds.indexOf(scope) < 0) {
+      throw new Error('ردیف اطلاعات تکمیلی با دامنه ناشناخته وجود دارد؛ خواندن متوقف شد.');
+    }
+
+    const group = String(row[1] || '').trim();
+    if (MODULE_CONFIG_.BASE_GROUPS.indexOf(group) < 0) throw new Error('گروه اطلاعات پایه ناشناخته است: ' + group);
+    if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE && scope !== module.id) return;
+
+    const active = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
+    if (!active) return;
+    hasActiveScope[scope][group] = true;
+
+    const code = String(row[2] || '').trim();
+    const isBatch = /^__batch__:.+$/.test(code);
+    const isEmptyBatch = /^__empty_override__:.+$/.test(code);
+    if (isBatch || isEmptyBatch) latestBatch[scope][group] = code;
+
+    const value = String(row[3] || '').trim();
+    if (!value && (code === MODULE_CONFIG_.BASE_EMPTY_OVERRIDE_CODE || isEmptyBatch)) return;
+    if (!value) throw new Error('ردیف فعال اطلاعات پایه مقدار معتبری ندارد؛ خواندن متوقف شد.');
+    buckets[scope][group].push({ value, sortOrder: Number(row[4]) || 0, code });
+  });
+
+  MODULE_CONFIG_.BASE_GROUPS.forEach(group => {
+    const selectedScope = hasActiveScope[module.id][group] ? module.id : MODULE_CONFIG_.BASE_SHARED_SCOPE;
+    const allRows = buckets[selectedScope][group];
+    const batchCode = latestBatch[selectedScope][group];
+    const selected = (batchCode ? allRows.filter(item => item.code === batchCode) : allRows)
+      .sort((left, right) => left.sortOrder - right.sortOrder);
+
+    const seen = new Set();
+    selected.forEach(item => {
+      const key = item.value.toLocaleLowerCase();
+      if (seen.has(key)) throw new Error('در فهرست ' + group + ' دامنه ' + selectedScope + ' مقدار تکراری وجود دارد.');
+      seen.add(key);
+    });
+    const values = selected.map(item => item.value);
+
+    if (group === 'products' || group === 'customers') {
+      const allowed = new Set(values.map(value => value.toLocaleLowerCase()));
+      const available = group === 'products' ? result.availableProducts : result.availableCustomers;
+      result[group] = hasActiveScope[selectedScope][group]
+        ? available.filter(item => allowed.has(String(item.title || '').trim().toLocaleLowerCase()))
+        : available.slice();
+    } else {
+      result[group] = values;
+    }
+  });
+
+  return result;
 }
 function getModuleBaseData(token, moduleId) {
   const user = session_(token);
@@ -1608,38 +1672,113 @@ function getModuleBaseData(token, moduleId) {
   return moduleId === 'special-inspector' ? readBase_() : readModuleBaseData_(moduleId);
 }
 
-function saveModuleBaseData(token,moduleId,input){
- const user=session_(token);if(normalizeRole_(user.role)!=='admin')throw new Error('فقط مدیر سیستم مجاز به ویرایش اطلاعات پایه است.');
- moduleId=String(moduleId||'').trim();const module=moduleRegistry_().find(x=>x.id===moduleId);
- if(!module||module.kind!=='waste')throw new Error('این عملیات فقط برای اطلاعات تکمیلی ماژول‌های ضایعات مجاز است.');
- if(!module.enabled)throw new Error('تا زمان فعال‌سازی رسمی ماژول، ویرایش فهرست‌های ضایعات مجاز نیست.');
- const grants=moduleCapabilitiesForUser_(user,moduleId,modulePermissionSheet_(false));if(!grants.includes('base-data'))throw new Error('برای ویرایش اطلاعات پایه این ماژول مجوز ندارید.');
- const clean=moduleValidateBaseData_(input),lock=LockService.getScriptLock();if(!lock.tryLock(20000))throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
- try{
-  const sh=SpreadsheetApp.getActive().getSheetByName(CFG.BASE);if(!sh)throw new Error('شیت اطلاعات پایه پیدا نشد.');
-  const shared=readBase_(),validProducts=new Set((shared.products||[]).map(x=>String(x.title||'').trim().toLocaleLowerCase()));
-  if(clean.products.some(x=>!validProducts.has(x.toLocaleLowerCase())))throw new Error('فهرست محصولات این ماژول فقط می‌تواند از محصولات موجود در اطلاعات پایه مشترک انتخاب شود.');
-  const headerRange=sh.getRange(1,MODULE_CONFIG_.BASE_EXTENSION_START,1,MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length),headers=headerRange.getDisplayValues()[0].map(String);
-  let needsHeader=false;
-  if(headers.every(x=>!x.trim())){const lr=sh.getLastRow();if(lr>=2){const data=sh.getRange(2,MODULE_CONFIG_.BASE_EXTENSION_START,lr-1,MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues();if(data.some(row=>row.some(v=>v!==''&&v!==null)))throw new Error('در ستون‌های افزوده داده‌ای بدون سرستون وجود دارد؛ ذخیره متوقف شد.');}needsHeader=true;}
-  else if(JSON.stringify(headers)!==JSON.stringify(MODULE_CONFIG_.BASE_EXTENSION_HEADERS))throw new Error('ستون‌های افزوده اطلاعات پایه با الگوی ماژول سازگار نیستند؛ هیچ داده‌ای تغییر نکرد.');
-  const lr=sh.getLastRow(),existing=!needsHeader&&lr>=2?sh.getRange(2,MODULE_CONFIG_.BASE_EXTENSION_START,lr-1,MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues():[];
-  const validIds=moduleRegistry_().filter(x=>x.kind==='waste').map(x=>x.id);
-  existing.forEach(row=>{
-   const scope=String(row[0]||'').trim();if(!scope){if(row.some(v=>v!==''&&v!==null))throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ ذخیره متوقف شد.');return;}
-   if(scope!=='shared'&&!validIds.includes(scope))throw new Error('داده‌ای با دامنه ناشناخته در ستون‌های افزوده وجود دارد؛ ذخیره متوقف شد.');
-   const group=String(row[1]||'').trim();if(!MODULE_CONFIG_.BASE_GROUPS.includes(group))throw new Error('گروه اطلاعات تکمیلی ناشناخته است؛ ذخیره متوقف شد.');
-   const active=row[5]===true||String(row[5]).toUpperCase()==='TRUE',value=String(row[3]||'').trim(),code=String(row[2]||'').trim(),empty=code==='__empty_override__'||/^__empty_override__:.+$/.test(code);
-   if(active&&!value&&!empty)throw new Error('ردیف فعال اطلاعات پایه مقدار معتبری ندارد؛ ذخیره متوقف شد.');
-   if(active&&value&&empty)throw new Error('نشانگر فهرست خالی دارای مقدار است؛ ذخیره متوقف شد.');
-  });
-  if(!needsHeader)readModuleBaseData_(moduleId);
-  const batch='__batch__:'+Utilities.getUuid(),next=[];
-  MODULE_CONFIG_.BASE_GROUPS.forEach(group=>{if(clean[group].length)clean[group].forEach((v,i)=>next.push([moduleId,group,batch,v,i+1,true]));else next.push([moduleId,group,'__empty_override__:'+batch,'',1,true]);});
-  if(needsHeader){headerRange.setValues([MODULE_CONFIG_.BASE_EXTENSION_HEADERS]);headerRange.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);}
-  const appendAt=Math.max(2,sh.getLastRow()+1);sh.getRange(appendAt,MODULE_CONFIG_.BASE_EXTENSION_START,next.length,MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).setValues(next);
-  return {saved:true,scope:moduleId,versionedAppend:true,sharedAcrossWasteModules:false,legacySharedFallbackAvailable:true,counts:Object.fromEntries(MODULE_CONFIG_.BASE_GROUPS.map(g=>[g,clean[g].length]))};
- }finally{lock.releaseLock();}
+function saveModuleBaseData(token, moduleId, input) {
+  const user = session_(token);
+  if (normalizeRole_(user.role) !== 'admin') throw new Error('فقط مدیر سیستم مجاز به ویرایش اطلاعات پایه است.');
+
+  moduleId = String(moduleId || '').trim();
+  const module = moduleRegistry_().find(item => item.id === moduleId);
+  if (!module || module.kind !== 'waste') throw new Error('این عملیات فقط برای اطلاعات تکمیلی ماژول‌های ضایعات مجاز است.');
+  if (!module.enabled) throw new Error('تا زمان فعال‌سازی رسمی ماژول، ویرایش فهرست‌های ضایعات مجاز نیست.');
+
+  const grants = moduleCapabilitiesForUser_(user, moduleId, modulePermissionSheet_(false));
+  if (!grants.includes('base-data')) throw new Error('برای ویرایش اطلاعات پایه این ماژول مجوز ندارید.');
+
+  const clean = moduleValidateBaseData_(input);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('سامانه هم‌زمان در حال پردازش است؛ کمی بعد دوباره تلاش کنید.');
+
+  try {
+    const sh = SpreadsheetApp.getActive().getSheetByName(CFG.BASE);
+    if (!sh) throw new Error('شیت اطلاعات پایه پیدا نشد.');
+
+    const shared = readBase_();
+    const validProducts = new Set((shared.products || []).map(item => String(item.title || '').trim().toLocaleLowerCase()));
+    const validCustomers = new Set((shared.customers || []).map(item => String(item.title || '').trim().toLocaleLowerCase()));
+    if (clean.products.some(value => !validProducts.has(value.toLocaleLowerCase()))) {
+      throw new Error('فهرست محصولات این ماژول فقط می‌تواند از محصولات موجود در اطلاعات پایه مشترک انتخاب شود.');
+    }
+    if (clean.customers.some(value => !validCustomers.has(value.toLocaleLowerCase()))) {
+      throw new Error('فهرست مشتریان این ماژول فقط می‌تواند از مشتریان موجود در اطلاعات پایه مشترک انتخاب شود.');
+    }
+
+    const headerRange = sh.getRange(1, MODULE_CONFIG_.BASE_EXTENSION_START, 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length);
+    const headers = headerRange.getDisplayValues()[0].map(String);
+    let needsHeader = false;
+    if (headers.every(value => !value.trim())) {
+      const lastRow = sh.getLastRow();
+      if (lastRow >= 2) {
+        const extensionData = sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, lastRow - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues();
+        if (extensionData.some(row => row.some(value => value !== '' && value !== null))) {
+          throw new Error('در ستون‌های افزوده داده‌ای بدون سرستون وجود دارد؛ ذخیره متوقف شد.');
+        }
+      }
+      needsHeader = true;
+    } else if (JSON.stringify(headers) !== JSON.stringify(MODULE_CONFIG_.BASE_EXTENSION_HEADERS)) {
+      throw new Error('ستون‌های افزوده اطلاعات پایه با الگوی ماژول سازگار نیستند؛ هیچ داده‌ای تغییر نکرد.');
+    }
+
+    const lastRow = sh.getLastRow();
+    const existing = !needsHeader && lastRow >= 2
+      ? sh.getRange(2, MODULE_CONFIG_.BASE_EXTENSION_START, lastRow - 1, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).getValues()
+      : [];
+    const validWasteIds = moduleRegistry_().filter(item => item.kind === 'waste').map(item => item.id);
+
+    existing.forEach(row => {
+      const scope = String(row[0] || '').trim();
+      if (!scope) {
+        if (row.some(value => value !== '' && value !== null)) {
+          throw new Error('ردیف ناقصی در ستون‌های افزوده اطلاعات پایه وجود دارد؛ ذخیره متوقف شد.');
+        }
+        return;
+      }
+      if (scope !== MODULE_CONFIG_.BASE_SHARED_SCOPE && validWasteIds.indexOf(scope) < 0) {
+        throw new Error('داده‌ای با دامنه ناشناخته در ستون‌های افزوده اطلاعات پایه وجود دارد؛ ذخیره متوقف شد.');
+      }
+      const group = String(row[1] || '').trim();
+      if (MODULE_CONFIG_.BASE_GROUPS.indexOf(group) < 0) throw new Error('گروه اطلاعات تکمیلی ناشناخته است؛ ذخیره متوقف شد.');
+
+      const active = row[5] === true || String(row[5]).toUpperCase() === 'TRUE';
+      const value = String(row[3] || '').trim();
+      const code = String(row[2] || '').trim();
+      const emptyMarker = code === MODULE_CONFIG_.BASE_EMPTY_OVERRIDE_CODE || /^__empty_override__:.+$/.test(code);
+      if (active && !value && !emptyMarker) throw new Error('ردیف فعال اطلاعات پایه مقدار معتبری ندارد؛ ذخیره متوقف شد.');
+      if (active && value && emptyMarker) throw new Error('نشانگر فهرست خالی دارای مقدار است؛ ذخیره متوقف شد.');
+    });
+
+    // Validate the current active version and legacy fallback before appending.
+    if (!needsHeader) readModuleBaseData_(moduleId);
+
+    // One complete append-only version batch. No prior or other-module row is changed.
+    const batchId = '__batch__:' + Utilities.getUuid();
+    const next = [];
+    MODULE_CONFIG_.BASE_GROUPS.forEach(group => {
+      if (clean[group].length) {
+        clean[group].forEach((value, index) => next.push([moduleId, group, batchId, value, index + 1, true]));
+      } else {
+        next.push([moduleId, group, '__empty_override__:' + batchId, '', 1, true]);
+      }
+    });
+
+    if (needsHeader) {
+      headerRange.setValues([MODULE_CONFIG_.BASE_EXTENSION_HEADERS]);
+      headerRange.setFontFamily('Calibri').setFontSize(11).setFontWeight('bold')
+        .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+    }
+
+    const appendAt = Math.max(2, sh.getLastRow() + 1);
+    sh.getRange(appendAt, MODULE_CONFIG_.BASE_EXTENSION_START, next.length, MODULE_CONFIG_.BASE_EXTENSION_HEADERS.length).setValues(next);
+    return {
+      saved: true,
+      scope: moduleId,
+      versionedAppend: true,
+      sharedAcrossWasteModules: false,
+      legacySharedFallbackAvailable: true,
+      counts: Object.fromEntries(MODULE_CONFIG_.BASE_GROUPS.map(group => [group, clean[group].length]))
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -2228,7 +2367,7 @@ function moduleMigrationPreflight() {
   try {
     const moduleBases = ['waste-aluminum', 'waste-tanks'].map(moduleId => {
       const base = readModuleBaseData_(moduleId);
-      return { moduleId, headers: wasteBuildHeaders_(base.causes || []), stations: (base.stations || []).length, machines: (base.machines || []).length, parts: (base.parts || []).length, products: (base.products || []).length };
+      return { moduleId, headers: wasteBuildHeaders_(base.causes || []), stations: (base.stations || []).length, machines: (base.machines || []).length, parts: (base.parts || []).length, customers: (base.customers || []).length, products: (base.products || []).length };
     });
     wasteHeaderAudit.modules = moduleBases;
     wasteHeaderAudit.ok = moduleBases.length === 2;
