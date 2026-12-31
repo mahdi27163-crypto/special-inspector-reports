@@ -277,7 +277,7 @@ test('module base-data service reuses legacy lists and isolates waste-specific e
   assert.ok(source.includes("BASE_EMPTY_OVERRIDE_CODE: '__empty_override__'"));
   assert.ok(source.includes("BASE_GROUPS: Object.freeze(['stations', 'machines', 'parts', 'causes', 'products'])"));
   assert.ok(source.includes("const batch='__batch__:'+Utilities.getUuid()"));
-  assert.ok(source.includes('const base = readBase_()'));
+  assert.ok(source.includes('const base=readBase_()'));
   assert.ok(source.includes('readModuleBaseData_(moduleId)'));
   assert.ok(source.includes('sharedAcrossWasteModules:false'));
   assert.ok(source.includes('legacySharedFallbackAvailable:true'));
@@ -305,6 +305,7 @@ test('waste base-data reads isolate machines and product allow-lists and retain 
   ['shared','parts','','قطعه مشترک قدیمی',1,true],
   ['shared','causes','','علت قدیمی',1,true],
   ['waste-aluminum','causes','','علت آلومینیوم',1,true],
+  ['waste-aluminum','products','__batch__:alu-old','محصول مخازن',1,true],
   ['waste-aluminum','products','__batch__:alu-v1','محصول آلومینیوم',1,true],
   ['waste-tanks','products','__batch__:tank-v1','محصول مخازن',1,true]
  ];
