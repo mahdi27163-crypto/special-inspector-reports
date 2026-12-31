@@ -117,7 +117,7 @@ test('storage schema preserves the eight legacy columns and scopes waste extensi
   assert.equal(base.extensionScope, 'module');
   assert.deepEqual(base.extensionScopeValues, ['waste-aluminum', 'waste-tanks']);
   assert.equal(base.legacySharedScope, 'shared');
-  assert.deepEqual(base.extensionGroups, ['stations', 'machines', 'parts', 'causes', 'products']);
+  assert.deepEqual(base.extensionGroups, ['stations', 'machines', 'parts', 'causes', 'customers', 'products']);
 });
 
 test('each module has a dedicated report and archive sheet in one spreadsheet', () => {
