@@ -313,7 +313,7 @@ test('waste base-data reads prefer module-scoped lists and safely fall back to l
     SpreadsheetApp: { getActive: () => ({ getSheetByName: () => sheet }) },
     readBase_: () => ({ shifts: ['روز'], inspectors: [], operators: ['1'], defects: [], customers: [], products: ['محصول مشترک'] })
   };
-  new Script(source + '\\nglobalThis.__readModuleBase = readModuleBase_;', { filename: 'Module base-data scope regression' }).runInNewContext(sandbox);
+  new Script(source + '\nglobalThis.__readModuleBase = readModuleBase_;', { filename: 'Module base-data scope regression' }).runInNewContext(sandbox);
   const aluminum = sandbox.__readModuleBase('waste-aluminum');
   const tanks = sandbox.__readModuleBase('waste-tanks');
   assert.deepEqual(Array.from(aluminum.stations), ['ایستگاه آلومینیوم']);
@@ -716,6 +716,6 @@ test('personal waste history remains owner-scoped even when shared reports permi
 
 test('service worker cache version advances when modular UI assets change', async () => {
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v217';"));
+  assert.ok(worker.includes("const CACHE = 'special-inspector-pwa-v218';"));
   assert.ok(worker.includes("'./modules/module-ui.js'"));
 });
